@@ -3,6 +3,7 @@ package com.ligitabl.api.usecase.round.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,7 +15,10 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.ligitabl.api.config.CompetitionDefaults;
+import com.ligitabl.api.testsupport.TestClock;
 import com.ligitabl.api.usecase.shared.HierarchyValidator;
+import com.ligitabl.model.domain.league.Match;
+import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.repo.MatchRepo;
@@ -44,7 +48,8 @@ class RoundSupportTest {
 
     private RoundSupport support() {
         if (roundSupport == null) {
-            roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, new CompetitionDefaults("pl"));
+            roundSupport = new RoundSupport(
+                    roundRepo, matchRepo, hierarchyValidator, new CompetitionDefaults("pl"), TestClock.FIXED);
         }
         return roundSupport;
     }
@@ -84,6 +89,19 @@ class RoundSupportTest {
 
         assertThat(support().resolveStatus(round(false))).isEqualTo(RoundStatus.OPEN);
         assertThat(support().resolveJoinEligibilityStatus(round(false))).isEqualTo(RoundStatus.OPEN);
+    }
+
+    @Test
+    void scheduledMatchAtItsKickOff_readsLockedFromBoth() {
+        Match match = Match.builder()
+                .id(UUID.randomUUID())
+                .status(MatchStatus.SCHEDULED)
+                .kickOff(TestClock.NOW.atOffset(ZoneOffset.UTC))
+                .build();
+        when(matchRepo.findByRoundId(ROUND_ID)).thenReturn(List.of(match));
+
+        assertThat(support().resolveStatus(round(false))).isEqualTo(RoundStatus.LOCKED);
+        assertThat(support().resolveJoinEligibilityStatus(round(false))).isEqualTo(RoundStatus.LOCKED);
     }
 
     @Test

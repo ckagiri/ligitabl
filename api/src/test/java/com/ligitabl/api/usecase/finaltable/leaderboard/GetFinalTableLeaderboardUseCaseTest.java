@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ligitabl.api.config.CompetitionDefaults;
 import com.ligitabl.api.testsupport.TestCalendar;
+import com.ligitabl.api.testsupport.TestClock;
 import com.ligitabl.api.usecase.finaltable.shared.FinalTableSupport;
 import com.ligitabl.api.usecase.round.shared.RoundSupport;
 import com.ligitabl.api.usecase.shared.HierarchyValidator;
@@ -58,7 +59,8 @@ class GetFinalTableLeaderboardUseCaseTest {
         seasonId = UUID.randomUUID();
         Season season = Season.builder().id(seasonId).completed(false).build();
 
-        RoundSupport roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults);
+        RoundSupport roundSupport =
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, TestClock.FIXED);
         useCase = new GetFinalTableLeaderboardUseCase(
                 predictionRepo, new FinalTableSupport(competitionDefaults, seasonRepo, roundRepo, roundSupport));
 

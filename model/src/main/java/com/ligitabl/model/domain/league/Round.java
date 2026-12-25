@@ -1,5 +1,6 @@
 package com.ligitabl.model.domain.league;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -75,6 +76,18 @@ public class Round extends AbstractModel<UUID> {
         }
 
         return computeMatchStatus(matches);
+    }
+
+    /**
+     * The status that decides what users may do: {@link #computeStatus}, except that an OPEN round
+     * locks at its first kickoff instead of waiting for the feed to report the match started. A
+     * POSTPONED match never locks it. Finalization and sync stay on {@link #computeStatus}.
+     */
+    public RoundStatus computeStatusAt(List<Match> matches, Instant now) {
+        RoundStatus status = computeStatus(matches);
+        return status == RoundStatus.OPEN && matches.stream().anyMatch(match -> match.isKickOffDue(now))
+                ? RoundStatus.LOCKED
+                : status;
     }
 
     /**

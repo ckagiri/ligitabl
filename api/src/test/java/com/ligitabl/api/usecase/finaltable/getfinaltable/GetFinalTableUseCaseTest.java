@@ -22,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.ligitabl.api.config.CompetitionDefaults;
 import com.ligitabl.api.config.FinalTableDevProperties;
 import com.ligitabl.api.testsupport.TestCalendar;
+import com.ligitabl.api.testsupport.TestClock;
 import com.ligitabl.api.usecase.finaltable.shared.FinalTableRowsJson;
 import com.ligitabl.api.usecase.finaltable.shared.FinalTableSupport;
 import com.ligitabl.api.usecase.round.shared.RoundSupport;
@@ -94,7 +95,8 @@ class GetFinalTableUseCaseTest {
                 .maxHitPoints(8)
                 .build();
 
-        RoundSupport roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults);
+        RoundSupport roundSupport =
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, TestClock.FIXED);
         FinalTableDevProperties devProperties = new FinalTableDevProperties();
 
         useCase = new GetFinalTableUseCase(

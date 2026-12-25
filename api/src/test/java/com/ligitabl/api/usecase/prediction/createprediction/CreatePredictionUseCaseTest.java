@@ -108,7 +108,8 @@ class CreatePredictionUseCaseTest {
         round = createRound(1, false);
         defaultContest = createDefaultContest();
 
-        RoundSupport roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults);
+        RoundSupport roundSupport =
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock);
 
         useCase = new CreatePredictionUseCase(
                 competitionDefaults,

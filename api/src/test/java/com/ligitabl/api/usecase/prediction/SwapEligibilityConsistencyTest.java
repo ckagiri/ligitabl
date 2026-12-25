@@ -117,7 +117,8 @@ class SwapEligibilityConsistencyTest {
 
     @BeforeEach
     void setUp() {
-        RoundSupport roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults);
+        RoundSupport roundSupport =
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock);
         SwapHelper swapHelper =
                 new SwapHelper(competitionDefaults, seasonRepo, roundRepo, predictionRepo, roundSupport, clock);
 
@@ -134,6 +135,7 @@ class SwapEligibilityConsistencyTest {
                 matchRepo,
                 entryRepo,
                 new PreviewRankingsSupport(seasonRepo, standingsRepo),
+                roundSupport,
                 clock);
         rest = new GetPredictionUseCase(
                 competitionDefaults,
@@ -203,6 +205,11 @@ class SwapEligibilityConsistencyTest {
         "joined N+1,     11, 11,      none,     LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
         "joined N+1,     11, 11,      1h,       LOCKED, 'CooldownActive | RoundNotOpen | READONLY | COOLDOWN_ACTIVE'",
         "joined N+1,     11, 11,      25h,      LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
+        "pre-season,      0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | EDITABLE | ROUND_NOT_OPEN'",
+        "legacy,          9,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
+        "joined N-1,      9,  9,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
+        "joined N,       10, 10,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
+        "joined N+1,     11, 11,      none,     KICKED_OFF, 'OK | RoundNotOpen | EDITABLE | true'",
     })
     void allFourAgree(String path, int at, int opening, String lastSwap, String roundStatus, String expected) {
         Instant lastSwapAt =
@@ -244,7 +251,10 @@ class SwapEligibilityConsistencyTest {
         });
     }
 
-    /** OPEN is the no-matches default; LOCKED is a live match in round N. Round N+1 stays OPEN. */
+    /**
+     * OPEN is the no-matches default; LOCKED is a live match in round N; KICKED_OFF is a match the
+     * feed still calls SCHEDULED at its kickoff time. Round N+1 stays OPEN.
+     */
     private void stubRoundStatus(String status) {
         List<Match> matches =
                 switch (status) {
@@ -252,6 +262,11 @@ class SwapEligibilityConsistencyTest {
                     case "LOCKED" -> List.of(Match.builder()
                             .id(UUID.randomUUID())
                             .status(MatchStatus.LIVE)
+                            .build());
+                    case "KICKED_OFF" -> List.of(Match.builder()
+                            .id(UUID.randomUUID())
+                            .status(MatchStatus.SCHEDULED)
+                            .kickOff(now.atOffset(ZoneOffset.UTC))
                             .build());
                     default -> throw new IllegalArgumentException(status);
                 };

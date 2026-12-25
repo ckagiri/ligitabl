@@ -16,6 +16,7 @@ import com.ligitabl.api.shared.errors.UseCaseError;
 import com.ligitabl.api.shared.errors.UseCaseErrors;
 import com.ligitabl.api.usecase.prediction.shared.PredictionAccessMode;
 import com.ligitabl.api.usecase.prediction.shared.RankingSource;
+import com.ligitabl.api.usecase.round.shared.RoundSupport;
 import com.ligitabl.api.usecase.shared.user.UserContext;
 import com.ligitabl.model.domain.league.Competition;
 import com.ligitabl.model.domain.league.Match;
@@ -55,6 +56,7 @@ public class GetUserPredictionUseCase {
     private final MatchRepo matchRepo;
     private final EntryRepo entryRepo;
     private final PreviewRankingsSupport previewRankingsSupport;
+    private final RoundSupport roundSupport;
     private final Clock clock;
 
     public Either<UseCaseError, UserPredictionViewData> execute(GetUserPredictionQuery query) {
@@ -435,20 +437,11 @@ public class GetUserPredictionUseCase {
         return statusForRound(round, matches);
     }
 
-    /**
-     * Shared status precedence: advanced rounds are always ADVANCED (even though a round is
-     * always finalized before it's advanced), then finalized, then match-based.
-     */
+    /** Advanced and finalized beat {@link RoundSupport}'s no-matches default of OPEN. */
     private RoundStatus statusForRound(Round round, List<Match> matches) {
-        if (round == null) {
-            return RoundStatus.UNKNOWN;
+        if (round != null && (round.isAdvanced() || round.isFinalized())) {
+            return round.computeStatus(matches);
         }
-        if (round.isAdvanced()) {
-            return RoundStatus.ADVANCED;
-        }
-        if (round.isFinalized()) {
-            return RoundStatus.FINALIZED;
-        }
-        return (matches == null || matches.isEmpty()) ? RoundStatus.OPEN : round.computeStatus(matches);
+        return roundSupport.resolveStatus(round, matches);
     }
 }

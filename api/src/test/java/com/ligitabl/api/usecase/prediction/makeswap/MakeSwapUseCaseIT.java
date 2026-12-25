@@ -11,6 +11,8 @@ import static org.assertj.core.api.Assertions.offset;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +32,7 @@ import com.ligitabl.api.shared.Either;
 import com.ligitabl.api.testsupport.AbstractPostgresIT;
 import com.ligitabl.api.testsupport.FixedClockConfig;
 import com.ligitabl.api.testsupport.PostgresTestDbCleaner;
+import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.RoundSwap;
@@ -287,6 +290,26 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
+        @DisplayName("should reject swap once a match has kicked off, even if the feed still says SCHEDULED")
+        void shouldRejectAfterKickOffWhileFeedLags() {
+            insertScheduledMatch(MID_SEASON.minus(Duration.ofMinutes(5)));
+
+            Either<SwapError, SwapResult> result = useCase.execute(userId, new SwapCommand("ARS", "LIV"));
+
+            assertThat(result.isLeft()).isTrue();
+            assertThat(result.getLeft()).isEqualTo(new SwapError.RoundNotOpen(RoundStatus.LOCKED.name()));
+        }
+
+        @Test
+        @DisplayName("should allow swap right up to the first kickoff")
+        void shouldAllowBeforeKickOff() {
+            insertScheduledMatch(MID_SEASON.plusSeconds(1));
+
+            assertThat(useCase.execute(userId, new SwapCommand("ARS", "LIV")).isRight())
+                    .isTrue();
+        }
+
+        @Test
         @DisplayName("should reject swap when teams not found")
         void shouldRejectWhenTeamsNotFound() {
             // Use valid team codes, but remove one from the user's current rankings
@@ -396,6 +419,37 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
                 "round-" + position,
                 position,
                 isFinalized);
+    }
+
+    private void insertScheduledMatch(Instant kickOff) {
+        UUID homeTeamId = insertTeam("ARS");
+        UUID awayTeamId = insertTeam("LIV");
+        jdbcTemplate.update(
+                "INSERT INTO t_match (pk_id, c_client_id, fk_round_id, fk_season_id, fk_home_team_id, fk_away_team_id, c_slug, c_status, c_kick_off, c_venue, c_matchday) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                UUID.randomUUID(),
+                1,
+                roundId,
+                seasonId,
+                homeTeamId,
+                awayTeamId,
+                "ars-vs-liv",
+                MatchStatus.SCHEDULED.name(),
+                kickOff.atOffset(ZoneOffset.UTC),
+                "Test Stadium",
+                10);
+    }
+
+    private UUID insertTeam(String code) {
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                "INSERT INTO t_team (pk_id, c_name, c_short_name, c_slug, c_tla) VALUES (?,?,?,?,?)",
+                id,
+                code + " FC",
+                code,
+                code.toLowerCase() + "-fc",
+                code);
+        return id;
     }
 
     private void insertUser(UUID id, String email) {

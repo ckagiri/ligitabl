@@ -103,7 +103,8 @@ class SaveFinalTablePredictionUseCaseTest {
                 .slug("round-1")
                 .build();
 
-        RoundSupport roundSupport = new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults);
+        RoundSupport roundSupport =
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock);
 
         useCase = new SaveFinalTablePredictionUseCase(
                 predictionRepo,
