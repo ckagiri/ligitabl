@@ -9,6 +9,7 @@ import com.ligitabl.api.ui.testdata.A;
 import com.ligitabl.api.ui.testdata.Lookup;
 import com.ligitabl.api.ui.testdata.PredictionBuilder;
 import com.ligitabl.api.ui.testdata.RoundBuilder;
+import com.ligitabl.api.ui.testdata.RoundResultBuilder;
 import com.ligitabl.api.ui.testdata.SeasonBuilder;
 import com.ligitabl.api.ui.testdata.SeasonProgress;
 import com.ligitabl.api.ui.testdata.Teams;
@@ -24,7 +25,8 @@ import com.ligitabl.api.ui.testdata.UserBuilder;
     SeasonBuilder.class,
     RoundBuilder.class,
     UserBuilder.class,
-    PredictionBuilder.class
+    PredictionBuilder.class,
+    RoundResultBuilder.class
 })
 public class UiTestConfig {
 

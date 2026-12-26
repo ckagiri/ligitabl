@@ -10,7 +10,7 @@ import com.ligitabl.model.repo.TeamRepo;
 
 import lombok.RequiredArgsConstructor;
 
-/** The six teams every test season has, in baseline order. */
+/** The eight teams every test season has, in baseline order: enough to make more than five net swaps. */
 @RequiredArgsConstructor
 public class Teams {
 
@@ -20,8 +20,10 @@ public class Teams {
     public static final String CHE = "CHE";
     public static final String TOT = "TOT";
     public static final String NEW = "NEW";
+    public static final String AVL = "AVL";
+    public static final String EVE = "EVE";
 
-    private static final List<String> BASELINE = List.of(MCI, ARS, LIV, CHE, TOT, NEW);
+    private static final List<String> BASELINE = List.of(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
 
     private final TeamRepo teamRepo;
 
@@ -33,6 +35,11 @@ public class Teams {
 
     static List<TeamRank> baseline() {
         return ranked(BASELINE);
+    }
+
+    /** The score for a perfect table: the most hits this many teams can collect. */
+    static int maxHitPoints() {
+        return BASELINE.size() * BASELINE.size() / 2;
     }
 
     List<Team> createAll() {

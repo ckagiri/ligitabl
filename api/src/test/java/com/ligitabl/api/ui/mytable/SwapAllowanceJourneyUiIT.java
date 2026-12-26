@@ -4,7 +4,9 @@ import static com.ligitabl.api.ui.pages.components.BannerKey.NEXT_SWAP;
 import static com.ligitabl.api.ui.pages.components.BannerKey.OPENING_SWAP;
 import static com.ligitabl.api.ui.pages.components.BannerKey.SWAP_AVAILABLE;
 import static com.ligitabl.api.ui.testdata.Teams.ARS;
+import static com.ligitabl.api.ui.testdata.Teams.AVL;
 import static com.ligitabl.api.ui.testdata.Teams.CHE;
+import static com.ligitabl.api.ui.testdata.Teams.EVE;
 import static com.ligitabl.api.ui.testdata.Teams.LIV;
 import static com.ligitabl.api.ui.testdata.Teams.MCI;
 import static com.ligitabl.api.ui.testdata.Teams.NEW;
@@ -38,7 +40,7 @@ class SwapAllowanceJourneyUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing();
         myTable.statusIndicator().assertCooldown("24h");
-        myTable.table().assertOrder(MCI, LIV, ARS, CHE, TOT, NEW);
+        myTable.table().assertOrder(MCI, LIV, ARS, CHE, TOT, NEW, AVL, EVE);
 
         seasonProgress.advanceToNextRound(season);
         myTable.reload();
@@ -56,6 +58,6 @@ class SwapAllowanceJourneyUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(SWAP_AVAILABLE);
         myTable.statusIndicator().assertHidden();
-        assertThat(the.savedOrderFor(player, season)).containsExactly(NEW, LIV, ARS, TOT, CHE, MCI);
+        assertThat(the.savedOrderFor(player, season)).containsExactly(NEW, LIV, ARS, TOT, CHE, MCI, AVL, EVE);
     }
 }

@@ -25,6 +25,17 @@ public class ActionsFooter {
         assertThat(submit()).isDisabled();
     }
 
+    public void assertSubmitDisabled(String label) {
+        assertSubmitDisabled();
+        assertThat(submit()).containsText(label, new ContainsTextOptions().setUseInnerText(true));
+    }
+
+    /** Not rendered at all, unlike a disabled submit. */
+    public void assertAbsent() {
+        assertThat(page.getByTestId("actions-footer")).hasCount(0);
+        assertThat(page.getByTestId("submit-prediction")).hasCount(0);
+    }
+
     /** Submits, checks the server accepted it, then waits for the reload the page does itself. */
     public void submitAndAwaitReload() {
         page.evaluate("() => { window.beforeSubmit = true; }");

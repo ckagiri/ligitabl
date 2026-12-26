@@ -14,6 +14,11 @@ abstract class BasePage {
         awaitAlpine();
     }
 
+    protected void reloadPage() {
+        page.reload();
+        awaitAlpine();
+    }
+
     /** {@code x-cloak} hides content until Alpine starts, so without this "not shown" passes on a blank page. */
     protected void awaitAlpine() {
         page.waitForFunction("() => window.Alpine && document.querySelector('#prediction-page')"

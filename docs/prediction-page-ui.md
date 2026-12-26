@@ -4,6 +4,8 @@ This document explains the UI state management and banner logic for the predicti
 
 > **Note on copy**: banner text and emojis shown here are illustrative — the wording is tuned continually based on feedback. The *conditions* and *sentiment* are the contract; the exact strings live in the templates.
 
+The browser tests in `api/src/test/java/com/ligitabl/api/ui/mytable/` pin the behaviour described here. See [ui-tests.md](ui-tests.md).
+
 ## Table of Contents
 
 - [Game Mechanics Overview](#game-mechanics-overview)
@@ -52,17 +54,21 @@ This document explains the UI state management and banner logic for the predicti
 
 After the next-swap bonus is spent, each new round grants a one-time opening window:
 
-**Condition:** `openingRoundAvailable = openingCommittedRound != currentRound && lastSwapAt != null && roundStatus == OPEN` (computed in `GetUserPredictionUseCase.buildCurrentEditableView`)
+**Condition:** the user has swapped before, the **target round** is `OPEN`, and `openingCommittedRound < targetRound` (`SeasonPrediction.openingSwapEligibility`, called from `GetUserPredictionUseCase.buildCurrentEditableView`).
+
+- The target round (`SeasonPrediction.swapTargetRound`) is the next round for a user who joined while the current one was locked, and the current round for everyone else.
+- `openingCommittedRound == 0` marks rows older than that column. For those, the window is open when `atRoundNumber` is not the target round.
+- The window ignores a 24h cooldown still running from the round before.
 
 - Allows **1 or 2 swaps** in a single Update; cooldown starts after.
-- `MakeSwapUseCase.validateCooldown` enforces ordering: once the bonus is spent, the opening window must be used before cooldown swaps (`SwapError.UseOpeningWindowFirst`), otherwise the 24h `CooldownActive` check applies.
-- Submitting commits `openingCommittedRound = currentRound`, closing the window for this round.
+- `SeasonPrediction.swapEligibility` enforces ordering: once the bonus is spent, the opening window must be used before cooldown swaps (`UseOpeningWindowFirst`), otherwise the 24h `CooldownActive` check applies.
+- Submitting commits `openingCommittedRound` to the target round, closing its window.
 
 ### Swap Cooldown
 
-- 24 hours (`SwapCooldown.COOLDOWN`), keyed off `lastSwapAt`.
-- `canSwap` is true when `lastSwapAt == null` (free first swap) or the cooldown has elapsed.
-- Status indicator shows "Cooldown active - Xh remaining" parsed from `SwapCooldown.getStatusMessage`.
+- 24 hours (`SeasonPrediction.SWAP_COOLDOWN`), keyed off `lastSwapAt`.
+- `SwapCooldown.canSwap` is true when `lastSwapAt == null` (free first swap) or the cooldown has elapsed.
+- Status indicator shows "Cooldown active - Xh remaining", taken from `SwapCooldownText.statusMessage`.
 
 ## Season Phases & Setup Mode
 
@@ -104,7 +110,11 @@ The pre-season "easter egg": during `PRE_SEASON`, a user with no prediction can 
 
 **Merge**: once `isInPlay`, the user's next submit finds the round-0 row and merges it in place — real `atRoundNumber` set, `openingCommittedRound = atRoundNumber`, additional swaps applied on top of the registration snapshot, and `lastSwapAt = now` iff registration had swaps or swaps were used at merge (which is what spends the next-swap bonus).
 
-**Rendering an unmerged registration**: template flag `isPreSeasonRegistration`. `GetUserPredictionUseCase.buildCurrentEditableView` forces `SwapCooldown.initial()` (`initialPredictionMade = false`) so the user presents as a brand-new predictor: 5-swap allowance, no cooldown or bonus indicators, and the opening-round calculation (whose inputs only become meaningful at merge) is skipped. The access mode is unchanged; everywhere `isInitialPrediction` is checked, the registration behaves like an initial prediction.
+**Rendering an unmerged registration**: template flag `isPreSeasonRegistration`. `GetUserPredictionUseCase.buildCurrentEditableView` forces `SwapCooldown.initial()` (`initialPredictionMade = false`) so the user presents as a brand-new predictor: 5-swap allowance, no cooldown or bonus indicators, and the opening-round calculation (whose inputs only become meaningful at merge) is skipped. The access mode is unchanged; in the editor's limits, submit route and footer, the registration behaves like an initial prediction.
+
+`data-is-initial-prediction` itself stays `false`, so a guest draft is never imported over a registered table. The user has an entry and may swap, so **"✅ Swap Available" shows beside "Ready to Predict!"** until they confirm.
+
+During `PRE_SEASON` itself a registered table is fixed: no footer, and taps do nothing.
 
 ## Round States
 
@@ -115,9 +125,9 @@ An open round locks at its first kickoff, even while the feed still reports the 
 | State       | Description                          | User Actions                                              |
 | ----------- | ------------------------------------ | --------------------------------------------------------- |
 | `open`      | Round open for predictions           | Create prediction, swap (subject to cooldown/windows)     |
-| `locked`    | First match has kicked off           | Create initial prediction only; future-round swaps allowed |
+| `locked`    | First match has kicked off           | Create initial prediction only; future-round swaps allowed. Others can rearrange the table but not submit |
 | `completed` | Matches finished, scoring pending    | Same as locked                                            |
-| `finalized` | Results scored, pointer not yet moved | Read-only; brief transitional state                       |
+| `finalized` | Results scored, pointer not yet moved | Same as locked; brief transitional state                  |
 | `advanced`  | Pointer moved on (mid-season) or season complete (last round) | Read-only                        |
 
 **Header state indicator** (shown only when `isCurrentRound && (isInPlay || isOffSeason)`):
@@ -148,11 +158,11 @@ boolean seasonCompleted = currentRoundStatus == RoundStatus.ADVANCED && currentR
 
 | Access Mode        | Description                                       |
 | ------------------ | ------------------------------------------------- |
-| `EDITABLE`         | Current round and (`canSwap` OR opening window)   |
-| `READONLY`         | Cooldown active, historical round, or guest view  |
-| `CAN_CREATE_ENTRY` | Authenticated, no prediction yet                  |
+| `EDITABLE`         | Current round, target round open, and a swap or the opening window is allowed; also an unmerged pre-season registration |
+| `READONLY`         | Cooldown active, target round not open, historical round, last round closed to joiners, or guest view |
+| `CAN_CREATE_ENTRY` | Authenticated, no main-contest entry, viewing a current round that can still be joined |
 
-Determined in `GetUserPredictionUseCase.determineAccessMode`. Historical views are always `READONLY`. The access mode is the *user permission* layer; the template applies round-state and season-state gates on top (next section).
+Determined in `GetUserPredictionUseCase` (`buildCurrentEditableView`, `buildNoPredictionFallbackView`). `READONLY` is about submitting: the table itself can still be rearranged while `canInteractEffective` holds. Historical views are always `READONLY`. The access mode is the *user permission* layer; the template applies round-state and season-state gates on top (next section).
 
 ## Derived Editing Gates
 
@@ -161,6 +171,8 @@ Computed once in `UserPredictionsController.handleSuccess` and passed to templat
 ```java
 seasonAllowsUpdate  = isInPlay || (isPreSeason && !hasPreSeasonRegistration);
 seasonEditingAllowed = !seasonInSetupMode && seasonAllowsUpdate;
+
+canInteractWithTable = canSwap || swapCooldown.initialPredictionMade;   // any joined user, whatever the cooldown
 
 canInteractEffective = canInteractWithTable && !isHistoricalView && seasonEditingAllowed && notLastRoundClosed;
 canSwapEditable      = (canSwap || isOpeningRound) && !isHistoricalView && seasonEditingAllowed && isRoundOpenForPrediction;
@@ -174,9 +186,20 @@ Supporting round flags:
 - `isRoundLockedOrBeyond` = `roundState in {locked, completed, finalized}`
 - `isHistoricalView` = `!isCurrentRound || (isCurrentRound && seasonCompleted)`
 
-These feed the Alpine.js data attributes on the prediction table (`data-can-swap=canSwapEditable`, `data-can-interact=canInteractEffective`, `data-is-initial-prediction=isInitialPredictionEditable`, `data-is-opening-round`, `data-is-pre-season-registration`, `data-access-mode`) and the actions-footer visibility (`th:if="${canInteractEffective}"`).
+These feed the Alpine.js data attributes on the prediction editor:
 
-**Design pattern**: backend `canSwap` = user's cooldown permission; frontend gates layer round state and season state on top. All must hold for swaps to work.
+| Attribute | Flag | What it controls |
+| --- | --- | --- |
+| `data-can-interact` | `canInteractEffective` | Whether taps move teams, and whether the actions footer is rendered at all |
+| `data-can-swap` | `canSwapEditable` | Whether submit can be enabled |
+| `data-round-open` | `isRoundOpenForPrediction` | Which "why you can't submit" notice shows |
+| `data-is-initial-prediction` | `isInitialPredictionEditable` | 5-swap limit, join submit, guest-draft import |
+| `data-is-pre-season-registration` | `isPreSeasonRegistration` | 5-swap limit, join submit |
+| `data-is-opening-round` | `isOpeningRound` | 2-swap limit, opening-swaps submit |
+| `data-is-last-round` | `isLastRound` | Hides the "resumes when the next round opens" notice |
+| `data-access-mode` | `accessMode` | Not read by the script |
+
+**Design pattern**: backend `canSwap` = user's permission; the gates layer round state and season state on top. `canInteractEffective` doesn't depend on the round being open, so **a joined user can rearrange the table during a cooldown or a locked round, with submit disabled**. The server refuses such a swap as well.
 
 ## Banner Display Logic
 
@@ -215,6 +238,8 @@ Only the pre-season row is enabled at 0 swaps: `canUpdate()` folds `isPreSeasonR
 
 **Condition:** `swapStatus.firstSwapBonus && seasonEditingAllowed`
 
+It doesn't check the round, so a user who has never swapped sees it on a locked round too. There it replaces the locked banner, although submit is disabled unless they are playing from the next round.
+
 - Default: "✨ Next Swap Available! Make your next swap without waiting 24 hours. After this, the 24h cooldown applies."
 - Locked + future-round prediction (`roundState == 'locked' && isFutureRoundPrediction`): adds "Matches are in progress. Your prediction will be scored next round."
 
@@ -224,7 +249,13 @@ Only the pre-season row is enabled at 0 swaps: `canUpdate()` folds `isPreSeasonR
 
 "⚡ Opening Swap Available — Make 1 or 2 swaps and hit Update — cooldown starts after."
 
-### 5. Locked State Banner
+### 5. Swap Available Banner (green)
+
+**Condition:** `!isGuest && !canCreateEntry && canSwap && isCurrentRound && isRoundOpenForPrediction && !swapStatus.firstSwapBonus && !swapStatus.openingRoundAvailable && seasonEditingAllowed`
+
+"✅ Swap Available — Make a swap and hit Update — cooldown restarts after." Shown once the cooldown has run out. A next-round player sees it together with the locked banner.
+
+### 6. Locked State Banner
 
 **Condition:** `!isGuest && isCurrentRound && roundState == 'locked' && !swapStatus.firstSwapBonus`
 
@@ -237,28 +268,31 @@ Variant selected via `lockedVariant`:
 | `futureRoundSwap`  | `isFutureRoundPrediction && seasonEditingAllowed`     | blue   | "👋 Matches In Progress — Your prediction will be scored next round. You can still make swaps." |
 | `locked` (default) | otherwise                                             | yellow | "🔒 Round Locked — Matches are in progress. Predictions are locked until results are finalized." |
 
-### 6. Scoring Banner (yellow)
+### 7. Scoring Banner (yellow)
 
 **Condition:** `!isGuest && isCurrentRound && (roundState == 'completed' || roundState == 'finalized') && !seasonCompleted`
 
 - Default: "⏳ Scoring — Scoring predictions. Points will be available shortly."
-- Initial prediction still editable and not last round (`isInitialPredictionEditable && notLastRound`): "⏳ Scoring predictions — Your table's ready for next round — leave it as-is, or make up to 5 swaps…"
+- Initial prediction still editable and not last round (`isInitialPredictionEditable && notLastRound`): "⏳ Scoring predictions — Your table's ready for next round — leave it as-is, or make up to 5 swaps…" "Ready to Predict!" shows above it.
 
-### 7. Historical Round Info Banner (blue)
+### 8. Historical Round Info Banner (blue)
 
 **Condition:** `(!isCurrentRound || seasonCompleted) && !isGuest`
 
 Also covers viewing the current (last) round once the season is complete — with a receipt/document icon when `seasonCompleted && viewingRound == lastRound`, a clock-stack icon otherwise.
 
 - Scored: "**Gameweek N** — You scored **X** points this round." (+ score emoji)
-- Not yet scored: "**Gameweek N** — Results pending."
+- No score: "**Gameweek N** — Results pending." This is what a user who hasn't joined sees on any past round.
 
-### 8. Status Indicator (Ready/Cooldown)
+A joined user with no result for the round gets a 404 page instead ("You have no result for round N").
+
+### 9. Status Indicator (Cooldown)
 
 **Condition:** `!isGuest && !canCreateEntry && !swapStatus.firstSwapBonus && seasonEditingAllowed`
 
-- 🟢 **Ready to modify** — `isCurrentRound && canSwap && isRoundOpenForPrediction`
-- 🟡 **Cooldown active - Xh remaining** — `isCurrentRound && !canSwap && isRoundOpenForPrediction`
+- 🟡 **Cooldown active - Xh remaining** — `isCurrentRound && !canSwap && isRoundOpenForPrediction && !swapStatus.openingRoundAvailable`
+
+There is no "ready" counterpart: each state where the user can swap has its own banner.
 
 Hidden entirely when the round isn't open for the user's prediction (e.g. locked in on the current round).
 
@@ -286,6 +320,9 @@ Season phase?
         ├─ Opening-round window available?
         │  └─ YES → "⚡ Opening Swap Available" banner (amber)
         │
+        ├─ Can swap, round open for them, and neither of the two above?
+        │  └─ YES → "✅ Swap Available" banner (green)
+        │
         ├─ Current round + locked (and no bonus)?
         │  └─ YES → Locked banner variant:
         │      ├─ last round → "🔒 Season Completing"
@@ -297,15 +334,17 @@ Season phase?
         │  └─ YES → "⏳ Scoring" banner
         │
         └─ Historical round, or current round with season complete?
-           └─ YES → "📊 Gameweek N — You scored X points" banner
+           └─ YES → "Gameweek N — You scored X points" banner
 ```
+
+The branches are independent, so more than one banner can show. See [Notes](#notes).
 
 ## Swap Rules
 
 ### Core Principle
 
 ```
-Swaps allowed = userCanSwap AND roundOpenForPrediction AND seasonEditingAllowed AND !historicalView
+Submit allowed = userCanSwap AND roundOpenForPrediction AND seasonEditingAllowed AND !historicalView
 ```
 
 - **Backend** (`canSwap` / `openingRoundAvailable`): the user's cooldown/window permission
@@ -315,13 +354,17 @@ Swaps allowed = userCanSwap AND roundOpenForPrediction AND seasonEditingAllowed 
 
 When a user predicts during a locked round, their prediction activates next round (`atRoundNumber > currentRound`). They may keep swapping while matches are in progress — their prediction isn't being scored this round. This is why `isRoundOpenForPrediction` includes `isFutureRoundPrediction`.
 
-### Server-Side Enforcement (`MakeSwapUseCase`)
+### Server-Side Enforcement (`SeasonPrediction.swapEligibility`)
+
+Checked in this order against the target round:
 
 ```
-lastSwapAt == null                        → free swap (bonus)
-openingCommittedRound != currentRound     → must use opening window first (UseOpeningWindowFirst)
+target round not OPEN                     → RoundNotOpen
+atRoundNumber == 0                        → PreSeasonMergeRequired (confirm the registration first)
+lastSwapAt == null                        → FirstSwapFree
+opening window unused for the round       → UseOpeningWindowFirst
 lastSwapAt + 24h > now                    → CooldownActive
-otherwise                                 → swap allowed
+otherwise                                 → CooldownElapsed (swap allowed)
 ```
 
 ### Scenario Trace: Joined With No Swaps, Round Open
@@ -330,25 +373,27 @@ otherwise                                 → swap allowed
 | --------------------------- | ------- | -------------- | --------------------- | --------------------------- |
 | Just joined (0 swaps used)  | true    | true           | false                 | ✨ Next Swap Available       |
 | After bonus swap (cooldown) | false   | false          | false                 | 🟡 Cooldown active           |
-| New round opens             | false*  | false          | true                  | ⚡ Opening Swap Available    |
+| New round opens             | true    | false          | true                  | ⚡ Opening Swap Available    |
 | After opening swaps         | false   | false          | false                 | 🟡 Cooldown active           |
-| Cooldown expires            | true    | false          | false                 | 🟢 Ready to modify           |
-
-\* `canSwapEditable` is still true during the opening window (`canSwap || isOpeningRound`).
+| Cooldown expires            | true    | false          | false                 | ✅ Swap Available            |
 
 ### Scenario Trace: Joined During Locked Round (Future-Round Prediction)
 
 User predicted for GW 23 during locked GW 22 (`atRoundNumber = 23`, `currentRound = 22`, `roundState = 'locked'`):
 
-| Step                        | canSwap | firstSwapBonus | Table interactive? | Banner                        |
-| --------------------------- | ------- | -------------- | ------------------ | ----------------------------- |
-| Joined with no swaps        | true    | true           | Yes                | ✨ Next Swap Available (locked-variant copy) |
-| After bonus swap (cooldown) | false   | false          | No                 | 👋 Matches In Progress + 🟡 Cooldown |
-| Cooldown expires            | true    | false          | Yes                | 👋 Matches In Progress + 🟢 Ready |
+| Step                        | canSwap | firstSwapBonus | Can submit? | Banner                        |
+| --------------------------- | ------- | -------------- | ----------- | ----------------------------- |
+| Joined with no swaps        | true    | true           | Yes         | ✨ Next Swap Available (locked-variant copy) |
+| After bonus swap (cooldown) | false   | false          | No          | 👋 Matches In Progress + 🟡 Cooldown |
+| Cooldown expires            | true    | false          | Yes         | 👋 Matches In Progress + ✅ Swap Available |
+
+The table can be rearranged at every step.
 
 ### Scenario Trace: Own Prediction, Current Round Locked In
 
-`atRoundNumber <= currentRound`, `roundState = 'locked'`: table read-only, no actions footer, no status indicator (round not open for their prediction), yellow "🔒 Round Locked" banner — regardless of `canSwap`.
+`atRoundNumber <= currentRound`, `roundState = 'locked'`: the access mode is `READONLY`, but the table can still be rearranged and the footer is there with submit disabled. No status indicator. The banner is the yellow "🔒 Round Locked", or "✨ Next Swap Available!" for a user who has never swapped.
+
+On the last round the table is fixed and there is no footer.
 
 ## Round Navigation Logic
 
@@ -381,7 +426,7 @@ Always `currentRound` — future rounds never appear in the dropdown, even when 
 
 The table switches on `isHistoricalView = !isCurrentRound || (isCurrentRound && seasonCompleted)`:
 
-- **Interactive table** (`!isHistoricalView`): the current round while the season is ongoing — open, locked, completed, finalized. Interactivity itself is separately gated by `canSwapEditable` / `canInteractEffective`.
+- **Interactive table** (`!isHistoricalView`): the current round while the season is ongoing — open, locked, completed, finalized. Whether it takes taps is separately gated by `canInteractEffective`, and submitting by `canSwapEditable`.
 - **Historical view** (`isHistoricalView`): past rounds, or the current (last) round once the season completes. Static table with hit indicators, total hits/score/zeroes, season best, and sprint best (`fragments/prediction-historical-view.html`).
 
 Mid-season finalized rounds become historical naturally when the pointer advances; only the last round stays "current" after finalization — that's the `seasonCompleted` case.
@@ -400,7 +445,7 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 ### 3. Pre-Season, Registered
 
-`isPreSeason`, `!canCreateEntry` → ✅ You're Registered banner with predictions-open date and countdown. `seasonAllowsUpdate = false` (registration exists), so editing gates are off.
+`isPreSeason`, `!canCreateEntry` → ✅ You're Registered banner with predictions-open date and countdown. `seasonAllowsUpdate = false` (registration exists), so the table is fixed and there is no footer.
 
 ### 4. New Authenticated User, Round Open
 
@@ -416,31 +461,31 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 ### 7. New Round Opens, Bonus Already Spent
 
-`openingRoundAvailable = true` → "⚡ Opening Swap Available" banner; 1–2 swaps in one Update, then cooldown.
+`openingRoundAvailable = true` → "⚡ Opening Swap Available" banner; 1–2 swaps in one Update, then cooldown. A cooldown still running from the last round doesn't block it.
 
 ### 8. Future-Round Prediction During Locked Round
 
-`atRoundNumber > currentRound`, `roundState = 'locked'` → blue "👋 Matches In Progress — you can still make swaps"; table interactive when not in cooldown.
+`atRoundNumber > currentRound`, `roundState = 'locked'` → blue "👋 Matches In Progress — you can still make swaps", plus "✅ Swap Available" or the cooldown indicator. A user who has never swapped sees only "✨ Next Swap Available!".
 
 ### 9. Current-Round Prediction, Round Locked
 
-`atRoundNumber <= currentRound`, `roundState = 'locked'` → yellow "🔒 Round Locked"; read-only, no footer, no indicator.
+`atRoundNumber <= currentRound`, `roundState = 'locked'` → yellow "🔒 Round Locked"; table can be rearranged, submit disabled, no indicator.
 
 ### 10. Matches Completed, Scoring
 
-`roundState = 'completed'` or `'finalized'`, `!seasonCompleted` → "⏳ Scoring" banner; table still rendered interactive-style but gated.
+`roundState = 'completed'` or `'finalized'`, `!seasonCompleted` → "⏳ Scoring" banner; table can be rearranged, submit disabled. A user who hasn't joined also sees "Ready to Predict!" and can submit for the next round.
 
 ### 11. Last Round Advanced (Season Complete)
 
-`roundState = 'advanced'`, `isLastRound` → `seasonCompleted = true`; header shows 📊 Finalized; historical view of the final round with "Gameweek N — You scored X points" banner (receipt icon); guests see "This season has completed."
+`roundState = 'advanced'`, `isLastRound` → `seasonCompleted = true`; header shows 📊 Finalized; historical view of the final round with "Gameweek N — You scored X points" banner (receipt icon); guests see "This season has completed." and keep a playable table.
 
 ### 12. Viewing a Historical Round
 
-`!isCurrentRound` → "📊 Gameweek N — You scored X points" (or "Results pending"), historical view, round navigation with Jump to Current.
+`!isCurrentRound` → "Gameweek N — You scored X points" (or "Results pending"), historical view, round navigation with Jump to Current.
 
 ### 13. Setup Mode
 
-`seasonInSetupMode` → 🛠️ banner; `seasonEditingAllowed = false` disables the create-entry banner, bonus/opening banners, status indicator, swaps, and the actions footer, whatever the round state.
+`seasonInSetupMode` → 🛠️ banner; `seasonEditingAllowed = false` disables the create-entry banner, bonus/opening banners, status indicator, swaps, and the actions footer, whatever the round state. With the main contest detached, a joined user is treated as having no entry, so they see the baseline table and not their own. Guests see no difference.
 
 ## Implementation Files
 
@@ -457,19 +502,23 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 - `api/.../web/predictions/userpredictions/UserPredictionsController.java` — builds every template flag (`handleSuccess`), `SwapStatusDTO`
 - `api/.../usecase/prediction/getuserprediction/GetUserPredictionUseCase.java` — access mode, `seasonCompleted` derivation, `showAsHistorical`, opening-window computation, pre-season-registration cooldown override
 - `api/.../usecase/prediction/createprediction/CreatePredictionUseCase.java` — join plans, pre-season registration & merge, initial-swap allowance
-- `api/.../usecase/prediction/makeswap/MakeSwapUseCase.java` — server-side cooldown/opening-window enforcement
+- `api/.../usecase/prediction/makeswap/MakeSwapUseCase.java`, `.../roundopeningswap/RoundOpeningSwapUseCase.java` — single and opening-window swaps
 - `api/.../usecase/round/finalizeround/FinalizeRoundUseCase.java` — round submissions/results, `countSwapsInRound`
 
 **Domain (model module)**
 
-- `model/.../domain/Season.java`, `SeasonState.java` — season phases, setup mode
-- `model/.../domain/SwapCooldown.java` — 24h cooldown value object
-- `model/.../domain/SeasonPrediction.java` — `isPreSeasonRegistration()`, `openingCommittedRound`
+- `model/.../domain/league/Season.java`, `SeasonState.java` — season phases, setup mode
+- `model/.../domain/prediction/SwapCooldown.java` — 24h cooldown value object
+- `model/.../domain/prediction/SeasonPrediction.java` — swap rules (`swapEligibility`, `openingSwapEligibility`), `isPreSeasonRegistration()`, `openingCommittedRound`
 
 ## Notes
 
 - Banner copy and emojis in this doc are illustrative; conditions are authoritative.
-- Banners are effectively mutually exclusive by design — one primary banner at a time.
+- Usually one banner shows at a time. These show together:
+  - "Ready to Predict!" and "⏳ Scoring": not joined, matches finished.
+  - "Ready to Predict!" and "✅ Swap Available": pre-season registration not yet confirmed.
+  - "👋 Matches In Progress" and "✅ Swap Available": next-round player, cooldown over.
+  - "Gameweek N" and "🌙 Off-Season": last round over and the season closed.
 - Guests never see round navigation, the status indicator, or the actions footer.
 - The code flag for the "Next Swap Available" banner is still named `firstSwapBonus`.
 - `seasonCompleted` = last round is current and `ADVANCED`; `season.completed` itself is an explicit admin action the UI doesn't read.

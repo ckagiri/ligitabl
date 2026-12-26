@@ -1,8 +1,13 @@
 package com.ligitabl.api.ui.pages;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+
 import com.ligitabl.api.ui.pages.components.Banners;
+import com.ligitabl.api.ui.pages.components.ChangesSummary;
 import com.ligitabl.api.ui.pages.components.PredictionTable;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.assertions.LocatorAssertions.ContainsTextOptions;
 
 /** {@code /my-table/guest}: no round navigation and nothing to submit, so neither is offered here. */
 public class GuestTablePage extends BasePage {
@@ -14,6 +19,26 @@ public class GuestTablePage extends BasePage {
     public GuestTablePage open() {
         goTo("/my-table/guest");
         return this;
+    }
+
+    public GuestTablePage reload() {
+        reloadPage();
+        return this;
+    }
+
+    public ChangesSummary changes() {
+        return new ChangesSummary(page);
+    }
+
+    /** The sign-up link, which the page renders twice and shows once. */
+    public void assertSignUpOffered(String label) {
+        Locator signUp = page.getByTestId("guest-cta").filter(new Locator.FilterOptions().setVisible(true));
+        assertThat(signUp).containsText(label, new ContainsTextOptions().setUseInnerText(true));
+    }
+
+    public void assertNoRoundNavOrSubmit() {
+        assertThat(page.getByTestId("round-nav")).hasCount(0);
+        assertThat(page.getByTestId("submit-prediction")).hasCount(0);
     }
 
     public Banners banners() {
