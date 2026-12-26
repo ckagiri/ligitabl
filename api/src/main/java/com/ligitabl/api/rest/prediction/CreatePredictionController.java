@@ -89,6 +89,11 @@ public class CreatePredictionController {
                             "max",
                             e.max()));
 
+            case CreatePredictionError.MissingTeamCode __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of(
+                            "error", "MISSING_TEAM_CODE",
+                            "message", "Both teamACode and teamBCode are required"));
+
             case CreatePredictionError.SameTeam __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of(
                             "error", "SAME_TEAM",

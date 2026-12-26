@@ -88,6 +88,7 @@ public class CreatePredictionController {
             case CreatePredictionError.SeasonInSetupMode __ -> 409;
             case CreatePredictionError.AlreadyJoined __ -> 409;
             case CreatePredictionError.TooManySwaps __ -> 400;
+            case CreatePredictionError.MissingTeamCode __ -> 400;
             case CreatePredictionError.SameTeam __ -> 400;
             case CreatePredictionError.InvalidTeamCode __ -> 400;
             case CreatePredictionError.Ended __ -> 409;
@@ -106,6 +107,7 @@ public class CreatePredictionController {
             case CreatePredictionError.AlreadyJoined __ -> "You have already joined this season";
             case CreatePredictionError.TooManySwaps e -> "Too many swaps: provided " + e.provided() + ", maximum is "
                     + e.max();
+            case CreatePredictionError.MissingTeamCode __ -> "Choose two teams to swap";
             case CreatePredictionError.SameTeam __ -> "You must swap two different teams";
             case CreatePredictionError.InvalidTeamCode e -> "Team code not valid for this season: " + e.code();
             case CreatePredictionError.Ended __ -> "Cannot join - season has ended";

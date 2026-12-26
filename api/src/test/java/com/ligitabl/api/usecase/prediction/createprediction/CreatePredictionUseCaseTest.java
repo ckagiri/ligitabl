@@ -18,6 +18,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -359,6 +361,20 @@ class CreatePredictionUseCaseTest {
         assertInstanceOf(CreatePredictionError.TooManySwaps.class, result.getLeft());
         assertEquals(6, ((CreatePredictionError.TooManySwaps) result.getLeft()).provided());
         assertEquals(5, ((CreatePredictionError.TooManySwaps) result.getLeft()).max());
+    }
+
+    @ParameterizedTest
+    @CsvSource({",ARS", "ARS,", "' ',ARS"})
+    void shouldReject_whenTeamCodeMissing(String teamACode, String teamBCode) {
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
+        when(predictionRepo.findByUserAndSeason(userId, season.getId())).thenReturn(Optional.empty());
+
+        Either<CreatePredictionError, CreatePredictionResult> result =
+                useCase.execute(userId, singleSwap(teamACode, teamBCode));
+
+        assertTrue(result.isLeft());
+        assertInstanceOf(CreatePredictionError.MissingTeamCode.class, result.getLeft());
+        verify(predictionRepo, never()).save(any());
     }
 
     @Test
