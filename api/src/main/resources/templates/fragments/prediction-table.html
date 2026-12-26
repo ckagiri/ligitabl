@@ -397,7 +397,7 @@
       </div>
     </div>
     <div class="overflow-hidden">
-      <table class="min-w-full table-fixed">
+      <table data-testid="prediction-table" class="min-w-full table-fixed">
         <thead class="bg-gray-50">
           <tr>
             <th
@@ -474,6 +474,7 @@
         <tbody class="bg-white divide-y divide-gray-200">
           <template x-for="(team, teamIndex) in displayTeams()" :key="team.code">
             <tr
+              data-testid="team-row"
               @click="teamClick(team.code)"
               @pointerdown="_pressRow($el, team.code)"
               @pointerup="_releaseRow($el)"
@@ -509,6 +510,7 @@
                   <div class="relative mr-2 sm:mr-3 flex-shrink-0">
                     <div
                       class="h-7 w-7 sm:h-8 sm:w-8 rounded flex items-center justify-center text-xs font-bold"
+                      data-testid="team-code"
                       :class="teamBadgeClasses(team.code)"
                       x-text="team.code"
                     ></div>

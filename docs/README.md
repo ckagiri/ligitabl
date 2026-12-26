@@ -8,6 +8,7 @@
 - Final Table: [Share card and saved state](./final-table-share.md)
 - Leaderboard: [Leaderboard Persistence](./leaderboard.md)
 - Debugging guide: [Debugging Test Failures](./debugging-tests.md)
+- Browser tests: [Browser Tests](./ui-tests.md): Playwright suite for `/my-table`. Read before adding a `*UiIT`.
 - Error handling: [Functional Either](./dev/functional-either.md)
 - Scheduled work: [Background Jobs](./background-jobs.md) — read before adding a `@Scheduled` method
 
@@ -16,6 +17,7 @@
 - Core API tests (skip `*IT`): `make test-api-core`
 - API integration tests (`*IT`): `make test-api-it`
 - Full API suite: `make test-api-all`
+- Browser tests: `make test-ui` (`make ui-install` first)
 - Start API (fast): `make run-api-fast`
 - Reset dev DB + seed: `make dev-reset`
 - Format code: `make format`

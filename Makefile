@@ -766,6 +766,25 @@ test-api-all: ## Run all API tests
 	$(MAKE) api-clean-classes
 	mvn -pl $(API_DIR) -am test
 
+# Playwright comes from api's test classpath, so the browser always matches playwright.version.
+.PHONY: ui-install
+ui-install: ## Install the Chromium build the UI tests use
+	mvn -q -pl $(API_DIR) -am -DskipTests install
+	mvn -q -f $(API_DIR)/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+		-Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI \
+		-Dexec.args="install chromium"
+
+.PHONY: test-ui
+test-ui: ## Run the browser tests (UI_HEADED=1 to watch); see docs/ui-tests.md
+	$(MAKE) api-clean-classes
+	mvn -pl $(API_DIR) -am -Pui-tests -Dtest='**/ui/**/*UiIT' \
+		-Dsurefire.failIfNoSpecifiedTests=false $(if $(UI_HEADED),-Dui.headed=true -Dui.slowMo=250) test
+
+.PHONY: ui-bundle-check
+ui-bundle-check: ## Fail if the committed JS/CSS bundle is out of date with its source
+	cd $(API_DIR) && npm ci && npm run build
+	git diff --exit-code -- $(API_DIR)/src/main/resources/static/dist $(API_DIR)/src/main/resources/static/vendor
+
 .PHONY: test-model-domain
 test-model-domain: ## Run model domain-only tests (works without jOOQ codegen)
 	# Uses the model's no-jooq profile to avoid compiling/running jOOQ-backed repo/infra tests.

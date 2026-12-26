@@ -1,0 +1,33 @@
+package com.ligitabl.api.ui.pages;
+
+import com.ligitabl.model.domain.identity.User;
+import com.microsoft.playwright.Page;
+
+/** The app as one visitor's browser sees it: the entry point to every page object. */
+public class App {
+
+    private final Page page;
+    private final Session session;
+
+    public App(Page page) {
+        this.page = page;
+        this.session = new Session(page.context().request());
+    }
+
+    public App loginAs(User user) {
+        session.loginAs(user);
+        return this;
+    }
+
+    public Session session() {
+        return session;
+    }
+
+    public MyTablePage myTable() {
+        return new MyTablePage(page);
+    }
+
+    public GuestTablePage guestTable() {
+        return new GuestTablePage(page);
+    }
+}

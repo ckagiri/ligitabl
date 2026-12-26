@@ -143,6 +143,7 @@ make dev-reset            # Reset DB, migrate, codegen, seed reference data
 make test-api-core        # Core API tests (skip integration tests)
 make test-api-it          # DB-backed integration tests (Testcontainers)
 make test-api-all         # Full API test suite
+make test-ui              # Browser tests (run make ui-install once first)
 make test-all             # Full project test suite
 
 # Database
