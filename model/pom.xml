@@ -25,7 +25,7 @@
     <!-- lombok.version inherited from root pom -->
         <liquibase.plugin.version>4.23.1</liquibase.plugin.version>
         <liquibase.version>4.23.1</liquibase.version>
-        <testcontainers.version>1.20.4</testcontainers.version>
+        <testcontainers.version>1.21.4</testcontainers.version>
         <junit.jupiter.version>5.10.2</junit.jupiter.version>
         <assertj.version>3.26.3</assertj.version>
         <archunit.version>1.5.1</archunit.version>
