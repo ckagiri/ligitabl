@@ -1,5 +1,6 @@
 package com.ligitabl.model.infra;
 
+import static com.ligitabl.model.db.tables.TRoundSubmission.T_ROUND_SUBMISSION;
 import static com.ligitabl.model.db.tables.TSeasonPrediction.T_SEASON_PREDICTION;
 
 import java.time.Instant;
@@ -56,12 +57,18 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
     }
 
     @Override
-    public List<SeasonPrediction> findBySeasonAndAtRoundNumberLessThanEqual(UUID seasonId, int roundNumber) {
+    public List<SeasonPrediction> findRoundParticipants(UUID seasonId, int roundPosition) {
+        var submittedForRound = dsl.select(T_ROUND_SUBMISSION.FK_SEASON_PREDICTION_ID)
+                .from(T_ROUND_SUBMISSION)
+                .where(T_ROUND_SUBMISSION.FK_SEASON_ID.eq(seasonId))
+                .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.eq(roundPosition));
+
         return dsl.selectFrom(T_SEASON_PREDICTION)
-                .where(T_SEASON_PREDICTION
-                        .FK_SEASON_ID
-                        .eq(seasonId)
-                        .and(T_SEASON_PREDICTION.C_AT_ROUND_NUMBER.le(roundNumber)))
+                .where(T_SEASON_PREDICTION.FK_SEASON_ID.eq(seasonId))
+                .and(T_SEASON_PREDICTION
+                        .C_AT_ROUND_NUMBER
+                        .le(roundPosition)
+                        .or(T_SEASON_PREDICTION.PK_ID.in(submittedForRound)))
                 .fetch()
                 .map(this::map);
     }

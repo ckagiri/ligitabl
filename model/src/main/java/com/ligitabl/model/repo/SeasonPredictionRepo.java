@@ -15,7 +15,11 @@ public interface SeasonPredictionRepo {
 
     SeasonPrediction save(SeasonPrediction prediction);
 
-    List<SeasonPrediction> findBySeasonAndAtRoundNumberLessThanEqual(UUID seasonId, int roundNumber);
+    /**
+     * Predictions that play in {@code roundPosition}, or that already have a submission for it.
+     * A swap moves atRoundNumber forward, so for a past round only the submission still shows who played.
+     */
+    List<SeasonPrediction> findRoundParticipants(UUID seasonId, int roundPosition);
 
     /** All-time count of season predictions per user, across every season. */
     Map<UUID, Integer> countByUserIds(Collection<UUID> userIds);
