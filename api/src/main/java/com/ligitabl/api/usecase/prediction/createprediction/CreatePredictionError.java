@@ -13,6 +13,8 @@ public sealed interface CreatePredictionError {
 
     record TooManySwaps(int provided, int max) implements CreatePredictionError {}
 
+    record MissingTeamCode() implements CreatePredictionError {}
+
     record SameTeam() implements CreatePredictionError {}
 
     record InvalidTeamCode(String code) implements CreatePredictionError {}

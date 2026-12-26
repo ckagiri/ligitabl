@@ -166,6 +166,9 @@ public class CreatePredictionUseCase {
         Set<String> validCodes = swapHelper.resolveValidCodes(season, null);
 
         for (CreatePredictionCommand.SwapPair swap : swaps) {
+            if (SwapHelper.isMissing(swap.teamACode()) || SwapHelper.isMissing(swap.teamBCode())) {
+                return Either.left(new CreatePredictionError.MissingTeamCode());
+            }
             String codeA = swap.teamACode().toUpperCase();
             String codeB = swap.teamBCode().toUpperCase();
 

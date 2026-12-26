@@ -139,7 +139,7 @@ public class SwapHelper {
         return Either.right(new TeamSwap(teamACode, teamBCode));
     }
 
-    private static boolean isMissing(String code) {
+    public static boolean isMissing(String code) {
         return code == null || code.isBlank();
     }
 
