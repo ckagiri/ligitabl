@@ -92,7 +92,7 @@ class MakeSwapUseCaseTest {
                         seasonRepo,
                         roundRepo,
                         predictionRepo,
-                        new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults),
+                        new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock),
                         clock));
     }
 

@@ -1,9 +1,13 @@
 package com.ligitabl.api.usecase.round.shared;
 
+import java.time.Clock;
+import java.util.List;
+
 import org.springframework.stereotype.Component;
 
 import com.ligitabl.api.config.CompetitionDefaults;
 import com.ligitabl.api.usecase.shared.HierarchyValidator;
+import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
@@ -20,21 +24,29 @@ public class RoundSupport {
     private final MatchRepo matchRepo;
     private final HierarchyValidator hierarchyValidator;
     private final CompetitionDefaults competitionDefaults;
+    private final Clock clock;
 
     /**
-     * The round's live status from its lifecycle flags and current matches; UNKNOWN for null. A
-     * round with no matches loaded yet reads as OPEN, not {@link Round#computeStatus}'s COMPLETED.
+     * What users may do with the round now, from its lifecycle flags, matches and the clock: it
+     * locks at the first kickoff even if the feed lags. UNKNOWN for null. A round with no matches
+     * loaded yet reads as OPEN, not {@link Round#computeStatus}'s COMPLETED.
      */
     public RoundStatus resolveStatus(Round round) {
+        return round == null ? RoundStatus.UNKNOWN : resolveStatus(round, matchRepo.findByRoundId(round.getId()));
+    }
+
+    /** Like {@link #resolveStatus(Round)}, for callers that already hold the round's matches. */
+    public RoundStatus resolveStatus(Round round, List<Match> matches) {
         if (round == null) {
             return RoundStatus.UNKNOWN;
         }
-        var matches = matchRepo.findByRoundId(round.getId());
-        return (matches == null || matches.isEmpty()) ? RoundStatus.OPEN : round.computeStatus(matches);
+        return (matches == null || matches.isEmpty())
+                ? RoundStatus.OPEN
+                : round.computeStatusAt(matches, clock.instant());
     }
 
     /**
-     * Like {@link #resolveStatus}, but the round's lifecycle flag beats the no-matches default.
+     * Like {@link #resolveStatus(Round)}, but the round's lifecycle flag beats the no-matches default.
      * {@code resolveStatus} returns OPEN for a round with no matches before checking FINALIZED, so a
      * scored round could accept a join. Use this for "may someone still join at this round?".
      */

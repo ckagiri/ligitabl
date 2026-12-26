@@ -99,7 +99,7 @@ class GetPredictionUseCaseTest {
                 competitionDefaults,
                 seasonRepo,
                 roundRepo,
-                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults),
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock),
                 predictionRepo,
                 standingsRepo,
                 rankEnricher,

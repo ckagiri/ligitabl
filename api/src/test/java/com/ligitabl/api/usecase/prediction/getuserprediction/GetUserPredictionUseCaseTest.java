@@ -22,6 +22,8 @@ import com.ligitabl.api.shared.errors.ConflictError;
 import com.ligitabl.api.shared.errors.NotFoundError;
 import com.ligitabl.api.testsupport.TestClock;
 import com.ligitabl.api.usecase.prediction.shared.PredictionAccessMode;
+import com.ligitabl.api.usecase.round.shared.RoundSupport;
+import com.ligitabl.api.usecase.shared.HierarchyValidator;
 import com.ligitabl.model.domain.league.Competition;
 import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
@@ -71,6 +73,9 @@ class GetUserPredictionUseCaseTest {
     @Mock
     private EntryRepo entryRepo;
 
+    @Mock
+    private HierarchyValidator hierarchyValidator;
+
     private GetUserPredictionUseCase useCase;
 
     private UUID seasonId;
@@ -91,6 +96,7 @@ class GetUserPredictionUseCaseTest {
                 matchRepo,
                 entryRepo,
                 new PreviewRankingsSupport(seasonRepo, standingsRepo),
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, TestClock.FIXED),
                 TestClock.FIXED);
 
         seasonId = UUID.randomUUID();

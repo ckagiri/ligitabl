@@ -1,5 +1,6 @@
 package com.ligitabl.model.domain.league;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.List;
@@ -71,6 +72,13 @@ public class Match extends AbstractModel<UUID> {
         status = newStatus;
         minute = newMinute;
         injuryTime = newInjuryTime;
+    }
+
+    /** Still SCHEDULED, but its kickoff time has arrived. */
+    public boolean isKickOffDue(Instant now) {
+        return status == MatchStatus.SCHEDULED
+                && kickOff != null
+                && !kickOff.toInstant().isAfter(now);
     }
 
     public void changeKickOff(OffsetDateTime newKickOff) {

@@ -129,7 +129,7 @@ class ComputeWhatIfUseCaseTest {
                 roundRepo,
                 matchRepo,
                 teamRepo,
-                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults),
+                new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, TestClock.FIXED),
                 TestClock.FIXED);
 
         when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));

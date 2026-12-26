@@ -110,10 +110,12 @@ The pre-season "easter egg": during `PRE_SEASON`, a user with no prediction can 
 
 `RoundStatus` precedence (`GetUserPredictionUseCase.resolveRoundStatus`): `advanced` → `finalized` → match-derived (`open`/`locked`/`completed`). Lowercased into template var `roundState`.
 
+An open round locks at its first kickoff, even while the feed still reports the match as `SCHEDULED` (`Round.computeStatusAt`, through `RoundSupport.resolveStatus`). Finalization and sync use the feed's statuses alone.
+
 | State       | Description                          | User Actions                                              |
 | ----------- | ------------------------------------ | --------------------------------------------------------- |
 | `open`      | Round open for predictions           | Create prediction, swap (subject to cooldown/windows)     |
-| `locked`    | Matches in progress                  | Create initial prediction only; future-round swaps allowed |
+| `locked`    | First match has kicked off           | Create initial prediction only; future-round swaps allowed |
 | `completed` | Matches finished, scoring pending    | Same as locked                                            |
 | `finalized` | Results scored, pointer not yet moved | Read-only; brief transitional state                       |
 | `advanced`  | Pointer moved on (mid-season) or season complete (last round) | Read-only                        |
