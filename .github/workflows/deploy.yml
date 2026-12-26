@@ -102,6 +102,85 @@ jobs:
           path: "**/target/surefire-reports/*.xml"
 
   # ============================================================
+  # Browser tests — advisory: no job needs these two, so a failure shows on
+  #  the PR but doesn't stop a merge or a deploy.
+  # ============================================================
+  ui-bundle:
+    name: Check JS & CSS Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: api/package-lock.json
+
+      # Not `make ui-bundle-check`: the Makefile needs a local .env.test.
+      - name: Rebuild and compare with the committed bundle
+        run: |
+          (cd api && npm ci && npm run build)
+          git diff --exit-code -- api/src/main/resources/static/dist api/src/main/resources/static/vendor
+
+  ui-tests:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+          cache: "maven"
+
+      - name: Download generated jOOQ sources
+        uses: actions/download-artifact@v4
+        with:
+          name: jooq-generated-sources
+          path: model/target/generated-sources/jooq/
+
+      - name: Install modules to local Maven repo
+        run: |
+          # jooq-codegen goes first, for the reason given in the test job. The Playwright CLI
+          # below runs on api's classpath, which needs model installed.
+          mvn -q -DskipTests -N install -B
+          mvn -q -DskipTests -pl jooq-codegen install -B
+          mvn -q -DskipTests -pl api -am install -B
+
+      - name: Install Chromium
+        run: |
+          mvn -q -f api/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java -B \
+            -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI \
+            -Dexec.args="install --with-deps --only-shell chromium"
+
+      - name: Run browser tests
+        run: |
+          mvn -pl api -am test -B -Pui-tests -DforkCount=2 -Dui.reruns=1 \
+            -Dtest='**/ui/**/*UiIT' -Dsurefire.failIfNoSpecifiedTests=false
+
+      # Also after a pass: a test that passed on its rerun leaves the trace of its first try.
+      - name: Upload traces and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: |
+            api/target/playwright/
+            api/target/surefire-reports/*.xml
+          retention-days: 7
+
+  # ============================================================
   # 2. Debounce — batches merges that land close together into one
   #    deploy. A newer push to the same branch cancels a run still
   #    waiting here, so only the latest commit is built and deployed

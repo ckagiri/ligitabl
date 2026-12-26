@@ -15,6 +15,12 @@ The tests carry the `ui` tag, which every other test command excludes. They need
 
 A failed test leaves `<method>.png` and `<method>.zip` in `api/target/playwright/<Class>/`. Open the zip with `npx playwright show-trace <file>`.
 
+## In CI
+
+`.github/workflows/deploy.yml` runs them on every PR and push, in the "Browser Tests" job, after "Run Tests" passes. "Check JS & CSS Bundle" does what `make ui-bundle-check` does. Neither is a required check and the deploy doesn't wait for them, so look at them before merging.
+
+A failed test gets one rerun. The `ui-test-results` artifact on the run holds the screenshots, traces and Surefire reports. A trace in there after a green run means a test was flaky.
+
 ## Layout
 
 Everything is in `api/src/test/java/com/ligitabl/api/ui/`.
