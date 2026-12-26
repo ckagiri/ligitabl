@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import com.ligitabl.api.usecase.shared.matchfeed.FeedMatch;
 import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
 

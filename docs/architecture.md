@@ -29,6 +29,7 @@ interfaces.
 
 - `usecase/<feature>/<slice>/`: one use case plus its Command/Query/Result/Error types, or the few use cases of one small flow (`auth/passwordreset`: request + reset).
   - Helpers and DTOs shared by a feature's slices go in `usecase/<feature>/shared/`. Ones shared across features go in `usecase/shared/`.
+  - Features may depend on each other in one direction, never in a cycle. When two features need the same type, move it to `usecase/shared/`.
   - Nothing sits directly in `usecase/<feature>/`.
   - A use case is a `*UseCase` class whose only public methods are `execute` overloads. When one use case has more than one trigger, each gets an `execute` overload with its own input type: `EnqueueSegmentResultsEmailsUseCase` takes a round payload or a season-completed payload, and `CreatePredictionUseCase` takes a user's `CreatePredictionCommand`, a `JoinLockedRoundCommand` or a `RegisterDefaultTableCommand`.
   - Contract types (commands, queries, results, errors) are top-level files in the slice, never nested in the use case.
@@ -78,6 +79,7 @@ The outbox is the exception. `OutboxEventProcessor.processOne` holds one transac
 |---|---|---|
 | 1. `usecase` doesn't depend on `rest`, `web`, `scheduling`, `runners` | `UseCaseDependencyRuleTest` | Build fails |
 | 3. `usecase` doesn't depend on `client`, `notification`, `auth` | `UseCaseDependencyRuleTest` | Build fails |
+| Features under `usecase` don't depend on each other in a cycle | `UseCaseDependencyRuleTest` | Build fails |
 | Every `*UseCase` has an `execute` method and no other public methods or nested public types | `UseCaseEntryPointRuleTest` | Build fails |
 | `notification` and `client` don't depend on `model.repo` | `OutboundAdapterRuleTest` | Build fails |
 | 2. Adapters don't call repo writes, bar three exemptions | `AdapterRepoWriteRuleTest` | Build fails |
@@ -87,12 +89,13 @@ The outbox is the exception. `OutboxEventProcessor.processOne` holds one transac
 | 4, 5 | Review | None |
 | When to use `Left` or an exception, and `UseCaseError` or a sealed type ([rules](./dev/functional-either.md)) | Review | None |
 
-The dependency rules are ArchUnit tests over compiled classes, in test scope. Name a package in a rule through `ApiClasses.pkg` (or `pkg` in `ModelDependencyRuleTest`), never a string literal: it throws for a package that no longer exists, so a rule can't go stale after a rename and silently match nothing. A new context under `domain` fails the build until it's added to `ModelDependencyRuleTest` with the contexts it may depend on.
+The dependency rules are ArchUnit tests over compiled classes, in test scope. Name a package in a rule through `ApiClasses.pkg` or `ApiClasses.slicesOf` (or `pkg` in `ModelDependencyRuleTest`), never a string literal: it throws for a package that no longer exists, so a rule can't go stale after a rename and silently match nothing. A new context under `domain` fails the build until it's added to `ModelDependencyRuleTest` with the contexts it may depend on.
 
 ## Current state
 
 **What holds:**
 - `usecase` has no references to any adapter package, and the build enforces it.
+- Features under `usecase`, `shared` included, have no dependency cycles, and the build enforces it.
 - `model`'s contexts depend in one direction, and `domain` and `repo` are free of Spring and jOOQ. The build enforces both.
 - Adapters don't write through repos outside the three named exemptions, and the build enforces it.
 - Use cases expose only `execute` overloads, and their contract types are top-level.

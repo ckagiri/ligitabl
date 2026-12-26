@@ -1,6 +1,6 @@
 package com.ligitabl.api.usecase.match.syncfromapi;
 
-import com.ligitabl.api.usecase.match.shared.MatchFeedError;
+import com.ligitabl.api.usecase.shared.matchfeed.MatchFeedError;
 
 public sealed interface SyncMatchError {
     record NotFound(int clientId) implements SyncMatchError {}

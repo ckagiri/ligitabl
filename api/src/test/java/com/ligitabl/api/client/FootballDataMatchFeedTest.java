@@ -19,8 +19,8 @@ import com.ligitabl.api.client.footballdata.MatchDto;
 import com.ligitabl.api.client.footballdata.MatchesResponse;
 import com.ligitabl.api.client.footballdata.Score;
 import com.ligitabl.api.shared.Either;
-import com.ligitabl.api.usecase.match.shared.FeedMatch;
-import com.ligitabl.api.usecase.match.shared.MatchFeedError;
+import com.ligitabl.api.usecase.shared.matchfeed.FeedMatch;
+import com.ligitabl.api.usecase.shared.matchfeed.MatchFeedError;
 import com.ligitabl.model.domain.league.MatchStatus;
 
 class FootballDataMatchFeedTest {

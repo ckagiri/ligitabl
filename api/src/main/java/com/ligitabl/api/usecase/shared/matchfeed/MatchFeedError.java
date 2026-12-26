@@ -1,4 +1,4 @@
-package com.ligitabl.api.usecase.match.shared;
+package com.ligitabl.api.usecase.shared.matchfeed;
 
 public sealed interface MatchFeedError {
     String message();
