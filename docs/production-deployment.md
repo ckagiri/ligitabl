@@ -55,6 +55,8 @@ The Dockerfile copies the pre-generated jOOQ sources from `model/target/generate
    - Runs `docker compose down` then `docker compose up -d`
    - Liquibase migrations run automatically on app startup (`SPRING_PROFILES_ACTIVE=liquibase`)
    - Checks the DB for existing season data and warns if the first-time setup hasn't been run yet
+   - Applies the nginx rate-limit and bot-blocking config
+   - Waits for the app container to become healthy. If it doesn't within the time limit, the job prints the app's recent logs and fails. There is no automatic rollback: the old containers are already stopped, so the site stays down until a fix or an older image is deployed
 
 ### Job 4: `setup` — triggered manually via workflow_dispatch
 

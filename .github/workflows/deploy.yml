@@ -334,6 +334,7 @@ jobs:
           username: ${{ secrets.DEPLOY_USERNAME }}
           key: ${{ secrets.DEPLOY_KEY }}
           port: 22
+          command_timeout: 15m
           envs: DOCKER_USERNAME,DOCKER_PASSWORD
           script: |
             set -e
@@ -362,12 +363,6 @@ jobs:
             # Liquibase migrations run automatically on app startup (SPRING_PROFILES_ACTIVE=liquibase)
             docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
 
-            echo "⏳ Waiting for services to be healthy..."
-            sleep 15
-
-            echo "✅ Checking service status..."
-            docker compose -f docker-compose.prod.yml --env-file .env.prod ps
-
             echo "🔍 Checking if first-time setup has been run..."
             SEASON_COUNT=$(docker exec ligitabl-db-prod \
               psql -U "$(grep POSTGRES_USER .env.prod | cut -d= -f2)" \
@@ -382,8 +377,6 @@ jobs:
               echo "✅ Database seeded (${SEASON_COUNT} season(s) found)."
             fi
 
-            echo "📊 Deployment complete!"
-
             echo "🔒 Applying nginx config..."
             docker cp ~/.deploy/ligitabl/nginx/conf.d/rate-limit.conf \
               nginx-proxy:/etc/nginx/conf.d/rate-limit.conf
@@ -393,3 +386,23 @@ jobs:
               nginx-proxy:/etc/nginx/vhost.d/default
             docker exec nginx-proxy nginx -s reload
             echo "✅ nginx rate limiting and bot blocking active."
+
+            # Last, so the nginx rules above apply even when the app is unhealthy.
+            # Only "healthy" ends the wait early: a container that is restarting reads
+            # as unhealthy for a moment and may still come up.
+            echo "⏳ Waiting up to 4 minutes for the app to be healthy..."
+            for _ in $(seq 1 48); do
+              HEALTH=$(docker inspect -f '{{.State.Health.Status}}' ligitabl-app-prod 2>/dev/null || true)
+              if [ "$HEALTH" = "healthy" ]; then break; fi
+              sleep 5
+            done
+
+            docker compose -f docker-compose.prod.yml --env-file .env.prod ps
+
+            if [ "$HEALTH" != "healthy" ]; then
+              echo "❌ App did not become healthy (last status: ${HEALTH:-missing}). Recent logs:"
+              docker logs --tail 200 ligitabl-app-prod 2>&1 || true
+              exit 1
+            fi
+
+            echo "📊 Deployment complete, app is healthy!"

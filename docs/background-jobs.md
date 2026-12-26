@@ -154,5 +154,5 @@ FINISHED score, that score wins and standings recalculate.
   "disabled by accident" as a separate question. A `@SpringBootTest` wiring assertion was considered
   and skipped: it needs a distinct Spring context, and `AbstractPostgresIT` documents the connection
   pressure that caused.
-- **No post-deploy smoke test.** `deploy.yml` cannot fail on a broken deploy — its verification is
-  `sleep 15`, an unasserted `docker compose ps`, and a `SELECT` whose failure is swallowed.
+- **The deploy check stops at the health endpoint.** `deploy.yml` fails when the app never becomes
+  healthy, but it doesn't check that jobs are registered or that any page works.
