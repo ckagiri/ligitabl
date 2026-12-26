@@ -246,7 +246,7 @@ window.Ligitabl._readDeltaMode = function (savedPrefs) {
 // user-detail and final-result tables; change them together.
 window.Ligitabl._closenessClass = function (delta) {
     if (delta === 0) return "text-green-600";
-    return delta <= 4 ? "text-yellow-600" : "text-red-600";
+    return delta <= 3 ? "text-yellow-600" : "text-red-600";
 };
 
 // Shared base for predictionPage and guestPredictionPage

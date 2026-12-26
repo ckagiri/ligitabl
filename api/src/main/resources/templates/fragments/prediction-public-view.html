@@ -82,7 +82,7 @@
             </td>
             <td x-show="compareStandings" x-cloak class="px-2 sm:px-3 py-3 sm:py-4 whitespace-nowrap text-center">
               <span
-                th:classappend="${row.delta == 0} ? 'text-green-600 font-bold' : (${row.delta <= 4} ? 'text-yellow-600' : 'text-red-600')"
+                th:classappend="${row.delta == 0} ? 'text-green-600 font-bold' : (${row.delta <= 3} ? 'text-yellow-600' : 'text-red-600')"
                 class="text-xs sm:text-sm font-semibold"
                 th:text="${row.delta}"
                 >0</span

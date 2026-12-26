@@ -160,7 +160,7 @@
             <span
               th:text="${row.hit}"
               class="font-semibold"
-              th:classappend="${row.hit == 0} ? 'text-green-600 font-bold' : (${row.hit <= 4} ? 'text-yellow-600' : 'text-red-600')"
+              th:classappend="${row.hit == 0} ? 'text-green-600 font-bold' : (${row.hit <= 3} ? 'text-yellow-600' : 'text-red-600')"
               >0</span
             >
           </td>

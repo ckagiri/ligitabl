@@ -78,7 +78,7 @@
                           <span style="font-size:16px;">🤏</span>
                           <span style="font-weight:600;" th:text="${hitDistribution.closeCalls}">8</span>
                           <span th:text="${hitDistribution.closeCalls == 1 ? 'close call' : 'close calls'}">close calls</span>
-                          <span style="color:#9ca3af; font-size:12px;">(±1-2)</span>
+                          <span style="color:#9ca3af; font-size:12px;">(±1)</span>
                         </td>
                       </tr>
                       <tr>
@@ -86,13 +86,13 @@
                           <span style="font-size:16px;">🤷</span>
                           <span style="font-weight:600;" th:text="${hitDistribution.nearMisses}">5</span>
                           <span th:text="${hitDistribution.nearMisses == 1 ? 'near miss' : 'near misses'}">near misses</span>
-                          <span style="color:#9ca3af; font-size:12px;">(±3-4)</span>
+                          <span style="color:#9ca3af; font-size:12px;">(±2-3)</span>
                         </td>
                         <td width="50%" style="padding: 6px 0 6px 6px; font-size:14px; color:#374151;">
                           <span style="font-size:16px;">😅</span>
                           <span style="font-weight:600;" th:text="${hitDistribution.bigMisses}">2</span>
                           <span th:text="${hitDistribution.bigMisses == 1 ? 'big miss' : 'big misses'}">big misses</span>
-                          <span style="color:#9ca3af; font-size:12px;">(±5+)</span>
+                          <span style="color:#9ca3af; font-size:12px;">(±4+)</span>
                         </td>
                       </tr>
                     </table>
