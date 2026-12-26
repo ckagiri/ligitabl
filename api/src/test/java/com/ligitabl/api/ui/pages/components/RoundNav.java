@@ -53,6 +53,8 @@ public class RoundNav {
 
     private void awaitRound(int round) {
         assertThat(page.getByTestId("viewing-round")).hasText(String.valueOf(round));
+        // htmx shows the new page before it wires up the buttons; a click in between is lost.
+        assertThat(page.locator("#prediction-page.htmx-settling")).hasCount(0);
         awaitPageReady.run();
     }
 
