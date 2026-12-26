@@ -365,6 +365,31 @@ class RoundOpeningSwapUseCaseTest {
     }
 
     @Test
+    void shouldReject_whenASwapInTheBatchRepeatsOneTeam() {
+        stubHappyPath();
+
+        var command =
+                new RoundOpeningSwapCommand(List.of(new SwapCommand("ARS", "LIV"), new SwapCommand("MCI", "MCI")));
+        var result = useCase.execute(userId, command);
+
+        assertTrue(result.isLeft());
+        assertInstanceOf(SwapError.SameTeam.class, result.getLeft());
+        verify(predictionRepo, never()).save(any());
+    }
+
+    @Test
+    void shouldReject_whenATeamCodeIsMissing() {
+        stubHappyPath();
+
+        var command = new RoundOpeningSwapCommand(List.of(new SwapCommand("ARS", null)));
+        var result = useCase.execute(userId, command);
+
+        assertTrue(result.isLeft());
+        assertInstanceOf(SwapError.MissingTeamCode.class, result.getLeft());
+        verify(predictionRepo, never()).save(any());
+    }
+
+    @Test
     void shouldReject_onFirstInvalidCode_inBatch() {
         stubHappyPath();
 

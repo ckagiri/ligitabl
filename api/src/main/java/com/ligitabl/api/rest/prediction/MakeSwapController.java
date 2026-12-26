@@ -78,6 +78,25 @@ public class MakeSwapController {
                             "error", "PRE_SEASON_MERGE_REQUIRED",
                             "message", "Submit your table for the season before swapping"));
 
+            case SwapError.MissingTeamCode __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of(
+                            "error", "MISSING_TEAM_CODE",
+                            "message", "Both teamACode and teamBCode are required"));
+
+            case SwapError.SameTeam __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of(
+                            "error", "SAME_TEAM",
+                            "message", "Team A and Team B must be different"));
+
+            case SwapError.InvalidTeamCode e -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of(
+                            "error",
+                            "INVALID_TEAM_CODE",
+                            "message",
+                            "Invalid team code: " + e.code(),
+                            "team_code",
+                            e.code()));
+
             case SwapError.TeamsNotFound e -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of(
                             "error",
@@ -109,7 +128,15 @@ public class MakeSwapController {
                             "error", "SEASON_IN_SETUP_MODE",
                             "message", "Season is being reconfigured. Please try again shortly."));
 
-            default -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("error", "UNKNOWN_ERROR"));
+            case SwapError.OpeningAlreadyUsed e -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error",
+                            "OPENING_ALREADY_USED",
+                            "message",
+                            "Opening swaps already used for round " + e.round()));
+
+            case SwapError.BatchSizeInvalid e -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("error", "BATCH_SIZE_INVALID", "message", "Invalid number of swaps: " + e.size()));
         };
     }
 

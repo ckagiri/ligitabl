@@ -120,10 +120,14 @@ public class SwapHelper {
                 : initialRankings.stream().map(TeamRank::getCode).collect(Collectors.toSet());
     }
 
-    /** Checks both codes belong to the season and the prediction. Swaps only permute positions, so a batch can check every pair up front. */
+    /** Checks the codes are two different teams in the season and the prediction. Swaps only permute positions, so a batch can check every pair up front. */
     public Either<SwapError, TeamSwap> validateTeams(SwapCommand command, Season season, SeasonPrediction prediction) {
+        if (isMissing(command.teamACode()) || isMissing(command.teamBCode())) {
+            return Either.left(new SwapError.MissingTeamCode());
+        }
         String teamACode = command.teamACode().toUpperCase();
         String teamBCode = command.teamBCode().toUpperCase();
+        if (teamACode.equals(teamBCode)) return Either.left(new SwapError.SameTeam());
         var validCodes = resolveValidCodes(season, prediction);
         if (!validCodes.contains(teamACode)) return Either.left(new SwapError.InvalidTeamCode(teamACode));
         if (!validCodes.contains(teamBCode)) return Either.left(new SwapError.InvalidTeamCode(teamBCode));
@@ -133,6 +137,10 @@ public class SwapHelper {
             return Either.left(new SwapError.TeamsNotFound(teamACode, teamBCode));
         }
         return Either.right(new TeamSwap(teamACode, teamBCode));
+    }
+
+    private static boolean isMissing(String code) {
+        return code == null || code.isBlank();
     }
 
     public SwapChange applySwap(List<TeamRank> rankings, TeamRank teamA, TeamRank teamB, Instant now) {

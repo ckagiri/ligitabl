@@ -74,6 +74,8 @@ public class RoundOpeningSwapController {
             case SwapError.SeasonNotInPlay __ -> 409;
             case SwapError.SeasonInSetupMode __ -> 409;
             case SwapError.BatchSizeInvalid __ -> 400;
+            case SwapError.MissingTeamCode __ -> 400;
+            case SwapError.SameTeam __ -> 400;
             case SwapError.InvalidTeamCode __ -> 400;
             case SwapError.TeamsNotFound __ -> 400;
             case SwapError.UseOpeningWindowFirst __ -> 500;
@@ -93,6 +95,8 @@ public class RoundOpeningSwapController {
             case SwapError.SeasonNotInPlay __ -> "Cannot swap when the season is not in play";
             case SwapError.SeasonInSetupMode __ -> "Season is being reconfigured. Please try again shortly.";
             case SwapError.BatchSizeInvalid e -> "Opening swaps must be between 1 and 2, got " + e.size();
+            case SwapError.MissingTeamCode __ -> "Choose two teams to swap";
+            case SwapError.SameTeam __ -> "You must swap two different teams";
             case SwapError.InvalidTeamCode e -> "Invalid team code: " + e.code();
             case SwapError.TeamsNotFound e -> "Teams not found in your prediction: " + e.teamACode() + ", "
                     + e.teamBCode();

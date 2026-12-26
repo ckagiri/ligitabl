@@ -17,6 +17,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -253,6 +255,31 @@ class MakeSwapUseCaseTest {
         verify(matchRepo, never()).findByRoundId(round.getId());
         verify(matchRepo).findByRoundId(nextRound.getId());
         verify(predictionRepo).save(argThat(p -> p.getAtRoundNumber() == nextRound.getPosition()));
+    }
+
+    @ParameterizedTest
+    @CsvSource({",ARS", "ARS,", "' ',ARS"})
+    void shouldRejectSwap_whenTeamCodeMissing(String teamACode, String teamBCode) {
+        assertInstanceOf(SwapError.MissingTeamCode.class, rejectedSwap(teamACode, teamBCode));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"ARS,ARS", "ARS,ars"})
+    void shouldRejectSwap_whenBothTeamsAreTheSame(String teamACode, String teamBCode) {
+        assertInstanceOf(SwapError.SameTeam.class, rejectedSwap(teamACode, teamBCode));
+    }
+
+    private SwapError rejectedSwap(String teamACode, String teamBCode) {
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
+        when(roundRepo.findById(season.getCurrentRoundId())).thenReturn(Optional.of(round));
+        when(matchRepo.findByRoundId(round.getId())).thenReturn(List.of());
+        when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
+
+        var result = useCase.execute(userId, new SwapCommand(teamACode, teamBCode));
+
+        assertTrue(result.isLeft());
+        verify(predictionRepo, never()).save(any());
+        return result.getLeft();
     }
 
     private Season createSeason() {
