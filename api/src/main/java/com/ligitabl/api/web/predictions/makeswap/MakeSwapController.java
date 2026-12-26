@@ -66,6 +66,8 @@ public class MakeSwapController {
             case SwapError.RoundNotFound __ -> 404;
             case SwapError.RoundNotOpen __ -> 409;
             case SwapError.CooldownActive __ -> 429;
+            case SwapError.MissingTeamCode __ -> 400;
+            case SwapError.SameTeam __ -> 400;
             case SwapError.InvalidTeamCode __ -> 400;
             case SwapError.TeamsNotFound __ -> 400;
             case SwapError.SeasonCompleted __ -> 409;
@@ -85,6 +87,8 @@ public class MakeSwapController {
             case SwapError.RoundNotFound e -> "Round " + e.roundPosition() + " not found";
             case SwapError.RoundNotOpen e -> "Cannot swap when round is " + e.roundStatus();
             case SwapError.CooldownActive e -> String.format("Next swap available in %.1fh", e.hoursRemaining());
+            case SwapError.MissingTeamCode __ -> "Choose two teams to swap";
+            case SwapError.SameTeam __ -> "You must swap two different teams";
             case SwapError.InvalidTeamCode e -> "Invalid team code: " + e.code();
             case SwapError.TeamsNotFound e -> "Teams not found in your prediction: " + e.teamACode() + ", "
                     + e.teamBCode();

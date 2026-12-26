@@ -12,6 +12,10 @@ public sealed interface SwapError {
 
     record CooldownActive(Instant nextSwapAt, double hoursRemaining) implements SwapError {}
 
+    record MissingTeamCode() implements SwapError {}
+
+    record SameTeam() implements SwapError {}
+
     record InvalidTeamCode(String code) implements SwapError {}
 
     record TeamsNotFound(String teamACode, String teamBCode) implements SwapError {}
