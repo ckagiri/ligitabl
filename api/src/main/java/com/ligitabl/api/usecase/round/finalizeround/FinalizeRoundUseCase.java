@@ -153,7 +153,7 @@ public class FinalizeRoundUseCase {
         }
         Standings finalStandings = standingsResult.get();
 
-        List<SeasonPrediction> predictions = predictionRepo.findBySeasonAndAtRoundNumberLessThanEqual(
+        List<SeasonPrediction> predictions = predictionRepo.findRoundParticipants(
                 ctx.season().getId(), ctx.round().getPosition());
 
         List<RoundSubmission> submissions = createRoundSubmissions(predictions, ctx);

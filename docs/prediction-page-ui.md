@@ -98,7 +98,7 @@ The pre-season "easter egg": during `PRE_SEASON`, a user with no prediction can 
 - Up to **5 swaps** at registration; `lastSwapAt` stays null iff zero swaps were used.
 - Registration/join is rejected when the season is completed or in setup mode.
 
-**Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position`, so a registration — merged or not — is snapshotted (`currentRankings`) and fully scored from the first finalized round. If the user never returns, their pre-season table simply plays as-is.
+**Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `atRoundNumber` forward), so a registration — merged or not — is snapshotted (`currentRankings`) and fully scored from the first finalized round. If the user never returns, their pre-season table simply plays as-is.
 
 **The easter egg is the swap cost.** Registration swaps are stored as a `RoundSwap` with `round = 0`; `FinalizeRoundUseCase.countSwapsInRound` only counts swaps whose `round == roundPosition` (always ≥ 1), so round-0 swaps never enter any `RoundResult.swapCount` — and the leaderboard tiebreaks on total swaps ascending. Net effect: up to 5 swaps to author your *own* starting table (instead of the season's default initial rankings), never counted against you.
 

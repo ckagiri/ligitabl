@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -28,12 +29,14 @@ import com.ligitabl.api.usecase.round.advanceround.RoundAdvancementService;
 import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.Round;
+import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Score;
 import com.ligitabl.model.domain.league.Standings;
 import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.league.TeamSlug;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
+import com.ligitabl.model.domain.prediction.TeamSwap;
 import com.ligitabl.model.repo.MatchRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.RoundResultRepo;
@@ -612,6 +615,54 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
         var standings3 = standingsRepo.findBySeasonAndRoundPosition(seasonId, 3).orElseThrow();
         assertThat(standings3.isFinalised()).isFalse();
         assertThat(standings3.getFinalisedAt()).isNull();
+    }
+
+    @Test
+    @DisplayName("Recomputing a past round rescores everyone who played it, on the table they had then")
+    void shouldRescorePastRound_forUsersWhoSwappedSince() throws Exception {
+        insertSeason(3, 4);
+
+        Round round1 = createRound(1, false);
+        createRound(2, false);
+        createRound(3, false);
+        setCurrentRound(round1.getId());
+
+        Match corrected = createFinishedMatch(round1, arsenal, chelsea, 2, 0);
+        createFinishedMatch(round1, liverpool, manCity, 1, 0);
+        createPrediction(aliceId, 1);
+
+        assertThat(finalizeRoundUseCase.execute(seasonId).isRight()).isTrue();
+        var submission = roundSubmissionRepo
+                .findByUserAndSeasonAndRound(aliceId, seasonId, 1)
+                .orElseThrow();
+        var before = roundResultRepo.findByRoundSubmissionId(submission.getId()).orElseThrow();
+        roundAdvancementService.advanceManually(round1.getId());
+
+        // Alice swaps in round 2, and Bob only joins then.
+        var alice = seasonPredictionRepo.findByUserAndSeason(aliceId, seasonId).orElseThrow();
+        alice.swap(new TeamSwap("ARS", "CHE"), 2, RoundStatus.OPEN, Instant.now());
+        seasonPredictionRepo.save(alice);
+        createPrediction(bobId, 2);
+
+        matchRepo.save(corrected.toBuilder()
+                .score(Score.builder().homeGoals(0).awayGoals(2).build())
+                .build());
+
+        var result = finalizeRoundUseCase.execute(FinalizeRoundCommand.refinalize(seasonId, 1));
+
+        assertThat(result.isRight()).isTrue();
+        assertThat(result.get().resultsCalculated()).isEqualTo(1);
+
+        var submissions = roundSubmissionRepo.findBySeasonAndRound(seasonId, 1);
+        assertThat(submissions).hasSize(1);
+        assertThat(submissions.get(0).getId()).isEqualTo(submission.getId());
+        assertThat(submissions.get(0).getRankings()).isEqualTo(submission.getRankings());
+
+        // The corrected table is CHE, LIV, MCI, ARS: two places worse for the round 1 snapshot,
+        // but no worse for the table Alice has now.
+        var after = roundResultRepo.findByRoundSubmissionId(submission.getId()).orElseThrow();
+        assertThat(after.getTotalScore()).isEqualTo(before.getTotalScore() - 2);
+        assertThat(after.getSwapCount()).isZero();
     }
 
     @Test
