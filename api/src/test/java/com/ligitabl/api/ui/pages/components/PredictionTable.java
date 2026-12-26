@@ -27,6 +27,24 @@ public class PredictionTable {
         return this;
     }
 
+    /** Swaps a team with each of the {@code places} below it: that many net swaps. */
+    public PredictionTable moveDown(String team, int places) {
+        for (int i = 0; i < places; i++) {
+            List<String> order = codes().allTextContents();
+            swap(team, order.get(order.indexOf(team) + 1));
+        }
+        return this;
+    }
+
+    /** Taps two teams and checks that neither moved. */
+    public void assertIgnoresSwap(String teamA, String teamB) {
+        assertThat(codes()).not().hasCount(0);
+        List<String> before = codes().allTextContents();
+        tap(teamA);
+        tap(teamB);
+        assertOrder(before);
+    }
+
     public void assertOrder(String... expected) {
         assertOrder(List.of(expected));
     }

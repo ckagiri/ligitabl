@@ -16,6 +16,7 @@ public class A {
     private final ObjectProvider<RoundBuilder> roundBuilders;
     private final ObjectProvider<UserBuilder> userBuilders;
     private final ObjectProvider<PredictionBuilder> predictionBuilders;
+    private final ObjectProvider<RoundResultBuilder> roundResultBuilders;
 
     /** The active season with its teams, main contest and rounds. */
     public SeasonBuilder season() {
@@ -34,5 +35,10 @@ public class A {
     /** A joined player's table, with the main-contest entry that goes with it. */
     public PredictionBuilder prediction() {
         return predictionBuilders.getObject();
+    }
+
+    /** A scored past round for a player who has a table. */
+    public RoundResultBuilder roundResult() {
+        return roundResultBuilders.getObject();
     }
 }

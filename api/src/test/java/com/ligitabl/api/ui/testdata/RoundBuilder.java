@@ -42,6 +42,7 @@ public class RoundBuilder {
     @Setter
     private int position = 1;
 
+    private boolean finalized;
     private boolean advanced;
     private List<Fixture> fixtures = allScheduledFrom(OPEN_KICKOFF_IN);
 
@@ -70,12 +71,23 @@ public class RoundBuilder {
         return withFirstKickOffIn(Duration.ofMinutes(-5));
     }
 
-    /** Played, scored and moved on from. */
-    public RoundBuilder advanced() {
-        advanced = true;
+    /** Every match finished, nothing scored yet. */
+    public RoundBuilder completed() {
         Fixture finished = new Fixture(MatchStatus.FINISHED, Duration.ofDays(-4));
         fixtures = List.of(finished, finished, finished);
         return this;
+    }
+
+    /** Scored, but the season hasn't moved on yet. */
+    public RoundBuilder finalized() {
+        finalized = true;
+        return completed();
+    }
+
+    /** Played, scored and moved on from. The last round has nowhere to move to, so this ends the season. */
+    public RoundBuilder advanced() {
+        advanced = true;
+        return finalized();
     }
 
     int position() {
@@ -88,7 +100,7 @@ public class RoundBuilder {
                 .name("Round " + position)
                 .slug("round-" + position)
                 .position(position)
-                .finalized(advanced)
+                .finalized(finalized)
                 .advanced(advanced)
                 .advancedAt(advanced ? now() : null)
                 .build());

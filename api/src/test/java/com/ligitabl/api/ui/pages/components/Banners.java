@@ -28,6 +28,7 @@ public class Banners {
 
     /** Visible text only: banners hold their alternative wordings hidden in the markup. */
     public void assertText(BannerKey key, String text) {
+        assertThat(banner(key)).isVisible();
         assertThat(banner(key)).containsText(text, new ContainsTextOptions().setUseInnerText(true));
     }
 

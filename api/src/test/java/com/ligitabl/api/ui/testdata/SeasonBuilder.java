@@ -1,6 +1,10 @@
 package com.ligitabl.api.ui.testdata;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,8 +31,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 
 /**
- * A whole in-play season: the default competition pointing at it, {@link Teams}, the main contest,
- * every earlier round advanced, the current round as given and the one after it open.
+ * A whole season, in play unless told otherwise: the default competition pointing at it,
+ * {@link Teams}, the main contest, every earlier round advanced, the current round as given and the
+ * one after it open. {@code build()} checks that the season is in the phase that was asked for.
  */
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 @RequiredArgsConstructor
@@ -48,6 +53,14 @@ public class SeasonBuilder {
     private String slug = TestCalendar.SEASON_SLUG;
     private int maxRounds = 38;
     private RoundBuilder currentRound;
+    private LocalDate startDate = TestCalendar.SEASON_START;
+    private LocalDate endDate = TestCalendar.SEASON_END;
+    private boolean completed;
+    private OffsetDateTime preSeasonOpensAt;
+    private OffsetDateTime predictionsOpenAt;
+
+    private SeasonState phase = SeasonState.IN_PLAY;
+    private boolean setupMode;
 
     /** An open current round at {@code position}. */
     public SeasonBuilder withCurrentRound(int position) {
@@ -56,6 +69,46 @@ public class SeasonBuilder {
 
     public SeasonBuilder withCurrentRound(RoundBuilder round) {
         return setCurrentRound(round);
+    }
+
+    /** The current round is the season's last. */
+    public SeasonBuilder onLastRound(RoundBuilder round) {
+        return withCurrentRound(round).setMaxRounds(round.position());
+    }
+
+    /** Registration is open; predictions open {@code fromNow}. */
+    public SeasonBuilder preSeason(Duration predictionsOpenIn) {
+        return setPhase(SeasonState.PRE_SEASON)
+                .setPreSeasonOpensAt(now().minusDays(1))
+                .setPredictionsOpenAt(now().plus(predictionsOpenIn))
+                .setStartDate(now().plus(predictionsOpenIn).toLocalDate().plusDays(1))
+                .withCurrentRound(roundBuilders
+                        .getObject()
+                        .withFirstKickOffIn(predictionsOpenIn.plus(RoundBuilder.OPEN_KICKOFF_IN)));
+    }
+
+    /** Played to the end and closed by an admin, with no date for the next pre-season. */
+    public SeasonBuilder offSeason() {
+        LocalDate yesterday = now().toLocalDate().minusDays(1);
+        return setPhase(SeasonState.OFF_SEASON)
+                .setCompleted(true)
+                .setEndDate(yesterday)
+                .setStartDate(yesterday.minusMonths(10))
+                .onLastRound(roundBuilders.getObject().setPosition(5).advanced());
+    }
+
+    public SeasonBuilder withPreSeasonOpeningIn(Duration fromNow) {
+        return setPreSeasonOpensAt(now().plus(fromNow));
+    }
+
+    /** Closed, with pre-season open but no new season to take over. */
+    public SeasonBuilder inactive() {
+        return setPhase(SeasonState.INACTIVE).setCompleted(true).setPreSeasonOpensAt(now().minusDays(1));
+    }
+
+    /** An admin has detached the main contest to change the fixtures. */
+    public SeasonBuilder inSetupMode() {
+        return setSetupMode(true);
     }
 
     public Season build() {
@@ -86,18 +139,29 @@ public class SeasonBuilder {
                 .build());
 
         Season season = seasonRepo.save(seasonRepo.findById(seasonId).orElseThrow().toBuilder()
-                .maxHitPoints(Teams.baseline().size() * Teams.baseline().size() / 2)
+                .maxHitPoints(Teams.maxHitPoints())
                 .initialRankings(Teams.baseline())
                 .mainContestId(mainContest.getId())
                 .currentRoundId(current.getId())
                 .currentMatchDay(current.getPosition())
+                .completed(completed)
+                .preSeasonOpensAt(preSeasonOpensAt)
+                .predictionsOpenAt(predictionsOpenAt)
                 .build());
+        if (setupMode) {
+            season.enterSetupMode();
+            season = seasonRepo.save(season);
+        }
 
         SeasonState state = season.getSeasonState(clock.instant());
-        if (state != SeasonState.IN_PLAY) {
-            throw new IllegalStateException("Built a season that is " + state + " at " + clock.instant());
+        if (state != phase) {
+            throw new IllegalStateException("Asked for " + phase + " but built " + state + " at " + clock.instant());
         }
         return season;
+    }
+
+    private OffsetDateTime now() {
+        return clock.instant().atOffset(ZoneOffset.UTC);
     }
 
     private UUID insertCompetition(UUID activeSeasonId) {
@@ -125,8 +189,8 @@ public class SeasonBuilder {
                 competitionId,
                 name,
                 SeasonSlug.of(slug).value(),
-                TestCalendar.SEASON_START,
-                TestCalendar.SEASON_END,
+                startDate,
+                endDate,
                 maxRounds,
                 Teams.baseline().size());
     }

@@ -16,7 +16,7 @@ public class EditorState {
         assertThat(flags()).isEqualTo(expected.build());
     }
 
-    private EditorFlags flags() {
+    public EditorFlags flags() {
         return EditorFlags.builder()
                 .accessMode(editor.getAttribute("data-access-mode"))
                 .roundOpen(flag("round-open"))

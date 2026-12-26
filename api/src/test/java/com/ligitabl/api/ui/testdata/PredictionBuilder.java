@@ -3,6 +3,7 @@ package com.ligitabl.api.ui.testdata;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -12,6 +13,7 @@ import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.TeamRank;
+import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -43,6 +45,9 @@ public class PredictionBuilder {
 
     private Integer joinRound;
     private Duration lastSwapAgo;
+    private boolean openingWindowOpen;
+    private boolean nextRoundTarget;
+    private boolean preSeasonRegistration;
 
     public PredictionBuilder with(User owner) {
         return setUser(owner);
@@ -56,9 +61,24 @@ public class PredictionBuilder {
         return setJoinRound(round);
     }
 
-    /** Swapped in the current round, with its opening window spent. */
+    /** Swapped this long ago, with the opening window spent unless {@link #withOpeningWindowOpen}. */
     public PredictionBuilder withLastSwapAgo(Duration ago) {
         return setLastSwapAgo(ago);
+    }
+
+    /** Last swapped in the round before, so this round's opening window is still unused. */
+    public PredictionBuilder withOpeningWindowOpen() {
+        return setOpeningWindowOpen(true);
+    }
+
+    /** Joined while the current round was locked, so they start playing in the next one. */
+    public PredictionBuilder withNextRoundTarget() {
+        return setNextRoundTarget(true);
+    }
+
+    /** Registered in pre-season without swapping, and hasn't confirmed the table since. */
+    public PredictionBuilder withPreSeasonRegistration() {
+        return setPreSeasonRegistration(true);
     }
 
     public PredictionBuilder withRankings(String... codesInOrder) {
@@ -67,27 +87,41 @@ public class PredictionBuilder {
 
     public SeasonPrediction build() {
         int currentRound = roundRepo.findPosition(season.getCurrentRoundId());
-        int joined = joinRound != null ? joinRound : currentRound;
-        Instant swappedAt = lastSwapAt != null || lastSwapAgo == null
+        int playingRound = playingRound(currentRound);
+        int joined = joinRound != null ? joinRound : playingRound;
+        Duration swappedAgo = lastSwapAgo == null && openingWindowOpen ? Duration.ofDays(3) : lastSwapAgo;
+        Instant swappedAt = lastSwapAt != null || swappedAgo == null
                 ? lastSwapAt
-                : clock.instant().minus(lastSwapAgo);
-        int lastActiveRound = swappedAt == null ? joined : currentRound;
+                : clock.instant().minus(swappedAgo);
+        int lastActiveRound = swappedAt == null ? joined : playingRound;
         int atRound = atRoundNumber != null ? atRoundNumber : lastActiveRound;
         requirePossible(currentRound, atRound, swappedAt);
 
         entryRepo.save(Entry.builder()
                 .userId(user.getId())
-                .contestId(season.getMainContestId())
+                .contestId(season.isInSetupMode() ? season.getDetachedContestId() : season.getMainContestId())
                 .joinedAtRound(joined)
                 .build());
         return predictionRepo.save(SeasonPrediction.builder()
                 .userId(user.getId())
                 .seasonId(season.getId())
+                .initialRankings(preSeasonRegistration ? currentRankings : null)
                 .currentRankings(currentRankings)
+                .swaps(new ArrayList<>(List.of(new RoundSwap(atRound, new ArrayList<>()))))
                 .atRoundNumber(atRound)
                 .openingCommittedRound(openingCommittedRound != null ? openingCommittedRound : lastActiveRound)
                 .lastSwapAt(swappedAt)
                 .build());
+    }
+
+    private int playingRound(int currentRound) {
+        if (preSeasonRegistration) {
+            return 0;
+        }
+        if (nextRoundTarget) {
+            return currentRound + 1;
+        }
+        return openingWindowOpen ? currentRound - 1 : currentRound;
     }
 
     private void requirePossible(int currentRound, int atRound, Instant swappedAt) {
