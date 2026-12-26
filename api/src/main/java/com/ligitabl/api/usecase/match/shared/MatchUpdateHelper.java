@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.stereotype.Component;
 
+import com.ligitabl.api.usecase.shared.matchfeed.FeedMatch;
 import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
 

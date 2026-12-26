@@ -2,7 +2,9 @@ package com.ligitabl.api.usecase;
 
 import static com.ligitabl.api.testsupport.ApiClasses.MAIN;
 import static com.ligitabl.api.testsupport.ApiClasses.pkg;
+import static com.ligitabl.api.testsupport.ApiClasses.slicesOf;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,6 +34,15 @@ class UseCaseDependencyRuleTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(pkg("client"), pkg("notification"), pkg("auth"))
                 .because("a use case depends on a port instead; see docs/architecture.md")
+                .check(MAIN);
+    }
+
+    @Test
+    void featuresDoNotDependOnEachOtherInACycle() {
+        slices().matching(slicesOf("usecase"))
+                .should()
+                .beFreeOfCycles()
+                .because("types shared across features belong in usecase/shared; see docs/architecture.md")
                 .check(MAIN);
     }
 }
