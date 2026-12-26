@@ -158,6 +158,21 @@ jobs:
           mvn -q -DskipTests -pl jooq-codegen install -B
           mvn -q -DskipTests -pl api -am install -B
 
+      # Each Playwright version needs its own Chromium build, and builds differ by OS image.
+      - name: Work out the Chromium cache key
+        id: chromium
+        run: |
+          version=$(sed -n 's:.*<playwright.version>\(.*\)</playwright.version>.*:\1:p' api/pom.xml)
+          test -n "$version"
+          echo "key=playwright-$ImageOS-$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.chromium.outputs.key }}
+
+      # Runs on a cache hit too: it skips the download but still installs the system packages.
       - name: Install Chromium
         run: |
           mvn -q -f api/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java -B \
