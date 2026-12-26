@@ -11,7 +11,7 @@
   <!--/* Historical Rounds: Static Table */-->
   <div class="px-6 py-4">
     <div class="overflow-x-auto sm:overflow-hidden">
-      <table class="min-w-full table-fixed">
+      <table data-testid="historical-table" class="min-w-full table-fixed">
         <thead class="bg-gray-50">
           <!--/* Header for historical round with scored results */-->
           <tr th:if="${hasRoundResult}">
@@ -74,6 +74,7 @@
               <div class="flex items-center">
                 <div
                   class="hidden sm:flex h-6 w-6 sm:h-8 sm:w-8 mr-2 sm:mr-3 bg-gray-200 rounded items-center justify-center text-xs font-bold flex-shrink-0"
+                  data-testid="team-code"
                   th:text="${rank.teamCode}"
                 >
                   MCI
@@ -122,6 +123,7 @@
               <div class="flex items-center">
                 <div
                   class="hidden sm:flex h-6 w-6 sm:h-8 sm:w-8 mr-2 sm:mr-3 bg-gray-200 rounded items-center justify-center text-xs font-bold flex-shrink-0"
+                  data-testid="team-code"
                   th:text="${pred.teamCode}"
                 >
                   MCI

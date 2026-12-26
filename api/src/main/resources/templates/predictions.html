@@ -26,11 +26,12 @@
               >
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm sm:text-base text-gray-600">
-                    Gameweek <span th:text="${viewingRound}">19</span>
+                    Gameweek <span data-testid="viewing-round" th:text="${viewingRound}">19</span>
                   </span>
                   <!--/* State indicators (shown only while the season is in play or off-season — pre-season has its own banner below) */-->
                   <span
                     th:if="${isCurrentRound && (isInPlay || isOffSeason)}"
+                    data-testid="round-state"
                     class="inline-flex items-center gap-1 text-xs sm:text-sm font-medium"
                   >
                     <span th:if="${roundState == 'open'}" class="text-green-600"
@@ -74,6 +75,7 @@
                   </svg>
                   <span
                     class="text-xs text-gray-500 truncate"
+                    data-testid="ranking-source"
                     th:text="${sourceLabel}"
                     >Last Season Baseline</span
                   >
@@ -170,6 +172,7 @@
                  Guests can only register/login here, so this admin-state banner isn't relevant to them. */-->
             <th:block th:if="${seasonInSetupMode and !isGuest}">
               <div
+                data-testid="banner-setup-mode"
                 class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 mb-4"
               >
                 🛠️ Setup mode: an admin is reconfiguring this season's fixtures.
@@ -181,6 +184,7 @@
                  same as setup mode: swaps/joins paused until the season is properly configured). */-->
             <th:block th:if="${!seasonInSetupMode and isInactive and !isGuest}">
               <div
+                data-testid="banner-inactive"
                 class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm px-4 py-3 mb-4"
               >
                 🛠️ This season isn't active right now. Swaps and new entries are
@@ -207,6 +211,7 @@
               <!--/* Registered: predictions not yet open */-->
               <th:block th:if="${!isGuest && !canCreateEntry}">
                 <div
+                  data-testid="banner-registered"
                   class="mt-3 rounded-lg bg-green-50 border border-green-200 px-4 py-4"
                 >
                   <div class="flex items-start">
@@ -261,6 +266,7 @@
               <!--/* Not yet registered: call-to-action (also covers guests previewing pre-season) */-->
               <th:block th:if="${isGuest || canCreateEntry}">
                 <div
+                  data-testid="banner-pre-season-cta"
                   class="mt-3 rounded-lg bg-indigo-50 border border-indigo-200 px-4 py-4"
                   x-data="{ imported: false }"
                   x-init="imported = localStorage.getItem('ligitabl.guestPrediction') !== null"
@@ -328,6 +334,7 @@
             <!--/* Off-season banner (season completed, predictions not yet open for the new season) */-->
             <th:block th:if="${isOffSeason}">
               <div
+                data-testid="banner-off-season"
                 class="mt-3 rounded-lg bg-slate-50 border border-slate-200 px-4 py-4"
               >
                 <div class="flex items-start">
@@ -403,6 +410,7 @@ isRoundLockedOrBeyond=[[${isRoundLockedOrBeyond}]] notLastRound=[[${notLastRound
             <!--/* Round Navigation (only for authenticated users, non-error states) */-->
             <div
               th:if="${!isGuest}"
+              data-testid="round-nav"
               th:with="minRoundForNav=${canCreateEntry ? currentRound : (joinedAtRound != null && joinedAtRound <= currentRound ? joinedAtRound : currentRound)}"
               class="mt-4"
             >
@@ -433,6 +441,7 @@ isRoundLockedOrBeyond=[[${isRoundLockedOrBeyond}]] notLastRound=[[${notLastRound
           <div
             th:if="${isGuest}"
             class="bg-white rounded-lg shadow-sm mb-6"
+            data-testid="guest-editor"
             x-data="Ligitabl.guestPredictionPage($el)"
             th:attr="data-predictions=${predictionsJson},
                     data-current-standings=${currentStandingsJson},
@@ -519,6 +528,7 @@ isRoundLockedOrBeyond=[[${isRoundLockedOrBeyond}]] notLastRound=[[${notLastRound
           <!--/* Non-guest view uses regular component */-->
           <div
             th:if="${!isGuest}"
+            data-testid="prediction-editor"
             x-data="Ligitabl.predictionPage($el)"
             th:attr="data-predictions=${predictionsJson},
                     data-round-open=${isRoundOpenForPrediction},

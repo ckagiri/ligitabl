@@ -28,6 +28,11 @@
         <bucket4j.version>8.10.1</bucket4j.version>
         <archunit.version>1.5.1</archunit.version>
         <testcontainers.version>1.21.4</testcontainers.version>
+        <playwright.version>1.66.1</playwright.version>
+        <!-- Browser tests need Chromium installed, so only -Pui-tests runs them; see docs/ui-tests.md -->
+        <ui.groups/>
+        <ui.excludedGroups>ui</ui.excludedGroups>
+        <ui.reruns>0</ui.reruns>
     </properties>
 
     <dependencies>
@@ -193,6 +198,13 @@
             <version>3.10.0</version>
             <scope>test</scope>
         </dependency>
+        <!-- Testing: drives Chromium for the *UiIT suites -->
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${playwright.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -232,6 +244,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <groups>${ui.groups}</groups>
+                    <excludedGroups>${ui.excludedGroups}</excludedGroups>
+                    <rerunFailingTestsCount>${ui.reruns}</rerunFailingTestsCount>
                     <!-- Surefire's defaults plus *IT: without it the *IT suites never ran, locally or in CI. -->
                     <includes>
                         <include>**/Test*.java</include>
@@ -250,6 +265,13 @@
     </build>
 
     <profiles>
+        <profile>
+            <id>ui-tests</id>
+            <properties>
+                <ui.groups>ui</ui.groups>
+                <ui.excludedGroups/>
+            </properties>
+        </profile>
         <profile>
             <id>sentry-source-bundle-upload</id>
             <activation>
