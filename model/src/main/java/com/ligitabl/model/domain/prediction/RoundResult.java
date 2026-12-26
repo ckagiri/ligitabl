@@ -47,9 +47,9 @@ public class RoundResult extends AbstractModel<UUID> {
             int hit = ranking.getHit();
             if (hit == 0) {
                 perfect++;
-            } else if (hit <= 2) {
+            } else if (hit == 1) {
                 closeCalls++;
-            } else if (hit <= 4) {
+            } else if (hit <= 3) {
                 nearMisses++;
             } else {
                 bigMisses++;
