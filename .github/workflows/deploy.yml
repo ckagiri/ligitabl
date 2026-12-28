@@ -5,6 +5,9 @@ on:
     branches:
       - release
       - main
+    # A push that changes only Markdown has nothing to deploy. PRs still run, for the required checks.
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches:
       - main
