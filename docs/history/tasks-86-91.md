@@ -66,9 +66,25 @@ The plan had loading skeletons on three areas of the What-If page. One was built
 
 2026-09-06 (incident), 2026-09-11 (found), 2026-09-12 (fixed) · #261, #263
 
-Match sync stopped for five days. `MatchSyncScheduler` schedules its own next run. When all matches had
-finished it asked for a delay of zero, so the next run started while the current one was still going,
-saw "already running" and returned without scheduling another. Only a restart could recover it.
+Match sync stopped for five days. `MatchSyncScheduler` schedules its own next run, and one run returned
+without scheduling another. Only a restart could recover it.
+
+This is how the chain broke when all matches had finished and the next run was due at once:
+
+```mermaid
+sequenceDiagram
+    participant A as Run A
+    participant S as Task scheduler
+    participant B as Run B
+    A->>A: running = true
+    A->>A: Sync finds all matches complete
+    A->>S: Schedule next run, delay 0
+    S->>B: Start on another thread
+    B->>B: running is true, so return
+    Note over B: Schedules nothing
+    A->>A: running = false
+    Note over A,B: No run is queued
+```
 
 A run that finds another in progress now reschedules itself, and no delay is shorter than 30 seconds.
 The running flag became an `AtomicBoolean`. The circuit-breaker check moved inside the guarded section
@@ -133,6 +149,25 @@ answered, then each difference was decided, and then the rules moved to `SeasonP
 | Opening window still available | REST said a swap was allowed, and `/swap` refused it | both say to use the opening window first |
 | After a free first swap | the page offered an opening swap that both endpoints refused | the opening swap works |
 | User who joined while a round was locked | REST checked the wrong round | checks the round the swap applies to |
+
+This is how `swapEligibility` decides on a single swap:
+
+```mermaid
+flowchart TD
+    A(Is the round open?) -->|No| R1[Refused: round not open]
+    A -->|Yes| B(Unmerged pre-season row?)
+    B -->|Yes| R2[Refused: merge first]
+    B -->|No| C(Swapped before?)
+    C -->|No| Y1[Allowed: first swap is free]
+    C -->|Yes| D(Opening window unused this round?)
+    D -->|Yes| R3[Refused: use the opening window]
+    D -->|No| E(24 hours since last swap?)
+    E -->|No| R4[Refused: cooldown]
+    E -->|Yes| Y2[Allowed]
+```
+
+The opening window, a batch of swaps at the start of a round, has its own check. It needs an open round,
+a merged row and an unused window, and it ignores the cooldown.
 
 One difference stayed: when only the opening window is open, the page can be edited but REST returns
 `can_swap` as false, because REST has no opening-swap endpoint.
