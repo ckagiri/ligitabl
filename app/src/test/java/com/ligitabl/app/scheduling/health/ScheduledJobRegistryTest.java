@@ -32,7 +32,6 @@ class ScheduledJobRegistryTest {
                     "guarded with Sentry; failure means slow bloat on daily-expiring rows",
             "OutboxRelayJob#recoverStuckProcessing",
                     "same bean as OutboxRelayJob#relay, whose heartbeat already proves it is alive",
-            "JoinReminderJob#run", "disabled in prod (JOIN_REMINDER_ENABLED=false); add a heartbeat when enabled",
             "JobWatchdog#checkHeartbeats", "the watchdog itself; covered by the [JOB_HEARTBEAT_SUMMARY] absence alert");
 
     /** Job classes that ping a heartbeat. Keep in step with JobNames. */
@@ -41,7 +40,8 @@ class ScheduledJobRegistryTest {
             "OutboxRelayJob",
             "SeasonActivationJob",
             "SeasonInPlayJob",
-            "MatchdayAdvancementScheduler");
+            "MatchdayAdvancementScheduler",
+            "JoinReminderJob");
 
     @Test
     void everyScheduledMethodIsMonitoredOrExplicitlyExempt() throws IOException {

@@ -20,5 +20,7 @@ public final class JobNames {
 
     public static final String MATCHDAY_ADVANCEMENT = "matchdayAdvancement";
 
+    public static final String JOIN_REMINDER = "joinReminder";
+
     private JobNames() {}
 }

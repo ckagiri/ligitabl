@@ -171,7 +171,7 @@ ligitabl:
       # so it goes out much sooner.
       season-delay: ${SEGMENT_RESULTS_EMAIL_SEASON_DELAY:PT1H}
     join-reminder:
-      # Off by default; enable per environment once rollout is ready.
+      # Off by default; deploy.yml turns it on in production.
       enabled: ${JOIN_REMINDER_ENABLED:false}
       # Backoff schedule (days since last seen); a user is emailed once per stage, at the latest
       # stage reached, never more than one per run, and never again after the last stage.
