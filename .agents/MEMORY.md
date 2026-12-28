@@ -44,6 +44,11 @@ nothing fails when they do. Name the property instead ("the largest table", "a
 minute-scale delay"), or log the real value. Configured values (intervals, ports,
 backoffs) stay exact.
 
+**`docs/history/` is the exception.** It is a dated record, so dates, PR numbers and
+figures belong there, and names stay as they were at the time. Add an entry when a task
+ships. The repo is public: leave out open problems, security gaps and anything about real
+users.
+
 **Cite things by name, not number**: a symbol for code, the heading for a section, what
 a step does for a step. No line numbers, `§N` or "Step N"; link the file without a
 `#L` fragment.

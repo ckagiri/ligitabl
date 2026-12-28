@@ -117,7 +117,7 @@ Nothing noticed because the pool's `ErrorHandler` wrote to `System.err` (reachin
 Sentry), nothing asserted "a sync should have happened by now", and the healthcheck only tested
 Tomcat, which was serving pages fine the whole time.
 
-Full write-up, including the four wrong hypotheses before the logs settled it: `.art/task_89.md`.
+The rest of that work is in [Task 89](history/tasks-86-91.md#task-89-match-sync-stopped-and-nothing-noticed).
 
 Regression guards: `MatchSyncSchedulerTest#reentrantSkip_stillSchedulesNextSync` (behavioural),
 `ManualSchedulingAuditTest` (stops a third self-arming site appearing unexamined).

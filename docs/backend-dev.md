@@ -958,7 +958,8 @@ When you can't drive a real browser (headless/CI environment, no `chromium-cli`/
 need to prove a feature works — not just that it compiles or passes unit tests — this is the pattern: a real
 `spring-boot:run` instance, authenticated via `curl` with a cookie jar, with test data set up and verified
 directly against Postgres via `psql`. This is how the admin users list (`/admin/users`) and its delete/batch-
-delete/last-login-tracking features were verified (see `.art/task_65.md`).
+delete/last-login-tracking features were verified (see
+[Tasks 65–85](history/tasks-65-85.md)).
 
 ### Run on an alternate port if a dev server is already up
 
