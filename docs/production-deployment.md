@@ -26,7 +26,7 @@ This document covers everything worked through to get the production deployment 
 
 ## How deploy.yml works
 
-The workflow lives at `.github/workflows/deploy.yml` and has four jobs that run in sequence on push to `main` or `release`.
+The workflow lives at `.github/workflows/deploy.yml` and has four jobs that run in sequence on push to `main` or `release`. A push that changes only Markdown files doesn't start it.
 
 ### Job 1: `test` — runs on every push and PR
 
