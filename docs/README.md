@@ -14,11 +14,11 @@
 
 ## Common commands
 
-- Core API tests (skip `*IT`): `make test-api-core`
-- API integration tests (`*IT`): `make test-api-it`
-- Full API suite: `make test-api-all`
+- Core app tests (skip `*IT`): `make test-app-core`
+- App integration tests (`*IT`): `make test-app-it`
+- Full app suite: `make test-app-all`
 - Browser tests: `make test-ui` (`make ui-install` first)
-- Start API (fast): `make run-api-fast`
+- Start the app (fast): `make run-app-fast`
 - Reset dev DB + seed: `make dev-reset`
 - Format code: `make format`
 

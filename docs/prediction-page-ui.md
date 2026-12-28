@@ -4,7 +4,7 @@ This document explains the UI state management and banner logic for the predicti
 
 > **Note on copy**: banner text and emojis shown here are illustrative — the wording is tuned continually based on feedback. The *conditions* and *sentiment* are the contract; the exact strings live in the templates.
 
-The browser tests in `api/src/test/java/com/ligitabl/api/ui/mytable/` pin the behaviour described here. See [ui-tests.md](ui-tests.md).
+The browser tests in `app/src/test/java/com/ligitabl/app/ui/mytable/` pin the behaviour described here. See [ui-tests.md](ui-tests.md).
 
 ## Table of Contents
 
@@ -491,19 +491,19 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 **Templates**
 
-- `api/src/main/resources/templates/predictions.html` — page, header indicators, season-phase banners, navigation, table wiring
-- `api/src/main/resources/templates/fragments/access-banners.html` — all access banners + status indicator
-- `api/src/main/resources/templates/fragments/predict-cta.html` — the shared "what do I do now?" CTA sentence (used by the green in-play banner and the pre-season banner in `predictions.html`)
-- `api/src/main/resources/templates/fragments/swap-instructions.html`, `fragments/prediction-actions.html` — swap-limit copy (5 / 2 / 1 per 24h), submit/update buttons
-- `api/src/main/resources/templates/fragments/round-navigation.html`, `fragments/prediction-table.html`, `fragments/prediction-historical-view.html`
+- `app/src/main/resources/templates/predictions.html` — page, header indicators, season-phase banners, navigation, table wiring
+- `app/src/main/resources/templates/fragments/access-banners.html` — all access banners + status indicator
+- `app/src/main/resources/templates/fragments/predict-cta.html` — the shared "what do I do now?" CTA sentence (used by the green in-play banner and the pre-season banner in `predictions.html`)
+- `app/src/main/resources/templates/fragments/swap-instructions.html`, `fragments/prediction-actions.html` — swap-limit copy (5 / 2 / 1 per 24h), submit/update buttons
+- `app/src/main/resources/templates/fragments/round-navigation.html`, `fragments/prediction-table.html`, `fragments/prediction-historical-view.html`
 
 **Controllers / Use Cases**
 
-- `api/.../web/predictions/userpredictions/UserPredictionsController.java` — builds every template flag (`handleSuccess`), `SwapStatusDTO`
-- `api/.../usecase/prediction/getuserprediction/GetUserPredictionUseCase.java` — access mode, `seasonCompleted` derivation, `showAsHistorical`, opening-window computation, pre-season-registration cooldown override
-- `api/.../usecase/prediction/createprediction/CreatePredictionUseCase.java` — join plans, pre-season registration & merge, initial-swap allowance
-- `api/.../usecase/prediction/makeswap/MakeSwapUseCase.java`, `.../roundopeningswap/RoundOpeningSwapUseCase.java` — single and opening-window swaps
-- `api/.../usecase/round/finalizeround/FinalizeRoundUseCase.java` — round submissions/results, `countSwapsInRound`
+- `app/.../web/predictions/userpredictions/UserPredictionsController.java` — builds every template flag (`handleSuccess`), `SwapStatusDTO`
+- `app/.../usecase/prediction/getuserprediction/GetUserPredictionUseCase.java` — access mode, `seasonCompleted` derivation, `showAsHistorical`, opening-window computation, pre-season-registration cooldown override
+- `app/.../usecase/prediction/createprediction/CreatePredictionUseCase.java` — join plans, pre-season registration & merge, initial-swap allowance
+- `app/.../usecase/prediction/makeswap/MakeSwapUseCase.java`, `.../roundopeningswap/RoundOpeningSwapUseCase.java` — single and opening-window swaps
+- `app/.../usecase/round/finalizeround/FinalizeRoundUseCase.java` — round submissions/results, `countSwapsInRound`
 
 **Domain (model module)**
 

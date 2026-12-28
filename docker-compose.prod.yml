@@ -26,9 +26,9 @@ services:
         reservations:
           memory: 128m
 
-  # Spring Boot API
+  # Spring Boot app
   app:
-    image: ${DOCKER_USERNAME}/ligitabl:${IMAGE_TAG:-api-latest}
+    image: ${DOCKER_USERNAME}/ligitabl:${IMAGE_TAG:-app-latest}
     container_name: ligitabl-app-prod
     restart: unless-stopped
     depends_on:

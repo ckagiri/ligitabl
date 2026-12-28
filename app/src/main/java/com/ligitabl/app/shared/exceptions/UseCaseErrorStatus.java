@@ -1,0 +1,20 @@
+package com.ligitabl.app.shared.exceptions;
+
+import org.springframework.http.HttpStatus;
+
+import com.ligitabl.app.shared.errors.*;
+
+public final class UseCaseErrorStatus {
+    private UseCaseErrorStatus() {}
+
+    public static HttpStatus of(UseCaseError error) {
+        return switch (error) {
+            case ValidationError __ -> HttpStatus.BAD_REQUEST;
+            case AuthenticationError __ -> HttpStatus.UNAUTHORIZED;
+            case AuthorizationError __ -> HttpStatus.FORBIDDEN;
+            case NotFoundError __ -> HttpStatus.NOT_FOUND;
+            case ConflictError __ -> HttpStatus.CONFLICT;
+            case UnexpectedError __ -> HttpStatus.INTERNAL_SERVER_ERROR;
+        };
+    }
+}

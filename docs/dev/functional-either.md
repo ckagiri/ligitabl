@@ -1,6 +1,6 @@
 # Functional `Either` in LigiTabl
 
-This project uses a right-biased `Either<L, R>` (`api/src/main/java/com/ligitabl/api/shared/Either.java`) for explicit, typed error handling and fluent composition.
+This project uses a right-biased `Either<L, R>` (`app/src/main/java/com/ligitabl/app/shared/Either.java`) for explicit, typed error handling and fluent composition.
 
 Convention:
 

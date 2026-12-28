@@ -40,7 +40,7 @@ Live demo: https://beta.ligipredictor.com/
 cp env.test.template .env.test
 
 # 2. Start DB, run migrations, build, and launch
-make run-api
+make run-app
 
 # 3. Verify
 curl http://localhost:8080/api/status
@@ -49,13 +49,13 @@ curl http://localhost:8080/api/status
 For faster iteration (skips migration + jOOQ codegen):
 
 ```bash
-make run-api-fast
+make run-app-fast
 ```
 
 ## Repo layout
 
 ```
-api/          Spring Boot application (REST + web controllers, use cases, scheduling, security)
+app/          Spring Boot application (REST + web controllers, use cases, scheduling, security)
 model/        Database model (Liquibase changelogs, jOOQ-generated types, domain objects)
 seed/         Seeding CLI for loading reference/demo data into the database
 jooq-codegen/ Helper module for jOOQ code generation against the current schema
@@ -93,7 +93,7 @@ When all matches in a round complete, finalization triggers automatically.
 
 ## Frontend assets
 
-CSS and JavaScript assets are built through Vite. All frontend tooling lives in `api/` alongside the Spring Boot application.
+CSS and JavaScript assets are built through Vite. All frontend tooling lives in `app/` alongside the Spring Boot application.
 
 ### Toolchain
 
@@ -106,10 +106,10 @@ CSS and JavaScript assets are built through Vite. All frontend tooling lives in 
 
 ### How it works
 
-- **CSS entry point**: `api/src/main/resources/assets/css/main.css` — contains Tailwind directives
-- **JS entry point**: `api/src/main/resources/assets/js/ligitabl.js` — app JavaScript source bundled by Vite
-- **Generated CSS**: `api/src/main/resources/static/dist/css/main.css` (dev builds emit unhashed files into `static/css/`)
-- **Generated JS**: `api/src/main/resources/static/dist/js/app.js` (dev builds emit into `static/js/`)
+- **CSS entry point**: `app/src/main/resources/assets/css/main.css` — contains Tailwind directives
+- **JS entry point**: `app/src/main/resources/assets/js/ligitabl.js` — app JavaScript source bundled by Vite
+- **Generated CSS**: `app/src/main/resources/static/dist/css/main.css` (dev builds emit unhashed files into `static/css/`)
+- **Generated JS**: `app/src/main/resources/static/dist/js/app.js` (dev builds emit into `static/js/`)
 - **Template usage**: `base.html` loads assets from `/dist/css/main.css` and `/dist/js/app.js`
 - **Content scanning**: Tailwind scans all Thymeleaf templates (`templates/**/*.html`) and JS sources (`assets/js/**/*.js`, `static/js/**/*.js`) for class names; unused utilities are purged in production
 - **Minification**: Terser runs only in production mode; `drop_console` and `drop_debugger` are on by default, and the JS bundle is mangled in production
@@ -117,7 +117,7 @@ CSS and JavaScript assets are built through Vite. All frontend tooling lives in 
 ### npm scripts
 
 ```bash
-cd api
+cd app
 
 npm run build:prod   # One-off production build (minified, no console/debugger)
 npm run build:dev    # One-off development build (unminified)
@@ -134,15 +134,15 @@ Tailwind only emits classes it finds in the scanned files. If you add a new util
 
 ```bash
 # Development
-make run-api              # Start DB, migrate, build, run
-make run-api-fast         # Start DB, compile, run (skip migrate + codegen)
-make run-api-fastest      # Start DB, run (assumes already compiled)
+make run-app              # Start DB, migrate, build, run
+make run-app-fast         # Start DB, compile, run (skip migrate + codegen)
+make run-app-fastest      # Start DB, run (assumes already compiled)
 make dev-reset            # Reset DB, migrate, codegen, seed reference data
 
 # Testing
-make test-api-core        # Core API tests (skip integration tests)
-make test-api-it          # DB-backed integration tests (Testcontainers)
-make test-api-all         # Full API test suite
+make test-app-core        # Core app tests (skip integration tests)
+make test-app-it          # DB-backed integration tests (Testcontainers)
+make test-app-all         # Full app test suite
 make test-ui              # Browser tests (run make ui-install once first)
 make test-all             # Full project test suite
 
@@ -191,7 +191,7 @@ The pipeline is defined in [`.github/workflows/deploy.yml`](.github/workflows/de
 | Job | Trigger | What it does |
 | --- | ------- | ------------ |
 | **Run Tests** | Every push & PR to `main` | Spins up a Postgres service container, runs Liquibase migrations, generates jOOQ sources via `-Pwith-jooq`, runs the full Maven test suite |
-| **Build & Push** | Push to `main` or `release` (after tests pass) | Builds the Docker image with Buildx (layer cache via GHA) and pushes two tags to Docker Hub: `api-latest` and `api-<sha>` |
+| **Build & Push** | Push to `main` or `release` (after tests pass) | Builds the Docker image with Buildx (layer cache via GHA) and pushes two tags to Docker Hub: `app-latest` and `app-<sha>` |
 | **Deploy** | Push to `main` or `release` (after image is pushed) | SSH/SCP into the Digital Ocean droplet, writes `.env.prod` from GitHub secrets, pulls the new image, does a zero-downtime `docker compose` swap, and warns if the DB has no seed data |
 
 ### Secrets required

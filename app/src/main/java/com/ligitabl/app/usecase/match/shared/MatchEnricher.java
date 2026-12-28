@@ -1,0 +1,42 @@
+package com.ligitabl.app.usecase.match.shared;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import org.springframework.stereotype.Component;
+
+import com.ligitabl.app.shared.Either;
+import com.ligitabl.app.shared.errors.UseCaseError;
+import com.ligitabl.model.domain.league.Match;
+import com.ligitabl.model.domain.league.Team;
+import com.ligitabl.model.repo.TeamRepo;
+
+import lombok.RequiredArgsConstructor;
+
+@Component
+@RequiredArgsConstructor
+public class MatchEnricher {
+
+    private final TeamRepo teamRepo;
+
+    public Either<UseCaseError, List<MatchDto>> enrichWithTeams(List<Match> matches) {
+        if (matches.isEmpty()) {
+            return Either.right(List.of());
+        }
+
+        Set<UUID> teamIds = matches.stream()
+                .flatMap(m -> Stream.of(m.getHomeTeamId(), m.getAwayTeamId()))
+                .collect(Collectors.toSet());
+
+        // Fetch all teams at once
+        List<Team> teams = teamRepo.findAllByIds(teamIds);
+        Map<UUID, Team> teamsById = teams.stream().collect(Collectors.toMap(Team::getId, Function.identity()));
+
+        return Either.right(MatchDto.listOf(matches, teamsById));
+    }
+}

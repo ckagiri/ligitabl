@@ -24,7 +24,7 @@ final class SeasonTestFixtures {
 
     // -- The real calendar -------------------------------------------------------------------
 
-    /** The current year, so these fixtures never read as one season's stale snapshot. The api module's {@code TestCalendar} says why
+    /** The current year, so these fixtures never read as one season's stale snapshot. The app module's {@code TestCalendar} says why
      * that is safe and how to re-check it. */
     private static final int SEASON_START_YEAR = Year.now(ZoneOffset.UTC).getValue();
 

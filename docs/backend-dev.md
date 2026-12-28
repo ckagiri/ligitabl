@@ -35,7 +35,7 @@ Pipeline context records private to a use case (`CreatePredictionUseCase.Ctx`) a
 
 This repo standardizes Java formatting with Spotless + Palantir Java Format (100 columns).
 
-- Format code (api, model):
+- Format code (app, model):
 
 ```bash
 make format
@@ -80,20 +80,20 @@ the **resolved** version.
 Examples:
 
 ```bash
-# Show the resolved PostgreSQL JDBC driver version pulled into the API module
-mvn -pl api -am -DskipTests dependency:tree -Dincludes=org.postgresql:postgresql -Dverbose
+# Show the resolved PostgreSQL JDBC driver version pulled into the app module
+mvn -pl app -am -DskipTests dependency:tree -Dincludes=org.postgresql:postgresql -Dverbose
 
 # If you need to see it in context (no filter), drop -Dincludes and/or -Dverbose
-mvn -pl api -am -DskipTests dependency:tree
+mvn -pl app -am -DskipTests dependency:tree
 ```
 
 Tip: if the output is huge, pipe it through `rg`:
 
 ```bash
-mvn -pl api -am -DskipTests dependency:tree -Dincludes=org.postgresql:postgresql -Dverbose | rg "org\\.postgresql:postgresql"
+mvn -pl app -am -DskipTests dependency:tree -Dincludes=org.postgresql:postgresql -Dverbose | rg "org\\.postgresql:postgresql"
 ```
 
-## Running the API without a DB
+## Running the app without a DB
 
 The default developer workflow assumes a database (local Docker Compose or Testcontainers in tests).
 
@@ -198,8 +198,8 @@ You can run the app with a local Postgres you manage, or let Docker Compose star
 # Verify environment files
 make env-check
 
-# Start DB + run API using the default safe environment (ENV=test)
-make run-api
+# Start DB + run the app using the default safe environment (ENV=test)
+make run-app
 # Check endpoint
 curl http://localhost:8080/api/status
 # Tear down when done
@@ -208,7 +208,7 @@ make compose-down
 
 Notes:
 
-- Compose builds the API from `./api` and wires it to the `db` container (Postgres 16).
+- Compose builds the app from `./app` and wires it to the `db` container (Postgres 16).
 - Compose uses the selected env file from the Makefile (default `ENV=test` → `.env.test`).
 - Default dev DB host port is `55432`; the test/smoke environment uses `55433` (see `.env.test`).
 
@@ -287,7 +287,7 @@ make run
 Build and run the image:
 
 ```bash
-make docker-build  # builds using ./api/Dockerfile
+make docker-build  # builds using ./app/Dockerfile
 make docker-run
 # Stop container
 make docker-stop
@@ -333,7 +333,7 @@ classes for local development, use:
 make model-codegen-local
 ```
 
-## Troubleshooting: run-api / jOOQ missing classes
+## Troubleshooting: run-app / jOOQ missing classes
 
 Symptoms:
 
@@ -349,7 +349,7 @@ Fix checklist (safe, ordered):
 
 1. Ensure DB is up for the current env (`ENV=test` default) and that migrations are applied.
 2. Regenerate jOOQ from the same DB and port configured in the env file.
-3. Rebuild API with the jOOQ-enabled profile so the model module compiles against fresh sources.
+3. Rebuild the app with the jOOQ-enabled profile so the model module compiles against fresh sources.
 
 If you still see missing `com.ligitabl.model.db` classes, confirm:
 
@@ -372,71 +372,71 @@ This runs: compose-up-db → reset-db → migrate → codegen → db-seed (refer
 The most common backend workflows while iterating are:
 
 ```bash
-# 1) Fast model + core API tests (no *ITs)
+# 1) Fast model + core app tests (no *ITs)
 make test-dev
 
 # Equivalent explicit form
 make test-model-fast
-make test-api-core
+make test-app-core
 ```
 
-API-specific flows:
+App-specific flows:
 
 ```bash
-# Fast API tests (no DB/jOOQ) against latest model jar
-make test-api-no-jooq
+# Fast app tests (no DB/jOOQ) against latest model jar
+make test-app-no-jooq
 
-# Full DB-backed API integration tests (*IT via Testcontainers + Liquibase)
-make test-api-it
+# Full DB-backed app integration tests (*IT via Testcontainers + Liquibase)
+make test-app-it
 
 # Or run both steps in one go:
-make test-api-all
+make test-app-all
 ```
 
 Notes:
 
-- `test-dev` runs `test-model-fast` (model tests assuming jOOQ codegen already ran) followed by `test-api-core`
-  (API tests with `-DskipITs`).
-- `test-api-no-jooq` installs the `model` module with the `no-jooq` profile (skipping jOOQ codegen and model tests),
-  then runs API tests without needing a live database.
-- `test-api-it` runs only `*IT` tests (e.g., `StatusControllerIT`, round/competition integration tests) with a real
+- `test-dev` runs `test-model-fast` (model tests assuming jOOQ codegen already ran) followed by `test-app-core`
+  (app tests with `-DskipITs`).
+- `test-app-no-jooq` installs the `model` module with the `no-jooq` profile (skipping jOOQ codegen and model tests),
+  then runs app tests without needing a live database.
+- `test-app-it` runs only `*IT` tests (e.g., `StatusControllerIT`, round/competition integration tests) with a real
   Postgres via Testcontainers and Liquibase migrations.
-- `test-api-all` is a convenience wrapper that first runs `test-api-no-jooq` and then `test-api-it`.
+- `test-app-all` is a convenience wrapper that first runs `test-app-no-jooq` and then `test-app-it`.
 
 ## Running tests (quick reference)
 
 Most day-to-day work uses Make targets (they encode the repo’s intended flags and profiles).
 
-### API
+### App
 
-- Core/unit API tests (skips `*IT`):
+- Core/unit app tests (skips `*IT`):
 
 ```bash
-make test-api-core
+make test-app-core
 
 # Equivalent:
-mvn -q -pl api -am -DskipITs test
+mvn -q -pl app -am -DskipITs test
 ```
 
-- DB-backed API integration tests (`*IT` via Testcontainers + Liquibase):
+- DB-backed app integration tests (`*IT` via Testcontainers + Liquibase):
 
 ```bash
-make test-api-it
+make test-app-it
 ```
 
-- Full API suite (everything):
+- Full app suite (everything):
 
 ```bash
-make test-api-all
+make test-app-all
 
 # Equivalent:
-mvn -pl api -am test
+mvn -pl app -am test
 ```
 
-- Fast API tests without jOOQ/DB (installs model jar using `no-jooq` first):
+- Fast app tests without jOOQ/DB (installs model jar using `no-jooq` first):
 
 ```bash
-make test-api-no-jooq
+make test-app-no-jooq
 ```
 
 ### Model + seed modules
@@ -459,13 +459,13 @@ mvn -q -pl seed -am test
 make test-all
 ```
 
-### DB-test conventions: api uses naming, model uses tags
+### DB-test conventions: app uses naming, model uses tags
 
 The two modules mark DB-touching tests differently — both are intentional; don't mix them up:
 
-- **api** signals via **file naming**: `*IT` / `*IntegrationTest` (e.g.
-  `FinalizeRoundUseCaseIntegrationTest`). `make test-api-core` skips them
-  (`-DskipITs`); `make test-api-it` runs them by passing
+- **app** signals via **file naming**: `*IT` / `*IntegrationTest` (e.g.
+  `FinalizeRoundUseCaseIntegrationTest`). `make test-app-core` skips them
+  (`-DskipITs`); `make test-app-it` runs them by passing
   `-Dtest='**/*IT,**/*IntegrationTest'` explicitly.
 - **model** signals via **JUnit tag**: DB-backed repo tests are named `*RepoTest`
   (e.g. `MatchRepoTest`, `OutboxRepoTest`) and carry `@Tag("integration")`.
@@ -482,13 +482,13 @@ mvn -pl model -Pwith-jooq -Djooq.codegen.skip=true -Dmodel.test.groups=integrati
 has no failsafe plugin or explicit `-Dtest` pattern to pick them up — the test
 would be silently skipped everywhere. In model, the `@Tag("integration")` +
 groups filter is what provides the "don't run DB tests by accident" isolation
-that `*IT` naming provides in api.
+that `*IT` naming provides in app.
 
-### Sharing test fixtures across modules (model ↔ api)
+### Sharing test fixtures across modules (model ↔ app)
 
 `model` publishes a `tests` classifier jar (via a `maven-jar-plugin` `test-jar` execution in
-`model/pom.xml`) so `api` tests can reuse test-only fixtures defined in `model/src/test/java`
-instead of duplicating them. `api/pom.xml` depends on it as:
+`model/pom.xml`) so `app` tests can reuse test-only fixtures defined in `model/src/test/java`
+instead of duplicating them. `app/pom.xml` depends on it as:
 
 ```xml
 <dependency>
@@ -502,16 +502,16 @@ instead of duplicating them. `api/pom.xml` depends on it as:
 
 Example: `CompetitionPhaseFixtures` (`model/src/test/java/com/ligitabl/model/domain/league/`) holds the
 Premier League's real phase structure (mirrors `seed/src/main/resources/seeding/competition.yaml`)
-and is reused by both `PhaseRulesTest` in `model` and several contest-renewal tests in `api`.
+and is reused by both `PhaseRulesTest` in `model` and several contest-renewal tests in `app`.
 
 **Caveat — this needs model to have reached `test-compile` at least once since the last clean.**
-Any reactor build whose requested phase is `test` or later (`mvn -pl api -am test`, `make
-test-api-core`, etc.) satisfies this itself, since `model` runs through its own `test-compile`
-first. But `compile`-only invocations — notably `make run-api-fast` / `run-api-fast-model` — never
+Any reactor build whose requested phase is `test` or later (`mvn -pl app -am test`, `make
+test-app-core`, etc.) satisfies this itself, since `model` runs through its own `test-compile`
+first. But `compile`-only invocations — notably `make run-app-fast` / `run-app-fast-model` — never
 make `model` reach `test-compile`, so on a fresh checkout or right after `mvn clean` they'll fail
 with `Could not find artifact com.ligitabl:ligitabl-model:jar:tests`. If you hit that, run
 `mvn -pl model install` (or any full `test`/`install` build) once, or use `make
-run-api-fast-model`, which already does a full `install` of `model`.
+run-app-fast-model`, which already does a full `install` of `model`.
 
 ## Migrations and resets
 
@@ -546,14 +546,14 @@ Notes:
 
 - These Make targets use the selected env file (`.env.test`, `.env.dev`, or `.env.prod`) plus the optional local override for that env.
 - Set your token in `.env.dev.local` (preferred) as `API_FOOTBALL_DATA_KEY=...` (or `FOOTBALL_DATA_API_TOKEN=...`).
-- By default, importer targets start DB (compose), build the API jar, then run the workflow in headless mode (no implicit seeding).
+- By default, importer targets start DB (compose), build the app jar, then run the workflow in headless mode (no implicit seeding).
   - If you need reference data, run `make db-seed` first or use `make import-pl-with-seed`.
 
 ````
 
 ## Seeding the database
 
-Database seeding is handled via the dedicated `seed` module, using YAML configuration and the same Spring Boot stack as the API.
+Database seeding is handled via the dedicated `seed` module, using YAML configuration and the same Spring Boot stack as the app.
 
 Note:
 
@@ -608,7 +608,7 @@ SPRING_PROFILES_ACTIVE=liquibase make run
 SPRING_PROFILES_ACTIVE=liquibase docker compose up -d app
 ```
 
-Alternatively, `api/src/main/resources/application-liquibase.yml` is already present and sets `spring.liquibase.enabled=true`.
+Alternatively, `app/src/main/resources/application-liquibase.yml` is already present and sets `spring.liquibase.enabled=true`.
 
 ## DSLContext: auto-config, codegen, and troubleshooting
 
@@ -620,7 +620,7 @@ Quick checklist if startup fails or `curl` can’t connect:
 
 1. Ensure the app is actually running
    - Use:
-     - `make run-app` to start Postgres (Compose) and run the JAR, or
+     - `make run-app-jar` to start Postgres (Compose) and run the JAR, or
      - `make run` if your local Postgres is already up.
    - Healthcheck: `curl http://localhost:${PORT:-8080}/actuator/health` should return `{"status":"UP"}` when the app is ready.
 
@@ -630,13 +630,13 @@ Quick checklist if startup fails or `curl` can’t connect:
    - Example URL: `jdbc:postgresql://localhost:55432/ligitabl`.
 
 3. Confirm the Postgres driver is on the classpath
-   - The API includes `org.postgresql:postgresql`; building with `mvn -pl api -am package` produces a runnable JAR with the driver.
+   - The app includes `org.postgresql:postgresql`; building with `mvn -pl app -am package` produces a runnable JAR with the driver.
 
 4. Check logs for autoconfiguration hints
    - On failure you’ll typically see messages like "Failed to configure a DataSource" or "No qualifying bean of type 'org.jooq.DSLContext'". These indicate the datasource couldn’t be created (bad URL/creds/DB down) or the driver is missing.
 
 5. Port already in use
-   - If the server can’t start on `8080`, set a different port: `PORT=8081 make run-app` and curl `http://localhost:8081/...`.
+   - If the server can’t start on `8080`, set a different port: `PORT=8081 make run-app-jar` and curl `http://localhost:8081/...`.
 
 ## Spring Boot DevTools: hot reload for templates and static resources
 
@@ -677,14 +677,14 @@ spring.devtools.restart.enabled=false
 **Development workflow:**
 
 - Edit HTML/JS/CSS → refresh browser → changes appear immediately (no restart)
-- Edit Java files → must manually restart the application (`make run-api-fast`)
+- Edit Java files → must manually restart the application (`make run-app-fast`)
 
 **Enabling DevTools restart (opt-in):**
 
-If you're only editing Java files in the `api` module and want auto-restart on class changes:
+If you're only editing Java files in the `app` module and want auto-restart on class changes:
 
 ```bash
-make run-api-fast DEVTOOLS_RESTART=true
+make run-app-fast DEVTOOLS_RESTART=true
 ```
 
 Note: this may fail with `ClassNotFoundException` for classes in the `model` module. Use the default (`false`) if you see that error.
@@ -692,8 +692,8 @@ Note: this may fail with `ClassNotFoundException` for classes in the `model` mod
 **Run targets:**
 
 ```bash
-make run-api-fast     # Start DB, compile, run (skips migration + jOOQ codegen)
-make run-api-fastest  # Start DB, run (assumes already compiled)
+make run-app-fast     # Start DB, compile, run (skips migration + jOOQ codegen)
+make run-app-fastest  # Start DB, run (assumes already compiled)
 ```
 
 ## Thymeleaf templates: boolean conditionals best practices
@@ -828,7 +828,7 @@ This avoids SpEL's implicit truthiness evaluation and ensures only one section o
 
 ### Related Files
 
-- Template example: `api/src/main/resources/templates/predictions.html`
+- Template example: `app/src/main/resources/templates/predictions.html`
 - Controller setting booleans: `UserPredictionsController.java` (line 270)
 
 ## SpEL string literals: don't use HTML entities for quotes
@@ -862,7 +862,7 @@ directly against a plain object.
 
 ### Related Files
 
-- Example: `api/src/main/resources/templates/matches.html` (LIVE badge minute/injury-time rendering)
+- Example: `app/src/main/resources/templates/matches.html` (LIVE badge minute/injury-time rendering)
 
 ## Unit-testing Thymeleaf templates: use `SpringTemplateEngine`, not bare `TemplateEngine`
 
@@ -896,7 +896,7 @@ bare `org.thymeleaf.TemplateEngine`.
 
 ### Related Files
 
-- `api/src/test/java/com/ligitabl/api/notification/email/ThymeleafEmailTemplateRendererTest.java`
+- `app/src/test/java/com/ligitabl/app/notification/email/ThymeleafEmailTemplateRendererTest.java`
 
 ## HTMX + Alpine event listener reliability
 
@@ -949,7 +949,7 @@ target, so the event was observed close to where it fired. That is safer than de
 
 ### Current repo example
 
-See `api/src/main/resources/static/js/ligitabl.js` for the pure JavaScript approach used after prediction-page
+See `app/src/main/resources/static/js/ligitabl.js` for the pure JavaScript approach used after prediction-page
 round navigation proved unreliable with Alpine `.window` listeners.
 
 ## Manually driving a running instance (curl + psql) — end-to-end verification without a browser
@@ -962,7 +962,7 @@ delete/last-login-tracking features were verified (see `.art/task_65.md`).
 
 ### Run on an alternate port if a dev server is already up
 
-`make run-api-fast-model` (the right one-liner for normal iteration — see "Typical dev/test flow" above) hardcodes
+`make run-app-fast-model` (the right one-liner for normal iteration — see "Typical dev/test flow" above) hardcodes
 the port from `.env.test`'s `PORT`. If you already have a dev server bound to it, don't kill it — someone (maybe
 you, in another terminal) may be relying on it. Instead run a second instance on a different port, loading the
 same env files by hand since you're bypassing `make`:
@@ -973,7 +973,7 @@ source .env.test
 [ -f .env.test.local ] && source .env.test.local   # secrets (e.g. GOOGLE_CLIENT_ID) live here, gitignored
 set +a
 
-mvn -q -f api/pom.xml -Dspring-boot.run.mainClass=com.ligitabl.api.LigitablApplication \
+mvn -q -f app/pom.xml -Dspring-boot.run.mainClass=com.ligitabl.app.LigitablApplication \
   -Dspring-boot.run.jvmArguments="-Dspring.devtools.restart.enabled=false" \
   -Dspring-boot.run.arguments="--server.port=8082" \
   -DDB_HOST=localhost -DDB_PORT=$DB_PORT -DDB_NAME=$DB_NAME -DDB_USER=$DB_USER -DDB_PASSWORD=$DB_PASSWORD \
@@ -988,8 +988,8 @@ until grep -qE "Tomcat started on port|APPLICATION FAILED TO START" /tmp/app.log
 
 **Gotcha:** after any change to a `model` module class (new repo method, new domain type), `mvn compile` is not
 enough — `spring-boot:run` run this way resolves `model` as a packaged `~/.m2` dependency, not a reactor sibling,
-so a stale jar is invisible to it. Run `mvn -DskipTests -pl model,api -am install` (not `compile`) first. This is
-exactly what `make run-api-fast-model` already does for you under normal `make`-driven iteration — the manual
+so a stale jar is invisible to it. Run `mvn -DskipTests -pl model,app -am install` (not `compile`) first. This is
+exactly what `make run-app-fast-model` already does for you under normal `make`-driven iteration — the manual
 recipe above only exists for the "don't disturb an already-running dev server" case.
 
 ### Log in with a cookie jar and the real CSRF token

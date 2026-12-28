@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261228_1_clear_sessions_for_app_package
+      author: system
+      # Stored sessions name com.ligitabl.api classes, which are now under com.ligitabl.app. A
+      # session that can't be deserialized fails every request that carries its cookie.
+      changes:
+        - delete:
+            tableName: spring_session_attributes
+            schemaName: public
+        - delete:
+            tableName: spring_session
+            schemaName: public

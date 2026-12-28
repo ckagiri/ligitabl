@@ -20,12 +20,12 @@ interfaces.
     `league` and `identity` depend on no other context; `prediction` and `contest` depend only on `league`. `AbstractModel` stays in `domain` itself. The domain doesn't depend on `repo`, `infra`, `query` or `outbox`, and neither it nor `repo` imports Spring or jOOQ. Entities (`AbstractModel` subclasses and `User`) are equal by id; an unsaved one equals only itself. Compare fields in tests with `usingRecursiveComparison()`. Entities have no public setters: a state change is a method named for what happens (`Round.markFinalized()`, `Contest.toggleJoining()`), and adapters, the demo seeder and tests that need another shape build a copy with `toBuilder()`.
   - `query`: read models that repos return for views, such as leaderboard rows and `UserContestView`. They aren't entities.
   - `outbox`: `OutboxEvent`.
-  - `repo`: repository interfaces. These are the persistence ports, so `api` has no second layer of them.
+  - `repo`: repository interfaces. These are the persistence ports, so `app` has no second layer of them.
   - `infra`: the jOOQ implementations. `db` holds the generated jOOQ code.
-  - In `api`, only `config/RepositoryConfig` touches `infra`, to wire it.
-- **`api`**: the application server. It holds the use cases plus every adapter: JSON and Thymeleaf controllers, schedulers, runners, notifications and auth.
+  - In `app`, only `config/RepositoryConfig` touches `infra`, to wire it.
+- **`app`**: the application server. It holds the use cases plus every adapter: JSON and Thymeleaf controllers, schedulers, runners, notifications and auth.
 
-## Package layout (api module)
+## Package layout (app module)
 
 - `usecase/<feature>/<slice>/`: one use case plus its Command/Query/Result/Error types, or the few use cases of one small flow (`auth/passwordreset`: request + reset).
   - Helpers and DTOs shared by a feature's slices go in `usecase/<feature>/shared/`. Ones shared across features go in `usecase/shared/`.
@@ -89,7 +89,7 @@ The outbox is the exception. `OutboxEventProcessor.processOne` holds one transac
 | 4, 5 | Review | None |
 | When to use `Left` or an exception, and `UseCaseError` or a sealed type ([rules](./dev/functional-either.md)) | Review | None |
 
-The dependency rules are ArchUnit tests over compiled classes, in test scope. Name a package in a rule through `ApiClasses.pkg` or `ApiClasses.slicesOf` (or `pkg` in `ModelDependencyRuleTest`), never a string literal: it throws for a package that no longer exists, so a rule can't go stale after a rename and silently match nothing. A new context under `domain` fails the build until it's added to `ModelDependencyRuleTest` with the contexts it may depend on.
+The dependency rules are ArchUnit tests over compiled classes, in test scope. Name a package in a rule through `AppClasses.pkg` or `AppClasses.slicesOf` (or `pkg` in `ModelDependencyRuleTest`), never a string literal: it throws for a package that no longer exists, so a rule can't go stale after a rename and silently match nothing. A new context under `domain` fails the build until it's added to `ModelDependencyRuleTest` with the contexts it may depend on.
 
 ## Current state
 
