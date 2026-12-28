@@ -429,7 +429,7 @@ Error: Process completed with exit code 1
    ```bash
    docker image prune -af
    ```
-2. Changed the post-deploy cleanup from `docker image prune -f` to `docker image prune -af` as well, so it actually removes old tagged images now that the containers referencing them have been recreated, not just dangling ones.
+2. Removed the cleanup step between `docker compose down` and `up -d`. With `-a` it would delete the images just pulled, because no container uses them yet, and `up -d` would download them again while the site is down. The previous image now stays on disk until the next deploy's prune.
 
 The `-a` flag is the key change — it prunes all images not used by an existing container, regardless of whether they're tagged, which is what actually reclaims space from the sha-tag accumulation.
 
@@ -445,4 +445,4 @@ The `-a` flag is the key change — it prunes all images not used by an existing
 | `Makefile`                                                        | Fixed `$(error)` TAB at file scope; added `prod-tunnel`, `prod-seed`, `prod-import-pl` targets; added `sslmode=disable` to tunnel JDBC URLs                 |
 | `app/src/main/java/com/ligitabl/app/web/auth/AuthController.java` | Added `@ConditionalOnWebApplication` so the controller is skipped when running in batch/workflow mode                                                       |
 | `.env.prod` (local, gitignored)                                   | Added `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `API_FOOTBALL_DATA_KEY` for local tunnel operations                                                |
-| `.github/workflows/deploy.yml`                                    | Added `docker image prune -af` before pulling, changed post-deploy prune from `-f` to `-af` to actually remove old sha-tagged images, not just dangling ones |
+| `.github/workflows/deploy.yml`                                    | Added `docker image prune -af` before pulling, to remove old sha-tagged images and not just dangling ones; removed the prune between `down` and `up -d` |

@@ -345,9 +345,9 @@ jobs:
             cd ~/.deploy/ligitabl
 
             echo "🧼 Pruning unused images before pulling (frees disk for the new image)..."
-            # -a removes all unused images (not just dangling ones), since every
-            # deploy pulls a new immutable app-<sha> tag and old sha-tagged images
-            # are never referenced again but stick around otherwise, filling the disk.
+            # -a because old app-<sha> images are tagged, so a plain prune keeps them and
+            # they fill the disk. Never prune between `down` and `up`: no container uses the
+            # new images yet, so they'd be deleted and downloaded again with the site down.
             docker image prune -af
 
             echo "🔄 Pulling latest images..."
@@ -355,9 +355,6 @@ jobs:
 
             echo "🛑 Stopping old containers..."
             docker compose -f docker-compose.prod.yml --env-file .env.prod down
-
-            echo "🧼 Cleaning up old images..."
-            docker image prune -af
 
             echo "🚀 Starting new stack..."
             # Liquibase migrations run automatically on app startup (SPRING_PROFILES_ACTIVE=liquibase)
