@@ -14,7 +14,7 @@ the one that was not written down is what caused the outage described at the bot
 | `SeasonActivationJob` | `fixedDelay` 15m | `seasonActivation` | 45m |
 | `SeasonInPlayJob` | `fixedDelay` 15m | `seasonInPlay` | 45m |
 | `MatchdayAdvancementScheduler` | cron 06:00 | `matchdayAdvancement` | 26h |
-| `JoinReminderJob` | cron 09:00 | — | disabled in prod |
+| `JoinReminderJob` | cron 09:00 | `joinReminder` | 26h |
 | `EmailVerificationTokenCleanupJob` | cron 02:00 | — | low stakes |
 | `PasswordResetTokenCleanupJob` | cron 02:00 | — | low stakes |
 | `RoundAdvancementService` | one-shot, DB-backed | — | see below |
@@ -148,11 +148,12 @@ FINISHED score, that score wins and standings recalculate.
 ## Known gaps
 
 - **A job silently disabled by an unset env var is not detected.** `JoinReminderJob` has
-  `havingValue="true"` with no `matchIfMissing`, and `JOIN_REMINDER_ENABLED` defaults to `false` —
-  so an unset var makes the bean vanish with no log line. `JobHeartbeat` correctly does not alert on
-  a job that never registered (a deliberately disabled job is not a sick job), which leaves
-  "disabled by accident" as a separate question. A `@SpringBootTest` wiring assertion was considered
-  and skipped: it needs a distinct Spring context, and `AbstractPostgresIT` documents the connection
-  pressure that caused.
+  `havingValue="true"` with no `matchIfMissing`, and `JOIN_REMINDER_ENABLED` defaults to `false` in
+  `application.yml` and `docker-compose.prod.yml`. It runs in production only because `deploy.yml`
+  writes `true` to `.env.prod`. If that line went missing, the bean would vanish with no log line.
+  `JobHeartbeat` correctly does not alert on a job that never registered (a deliberately disabled job
+  is not a sick job), which leaves "disabled by accident" as a separate question. A `@SpringBootTest`
+  wiring assertion was considered and skipped: it needs a distinct Spring context, and
+  `AbstractPostgresIT` documents the connection pressure that caused.
 - **The deploy check stops at the health endpoint.** `deploy.yml` fails when the app never becomes
   healthy, but it doesn't check that jobs are registered or that any page works.
