@@ -52,9 +52,8 @@ class ManualSchedulingAuditTest {
                         New manual taskScheduler.schedule(...) site(s): %s
 
                         A self-rescheduling chain breaks permanently if any path returns without
-                        re-arming — that is the 2026-09-06 match-sync stall (.art/task_89.md).
-                        Prefer @Scheduled(fixedDelay), which Spring re-queues for you. If a one-shot
-                        is genuinely needed, persist its due time and sweep on startup the way
+                        re-arming. Prefer @Scheduled(fixedDelay), which Spring re-queues for you. If a
+                        one-shot is genuinely needed, persist its due time and sweep on startup the way
                         RoundAdvancementService does, then add it to ALLOWED here.
                         """,
                         offenders)

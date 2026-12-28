@@ -269,6 +269,7 @@ The app itself runs on `beta.ligipredictor.com` and is wired into the same `ngin
 - [Prediction page UI](docs/prediction-page-ui.md) -- prediction page design and navigation logic
 - [Leaderboard](docs/leaderboard.md) -- leaderboard feature docs
 - [Functional error handling](docs/dev/functional-either.md) -- Either type usage
+- [Task history](docs/history/README.md) -- what each past task changed and why
 
 ## License
 
