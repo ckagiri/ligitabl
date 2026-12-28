@@ -8,7 +8,7 @@ set -euo pipefail
 #
 # With START_API=1 it starts the API via Maven using the current env (typically .env.test),
 # waits for /actuator/health, runs the auth tests, then stops it. Otherwise start the API
-# yourself first (make run-api, or make compose-up-app).
+# yourself first (make run-app, or make compose-up-app).
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
@@ -83,7 +83,7 @@ if [[ "$START_API" == "1" ]]; then
   require_cmd curl
 
   echo "Starting API (spring-boot:run) on PORT=${PORT:-8080}..."
-  (cd "$REPO_ROOT" && mvn -q -pl api -am spring-boot:run) &
+  (cd "$REPO_ROOT" && mvn -q -pl app -am spring-boot:run) &
   API_PID="$!"
 
   wait_for_api

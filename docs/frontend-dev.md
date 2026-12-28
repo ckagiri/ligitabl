@@ -7,7 +7,7 @@ The frontend uses **Tailwind CSS** for styling and **Alpine.js** for interactivi
 ## Directory layout
 
 ```
-api/
+app/
 ├── assets/               # Source files — edit these
 │   ├── css/main.css      # Tailwind CSS entry point
 │   └── js/ligitabl.js    # Alpine.js component definitions
@@ -24,7 +24,7 @@ api/
 
 ## Build commands
 
-Run from `api/`:
+Run from `app/`:
 
 | Command | Output dir | Use for |
 |---|---|---|
@@ -137,7 +137,7 @@ any format is one that can invent a third by accident.
 `curl`/HTML inspection can't confirm real interactive behavior — button-disabled states, JS
 callback races, third-party widget rendering, or "what happens when a script is blocked." For
 that, drive a real headless browser with Playwright via `npx` (no need to add it as a project
-dependency — it's not in `api/package.json`, just pulled ad hoc for a verification session):
+dependency — it's not in `app/package.json`, just pulled ad hoc for a verification session):
 
 ```bash
 npx --yes playwright install chromium              # full browser (renders pages)

@@ -27,11 +27,11 @@ nbbuild/
 dist/
 nbdist/
 .nb-gradle/
-api/node_modules/
+app/node_modules/
 
 # Un-ignore compiled static assets served by Spring Boot
-!api/src/main/resources/static/dist/
-!api/src/main/resources/static/dist/**
+!app/src/main/resources/static/dist/
+!app/src/main/resources/static/dist/**
 
 # VS Code
 .vscode/

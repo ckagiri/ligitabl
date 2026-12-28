@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
  * Shared {@link ObjectMapper} factory for the jsonb columns this module reads and writes.
  *
  * <p>Registers Instant handling explicitly: {@code findAndRegisterModules()} only finds
- * jackson-datatype-jsr310 when the api module puts it on the classpath, and this module does not
+ * jackson-datatype-jsr310 when the app module puts it on the classpath, and this module does not
  * depend on it.
  *
  * <p>Writes decimal epoch seconds such as {@code 1785578400.000000000}, jsr310's default, because

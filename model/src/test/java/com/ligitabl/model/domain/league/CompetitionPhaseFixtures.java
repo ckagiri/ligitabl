@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 /**
  * The Premier League's real phase structure from seed/src/main/resources/seeding/competition.yaml:
  * S1-S8 sprints of uneven length, Q1-Q4 quarters, and the full-season phase. For any test that
- * needs realistic multi-round sprints; the api module gets it through the model test-jar.
+ * needs realistic multi-round sprints; the app module gets it through the model test-jar.
  */
 public final class CompetitionPhaseFixtures {
 

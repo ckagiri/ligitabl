@@ -25,7 +25,7 @@ services:
   app:
     build:
       context: .
-      dockerfile: api/Dockerfile
+      dockerfile: app/Dockerfile
     image: ligitabl:dev
     container_name: ligitabl-app
     depends_on:

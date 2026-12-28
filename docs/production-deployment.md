@@ -34,15 +34,15 @@ Starts a Postgres service container (`ligitabl_ci` database), then:
 
 1. Installs the root POM and `jooq-codegen` module to the local Maven repo. jOOQ codegen is a _plugin dependency_ of the `model` module, not a regular dependency, so Maven resolves it from the local repo rather than the reactor. It must be installed first or Maven cannot read its artifact descriptor.
 2. Runs Liquibase migrations against the service container to build the schema. jOOQ codegen needs an actual schema to generate type-safe classes from, so this must happen before the next step.
-3. Runs `mvn test` with `-Pwith-jooq` to trigger codegen in the `generate-sources` phase. API integration tests launch their own Testcontainers DB independently.
+3. Runs `mvn test` with `-Pwith-jooq` to trigger codegen in the `generate-sources` phase. App integration tests launch their own Testcontainers DB independently.
 4. Uploads the generated jOOQ sources as an artifact (needed by the build job, since Docker build has no DB access).
 
 ### Job 2: `build-and-push` — runs on push to main/release
 
 Downloads the jOOQ artifact from job 1, then builds and pushes two Docker tags to Docker Hub:
 
-- `username/ligitabl:api-latest` — always the most recent main build
-- `username/ligitabl:api-<sha>` — immutable tag for this exact commit
+- `username/ligitabl:app-latest` — always the most recent main build
+- `username/ligitabl:app-<sha>` — immutable tag for this exact commit
 
 The Dockerfile copies the pre-generated jOOQ sources from `model/target/generated-sources/jooq` (placed there by the artifact download step) so the build does not need a live database.
 
@@ -57,6 +57,14 @@ The Dockerfile copies the pre-generated jOOQ sources from `model/target/generate
    - Checks the DB for existing season data and warns if the first-time setup hasn't been run yet
    - Applies the nginx rate-limit and bot-blocking config
    - Waits for the app container to become healthy. If it doesn't within the time limit, the job prints the app's recent logs and fails. There is no automatic rollback: the old containers are already stopped, so the site stays down until a fix or an older image is deployed
+
+### Rolling back to an older image
+
+On the server, set `IMAGE_TAG` in `~/.deploy/ligitabl/.env.prod` to the older build's tag, then run the `pull`, `down` and `up -d` commands from `deploy.yml`.
+
+- Builds from before the module was renamed from `api` to `app` are tagged `api-<sha>`, not `app-<sha>`.
+- Rolling back across that rename also needs the stored sessions cleared, or every signed-in browser gets a 500 on every request. Stored sessions name Java classes, and the older build doesn't have the new names. Do it after `down`, with only the database started (`up -d db`): `DELETE FROM spring_session_attributes; DELETE FROM spring_session;`. Users with a remember-me cookie are signed back in automatically.
+- Rolling forward again needs the same step: the migration that cleared the sessions for the rename runs only once.
 
 ### Job 4: `setup` — triggered manually via workflow_dispatch
 
@@ -89,13 +97,13 @@ url: ${DB_URL:jdbc:postgresql://localhost:55432/${DB_NAME:ligitabl}}
 
 There was no `${DB_HOST}` placeholder — the `localhost` was baked into the default string. Setting `DB_HOST=db` in the environment had no effect.
 
-The API module's `application.yml` used the correct pattern:
+The app module's `application.yml` used the correct pattern:
 
 ```yaml
 url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:55432}/${DB_NAME:ligitabl}}
 ```
 
-**Fix:** Updated `seed/src/main/resources/application.yml` to match the API pattern:
+**Fix:** Updated `seed/src/main/resources/application.yml` to match the app pattern:
 
 ```yaml
 url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:55432}/${DB_NAME:ligitabl}}
@@ -200,7 +208,7 @@ printf 'DB_HOST=db\nDB_PORT=5432\nSEED_RUN_LIQUIBASE=true\n' > .env.seed
 
 **Symptom:** SSH connections timed out completely during the seeding step. The server was inaccessible for several minutes.
 
-**Root cause:** The seed container had no memory limit. The 1 GB droplet was already running the API (`-Xmx384m`), Postgres, and nginx-proxy. Adding an unbounded JVM process caused total memory to exceed available RAM. Linux then started heavy swap I/O, which starved the SSH daemon of CPU and I/O and made the machine appear dead.
+**Root cause:** The seed container had no memory limit. The 1 GB droplet was already running the app (`-Xmx384m`), Postgres, and nginx-proxy. Adding an unbounded JVM process caused total memory to exceed available RAM. Linux then started heavy swap I/O, which starved the SSH daemon of CPU and I/O and made the machine appear dead.
 
 **Fix:** Added Docker memory limits and tuned the seed JVM:
 
@@ -221,7 +229,7 @@ docker run --rm \
 
 **Symptom:** The import step (step 2/2) produced no output and exited without running.
 
-**Root cause:** The API's Spring Security configuration auto-wires `JwtTokenGenerator` on startup even when running with `--spring.main.web-application-type=none`. The `JwtTokenGenerator` constructor calls `Keys.hmacShaKeyFor(secret.getBytes())`, which requires at least 256 bits (32 bytes). The import container was not given a `JWT_SECRET`, so Spring used an empty/default value that failed the JJWT minimum-length validation, aborting the context.
+**Root cause:** The app's Spring Security configuration auto-wires `JwtTokenGenerator` on startup even when running with `--spring.main.web-application-type=none`. The `JwtTokenGenerator` constructor calls `Keys.hmacShaKeyFor(secret.getBytes())`, which requires at least 256 bits (32 bytes). The import container was not given a `JWT_SECRET`, so Spring used an empty/default value that failed the JJWT minimum-length validation, aborting the context.
 
 **Fix:** Added `JWT_SECRET` to the import env file (read from `.env.prod` on the server, same `grep` pattern):
 
@@ -260,7 +268,7 @@ DB_URL="jdbc:postgresql://localhost:5434/$(DB_NAME)?sslmode=disable" \
 
 **`make prod-import-pl ENV=prod PROD_CONFIRMED=yes`** (Terminal 2):
 
-Builds the API JAR locally and runs it in workflow mode with the tunnel as the DB host. Sets `SPRING_DATASOURCE_URL` explicitly with `sslmode=disable`.
+Builds the app JAR locally and runs it in workflow mode with the tunnel as the DB host. Sets `SPRING_DATASOURCE_URL` explicitly with `sslmode=disable`.
 
 ### Required `.env.prod` entries (local, never committed)
 
@@ -354,7 +362,7 @@ For `prod-seed` (seed module uses `DB_URL`):
 DB_URL="jdbc:postgresql://localhost:$(PROD_TUNNEL_PORT)/$(DB_NAME)?sslmode=disable"
 ```
 
-For `prod-import-pl` (API module uses `SPRING_DATASOURCE_URL`):
+For `prod-import-pl` (app module uses `SPRING_DATASOURCE_URL`):
 
 ```makefile
 SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$(PROD_TUNNEL_PORT)/$(DB_NAME)?sslmode=disable"
@@ -413,7 +421,7 @@ write /var/lib/docker/tmp/GetImageBlob2653441039: no space left on device
 Error: Process completed with exit code 1
 ```
 
-**Root cause:** Every deploy builds and pushes an immutable tag, `api-<github.sha>`, alongside `api-latest`. Each deploy on the server pulls a brand new sha-tagged image, but the previous deploy's sha-tagged image is never removed — it's still tagged (referenced by name), just no longer used by a running container. The cleanup step ran `docker image prune -f`, which only removes **dangling** images (untagged layers left over from a build), not old tagged images. So every deploy left one more full image on disk, and on the small droplet this eventually exhausted the disk before the *next* pull could even land its blobs.
+**Root cause:** Every deploy builds and pushes an immutable tag, `app-<github.sha>`, alongside `app-latest`. Each deploy on the server pulls a brand new sha-tagged image, but the previous deploy's sha-tagged image is never removed — it's still tagged (referenced by name), just no longer used by a running container. The cleanup step ran `docker image prune -f`, which only removes **dangling** images (untagged layers left over from a build), not old tagged images. So every deploy left one more full image on disk, and on the small droplet this eventually exhausted the disk before the *next* pull could even land its blobs.
 
 **Fix:** In `.github/workflows/deploy.yml`'s `deploy` job:
 
@@ -435,6 +443,6 @@ The `-a` flag is the key change — it prunes all images not used by an existing
 | `docker-compose.prod.yml`                                         | Switched to `SerialGC`, reduced heap sizes, added `127.0.0.1:5432:5432` port binding for SSH tunnelling                                                     |
 | `.github/workflows/deploy.yml`                                    | Added `sed`-based env file building, network-path credential verification, memory limits on seed container, `JWT_SECRET` in import env, removed debug lines |
 | `Makefile`                                                        | Fixed `$(error)` TAB at file scope; added `prod-tunnel`, `prod-seed`, `prod-import-pl` targets; added `sslmode=disable` to tunnel JDBC URLs                 |
-| `api/src/main/java/com/ligitabl/api/web/auth/AuthController.java` | Added `@ConditionalOnWebApplication` so the controller is skipped when running in batch/workflow mode                                                       |
+| `app/src/main/java/com/ligitabl/app/web/auth/AuthController.java` | Added `@ConditionalOnWebApplication` so the controller is skipped when running in batch/workflow mode                                                       |
 | `.env.prod` (local, gitignored)                                   | Added `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `API_FOOTBALL_DATA_KEY` for local tunnel operations                                                |
 | `.github/workflows/deploy.yml`                                    | Added `docker image prune -af` before pulling, changed post-deploy prune from `-f` to `-af` to actually remove old sha-tagged images, not just dangling ones |

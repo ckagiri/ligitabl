@@ -45,7 +45,7 @@ will eventually false-fire.
 
 ## Trap: `log.error` does not reach Sentry from `scheduling`
 
-`logback-spring.xml` declares `com.ligitabl.api.scheduling` with `additivity="false"`, listing only
+`logback-spring.xml` declares `com.ligitabl.app.scheduling` with `additivity="false"`, listing only
 the Console and Logtail appenders. `sentry-logback` auto-attaches its appender at **root**, which
 that logger bypasses.
 

@@ -6,33 +6,33 @@ See [backend-dev.md](./backend-dev.md) for the repo’s intended workflows (comm
 
 This guide is a practical checklist for diagnosing failures quickly using the same toolbox we use while iterating: `mvn`, `make`, `ls`, `tail`, `rg`, small `python` snippets for report parsing, and log capture.
 
-Note: VS Code tasks are provided for common test flows (including “logged to repo” variants). Prefer those when you want repeatable logs under `api/target/` or `scripts/target/`.
+Note: VS Code tasks are provided for common test flows (including “logged to repo” variants). Prefer those when you want repeatable logs under `app/target/` or `scripts/target/`.
 
 ## Quick triage checklist
 
 1. **Run the smallest test suite that reproduces the failure**
-   - API unit/core tests (skips `*IT`):
+   - App unit/core tests (skips `*IT`):
 
      ```bash
-     mvn -pl api -am -DskipITs test
+     mvn -pl app -am -DskipITs test
      ```
 
    - Or use Make wrappers described in [backend-dev.md](./backend-dev.md) (recommended when available):
 
      ```bash
-     make test-api-core
-     make test-api-it
+     make test-app-core
+     make test-app-it
      ```
 
-   - API integration tests (DB-backed `*IT` and `*IntegrationTest`, direct Maven invocation):
+   - App integration tests (DB-backed `*IT` and `*IntegrationTest`, direct Maven invocation):
 
      ```bash
-     mvn -pl api -am -DskipITs=false -Dtest='**/*IT,**/*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test
+     mvn -pl app -am -DskipITs=false -Dtest='**/*IT,**/*IntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test
      ```
 
 2. **Identify which tests failed** (don’t scroll the whole Maven output)
    - Surefire writes machine-readable XML and human-friendly text reports under:
-     - `api/target/surefire-reports/`
+     - `app/target/surefire-reports/`
      - `model/target/surefire-reports/`
      - `seed/target/surefire-reports/`
 
@@ -52,9 +52,9 @@ When Surefire runs, the best “what happened?” information is usually already
 Common quick commands:
 
 ```bash
-ls -la api/target/surefire-reports | head
-rg -n "FAILURE|ERROR|Caused by" api/target/surefire-reports
-rg -n "Tests run:|Failures:|Errors:|Skipped:" api/target/surefire-reports
+ls -la app/target/surefire-reports | head
+rg -n "FAILURE|ERROR|Caused by" app/target/surefire-reports
+rg -n "Tests run:|Failures:|Errors:|Skipped:" app/target/surefire-reports
 ```
 
 ## Re-running a single test (or method)
@@ -64,13 +64,13 @@ rg -n "Tests run:|Failures:|Errors:|Skipped:" api/target/surefire-reports
 Run one test class:
 
 ```bash
-mvn -pl api -am -DskipITs -Dtest=AuthControllerIntegrationTest test
+mvn -pl app -am -DskipITs -Dtest=AuthControllerIntegrationTest test
 ```
 
 Run one test method:
 
 ```bash
-mvn -pl api -am -DskipITs -Dtest=AuthControllerIntegrationTest#register_conflict test
+mvn -pl app -am -DskipITs -Dtest=AuthControllerIntegrationTest#register_conflict test
 ```
 
 Notes:
@@ -83,7 +83,7 @@ Notes:
 Helpful when you are dialing in `-Dtest=...` patterns and don’t want Maven to fail on “no tests matched”:
 
 ```bash
-mvn -pl api -am -DskipITs -DfailIfNoTests=false -Dtest=SomePattern test
+mvn -pl app -am -DskipITs -DfailIfNoTests=false -Dtest=SomePattern test
 ```
 
 ## Getting more useful output from Maven/Surefire
@@ -93,19 +93,19 @@ When a failure is opaque, re-run with more diagnostics:
 - Maven stack traces:
 
   ```bash
-  mvn -pl api -am -DskipITs test -e
+  mvn -pl app -am -DskipITs test -e
   ```
 
 - Maven debug logging (very verbose; last resort):
 
   ```bash
-  mvn -pl api -am -DskipITs test -X
+  mvn -pl app -am -DskipITs test -X
   ```
 
 - Keep full stack traces:
 
   ```bash
-  mvn -pl api -am -DskipITs -DtrimStackTrace=false test
+  mvn -pl app -am -DskipITs -DtrimStackTrace=false test
   ```
 
 ## Build failures that look like classpath issues (stale bytecode)
@@ -125,22 +125,22 @@ incompatible bytecode** (e.g. Lombok-generated builders not matching the current
 
 These typically show up:
 
-- During reactor builds (`mvn -pl api -am …`) but not in `api`-only builds, or
+- During reactor builds (`mvn -pl app -am …`) but not in `app`-only builds, or
 - During `testCompile` even when `compile` is green.
 
-### Fast isolation: api-only vs reactor
+### Fast isolation: app-only vs reactor
 
 Start by checking whether the failure is specific to the multi-module reactor:
 
 ```bash
-# API only (uses the installed model jar from ~/.m2)
-mvn -pl api -DskipTests -DskipITs clean compile
+# App only (uses the installed model jar from ~/.m2)
+mvn -pl app -DskipTests -DskipITs clean compile
 
 # Reactor build (uses modules from the workspace)
-mvn -pl api -am -DskipTests -DskipITs compile
+mvn -pl app -am -DskipTests -DskipITs compile
 ```
 
-If `api`-only succeeds but the reactor build fails, it’s a strong hint that workspace module outputs under
+If `app`-only succeeds but the reactor build fails, it’s a strong hint that workspace module outputs under
 `model/target/` are stale.
 
 ### Inspect the compiler classpath (last resort, but definitive)
@@ -148,14 +148,14 @@ If `api`-only succeeds but the reactor build fails, it’s a strong hint that wo
 Capture a full Maven debug compile and inspect what `javac` is actually seeing:
 
 ```bash
-rm -f api/target/tmp-compile-debug.log
-mvn -pl api -am -DskipTests -DskipITs -X compile > api/target/tmp-compile-debug.log 2>&1
+rm -f app/target/tmp-compile-debug.log
+mvn -pl app -am -DskipTests -DskipITs -X compile > app/target/tmp-compile-debug.log 2>&1
 
 # Find the javac classpath line
-rg -n -- "-classpath" api/target/tmp-compile-debug.log | head
+rg -n -- "-classpath" app/target/tmp-compile-debug.log | head
 
 # Confirm model outputs are (or are not) on the classpath
-rg -n -- "model/target/classes" api/target/tmp-compile-debug.log | head
+rg -n -- "model/target/classes" app/target/tmp-compile-debug.log | head
 ```
 
 ### Compare bytecode: `model/target/classes` vs the local Maven jar
@@ -167,7 +167,7 @@ When the error mentions missing methods (`getId`, builder `.id(...)`), verify th
 javap -classpath model/target/classes -public com.ligitabl.model.domain.AbstractModel | head -n 40
 javap -classpath model/target/classes -public com.ligitabl.model.domain.prediction.SeasonPrediction\$SeasonPredictionBuilder | head -n 80
 
-# Compare against what Maven would normally consume for api-only builds
+# Compare against what Maven would normally consume for app-only builds
 javap -classpath ~/.m2/repository/com/ligitabl/ligitabl-model/0.1.0-SNAPSHOT/ligitabl-model-0.1.0-SNAPSHOT.jar \
   -public com.ligitabl.model.domain.prediction.SeasonPrediction\$SeasonPredictionBuilder | head -n 120
 ```
@@ -182,7 +182,7 @@ Prefer this over `mvn clean` because the `model` module also contains generated 
 ```bash
 rm -rf model/target/classes/com/ligitabl/model/domain \
        model/target/classes/com/ligitabl/model/shared \
-  && ./mvnw -pl api -am -DskipITs test
+  && ./mvnw -pl app -am -DskipITs test
 ```
 
 Notes:
@@ -193,21 +193,21 @@ Notes:
 
 ### Stale installed jars in `~/.m2` (duplicate-class / "incompatible types: X cannot be converted to X")
 
-A related but distinct symptom: `mvn -pl api -am ...` fails across many unrelated test files with
+A related but distinct symptom: `mvn -pl app -am ...` fails across many unrelated test files with
 errors like `incompatible types: com.ligitabl.model.repo.ContestRepo cannot be converted to
 ContestRepo` — the *same* simple class name reported as incompatible with itself. This means two
 copies of the class are on the classpath simultaneously: the reactor's freshly-built
 `model/target/classes` **and** a previously-`mvn install`ed jar in
-`~/.m2/repository/com/ligitabl/ligitabl-model/...` (or `ligitabl-api`). This can happen after
+`~/.m2/repository/com/ligitabl/ligitabl-model/...` (or `ligitabl-app`). This can happen after
 running any Make target that does `mvn install` (e.g. `make codegen`/`make model-codegen-local`
-install `jooq-codegen`, and some workflows also install `model`/`api`).
+install `jooq-codegen`, and some workflows also install `model`/`app`).
 
 Fix — remove the stale installed jars so the reactor build is the only source of those classes:
 
 ```bash
-rm -rf ~/.m2/repository/com/ligitabl/ligitabl-model ~/.m2/repository/com/ligitabl/ligitabl-api
-rm -rf api/target/classes api/target/test-classes model/target/classes model/target/test-classes
-mvn -pl api -am -DskipITs test
+rm -rf ~/.m2/repository/com/ligitabl/ligitabl-model ~/.m2/repository/com/ligitabl/ligitabl-app
+rm -rf app/target/classes app/target/test-classes model/target/classes model/target/test-classes
+mvn -pl app -am -DskipITs test
 ```
 
 **Shell gotcha:** if your shell aliases `rm` to `rm -I` (interactive-ish confirmation, common in
@@ -264,23 +264,23 @@ Unresolved compilation problems:
 class other tests reference) — scan the compiled `.class` files for the embedded stub marker:
 
 ```bash
-for f in $(find api/target/test-classes api/target/classes -name "*.class"); do
+for f in $(find app/target/test-classes app/target/classes -name "*.class"); do
   javap -c "$f" 2>/dev/null | grep -q "Unresolved compilation problem" && echo "BROKEN: $f"
 done
 ```
 
 Scope this to the specific classes/packages you touched (or that depend on what you touched) —
 scanning an entire module's `target/` this way is slow (can run past a couple of minutes on
-`api`'s full tree).
+`app`'s full tree).
 
 **Fix**: force an honest recompile, then re-scan.
 
 ```bash
 # Module-scoped, keeps model/target/generated-sources/jooq intact (see the clean-vs-model-compile
 # note above — do NOT run `mvn ... -am clean`, it wipes jOOQ generated sources too)
-rm -rf model/target/classes api/target/classes api/target/test-classes
+rm -rf model/target/classes app/target/classes app/target/test-classes
 mvn -q -DskipTests -pl model -am compile
-mvn -DskipTests -pl api -am test-compile   # drop -q here; watch for real [ERROR] lines
+mvn -DskipTests -pl app -am test-compile   # drop -q here; watch for real [ERROR] lines
 ```
 
 If `mvn ... test-compile` still reports success but you're suspicious, re-run the `javap` scan
@@ -306,14 +306,14 @@ Sometimes you want a durable log you can search, share, or diff.
 A robust pattern (keeps the real Maven exit code even when piped through `tee`):
 
 ```bash
-mkdir -p api/target
-rm -f api/target/test-api.log api/target/test-api.exit
+mkdir -p app/target
+rm -f app/target/test-app.log app/target/test-app.exit
 
-mvn -q -pl api -am -DskipITs test 2>&1 | tee api/target/test-api.log
+mvn -q -pl app -am -DskipITs test 2>&1 | tee app/target/test-app.log
 code=${PIPESTATUS[0]}
-echo $code > api/target/test-api.exit
+echo $code > app/target/test-app.exit
 
-tail -n 80 api/target/test-api.log
+tail -n 80 app/target/test-app.log
 exit $code
 ```
 
@@ -328,12 +328,12 @@ Tips:
 
 Short summaries of the test-focused targets in [Makefile](Makefile):
 
-- `test`: full API test suite (includes unit + integration).
+- `test`: full app test suite (includes unit + integration).
 - `test-unit`: only guard-style unit tests (fastest slice).
-- `test-api-core`: core API tests (skips `*IT`).
-- `test-api-core-with-codegen`: start DB, migrate, run jOOQ codegen, then `test-api-core`.
-- `test-api-it`: DB-backed `*IT` and `*IntegrationTest` tests only.
-- `test-api-all`: full API test suite (same scope as `test`).
+- `test-app-core`: core app tests (skips `*IT`).
+- `test-app-core-with-codegen`: start DB, migrate, run jOOQ codegen, then `test-app-core`.
+- `test-app-it`: DB-backed `*IT` and `*IntegrationTest` tests only.
+- `test-app-all`: full app test suite (same scope as `test`).
 - `test-all`: full repo test suite (all modules).
 
 ### Model “domain-only” tests (with or without jOOQ codegen)
@@ -367,7 +367,7 @@ To make “domain-only” tests easy to run in either mode, the Makefile provide
 
 If Maven output is too noisy, query the XML directly to list failing suites.
 
-Example (API module):
+Example (app module):
 
 ```bash
 python3 - <<'PY'
@@ -375,7 +375,7 @@ import glob
 import xml.etree.ElementTree as ET
 
 fails=[]
-for path in glob.glob('api/target/surefire-reports/TEST-*.xml'):
+for path in glob.glob('app/target/surefire-reports/TEST-*.xml'):
     root=ET.parse(path).getroot()
     f=int(root.attrib.get('failures','0'))
     e=int(root.attrib.get('errors','0'))
@@ -397,19 +397,19 @@ Once you have the failing test name or error string:
 - Find where it’s asserted:
 
   ```bash
-  rg -n "register_conflict" api/src/test/java
+  rg -n "register_conflict" app/src/test/java
   ```
 
 - Find the exception type or error code in production code:
 
   ```bash
-  rg -n "UseCaseException|AuthErrorHandler|RequestValidator" api/src/main/java
+  rg -n "UseCaseException|AuthErrorHandler|RequestValidator" app/src/main/java
   ```
 
 - Search logs/reports quickly:
 
   ```bash
-  rg -n "(AssertionError|Caused by|ERROR|FAILURE)" api/target/surefire-reports
+  rg -n "(AssertionError|Caused by|ERROR|FAILURE)" app/target/surefire-reports
   ```
 
 ## Field notes: fast, low-noise workflows
@@ -418,7 +418,7 @@ Once you have the failing test name or error string:
   - When you want a short, actionable output stream, use `-q` and `-pl` together.
 
   ```bash
-  mvn -q -pl api -am -DskipITs test
+  mvn -q -pl app -am -DskipITs test
   ```
 
 - **If the exit code says fail but logs look clean**
@@ -447,24 +447,24 @@ Once you have the failing test name or error string:
   - The fastest way to spot test failures in a long log:
 
   ```bash
-  rg -n "\[ERROR\]|FAILURE!|There are test failures" api/target/test-api.log
+  rg -n "\[ERROR\]|FAILURE!|There are test failures" app/target/test-app.log
   ```
 
-  - If you can’t find expected strings in `api/target/test-api.log`, check whether:
-    - the test run used a different log path (VS Code tasks sometimes log to `api/target/test-api*.log` variants), or
+  - If you can’t find expected strings in `app/target/test-app.log`, check whether:
+    - the test run used a different log path (VS Code tasks sometimes log to `app/target/test-app*.log` variants), or
     - your editor search is excluding `target/` (common). In that case, use terminal `grep/rg` or enable “include ignored files”.
 
   - **Package move + refactor via a small Python snippet**
     - When renaming packages across many files, a simple `python3` pass can rewrite imports + package declarations quickly.
-    - Example used to rename `com.ligitabl.api.usecases` to `com.ligitabl.api.rest` after moving folders:
+    - Example used to rename `com.ligitabl.app.usecases` to `com.ligitabl.app.rest` after moving folders:
 
     ```bash
     python3 - <<'PY'
     from pathlib import Path
 
     root = Path('.')
-    old = 'com.ligitabl.api.usecases'
-    new = 'com.ligitabl.api.rest'
+    old = 'com.ligitabl.app.usecases'
+    new = 'com.ligitabl.app.rest'
 
     changed = []
     for path in root.rglob('*'):
@@ -497,18 +497,18 @@ Once you have the failing test name or error string:
        ```bash
        make model-codegen-local
        ```
-    2. Re-run core API tests:
+    2. Re-run core app tests:
        ```bash
-       make test-api-core
+       make test-app-core
        ```
-    3. If errors persist, clean API classes and re-run:
+    3. If errors persist, clean app classes and re-run:
        ```bash
-       mvn -q -pl api clean
-       make test-api-core
+       mvn -q -pl app clean
+       make test-app-core
        ```
   - Shortcut target (does steps 1 + 2):
     ```bash
-    make test-api-core-with-codegen
+    make test-app-core-with-codegen
     ```
 
 - **Spring bean name collisions are easy to miss.**
@@ -527,7 +527,7 @@ Once you have the failing test name or error string:
 
 - **Look for DB connection errors in the _end_ of the log.**
   - Hikari errors like “Pool is empty” or “Connection refused” often appear at the tail, not near the top.
-  - `tail -n 80 api/target/test-api.log` is usually enough to see the root cause.
+  - `tail -n 80 app/target/test-app.log` is usually enough to see the root cause.
 
 - **Mockito strict stubbing failures (`UnnecessaryStubbingException`) are usually caused by a refactor changing the call path.**
   - Symptom: the test fails even though assertions look fine, with an error like:
@@ -610,21 +610,21 @@ Typical fixes:
 - Do a clean rebuild of the affected module:
 
   ```bash
-  mvn -pl api -am clean test
+  mvn -pl app -am clean test
   ```
 
 - If you want a faster “clean without `mvn clean`”, delete compiled outputs and re-run:
 
   ```bash
-  rm -rf api/target/classes api/target/test-classes
-  mvn -pl api -am -DskipITs test
+  rm -rf app/target/classes app/target/test-classes
+  mvn -pl app -am -DskipITs test
   ```
 
 - Makefile shortcut (recommended):
 
   ```bash
-  make api-clean-classes
-  make test-api-core
+  make app-clean-classes
+  make test-app-core
   ```
 
 - If it’s a `model`/jOOQ related failure, regenerate first (see the codegen section above).
@@ -632,8 +632,8 @@ Typical fixes:
 **This can silently produce a false "BUILD SUCCESS", not just a runtime error** — concrete case
 from task 66 (Turnstile CAPTCHA): a line referenced `HttpServletResponse.SC_UNPROCESSABLE_ENTITY`,
 which doesn't exist (the Jakarta Servlet API only defines classic HTTP/1.1 status constants, not
-WebDAV's 422). `mvn -q -pl api compile` reported success with **zero output**, and a subsequent
-`mvn -pl api test` run of the affected controller's tests also passed — because Maven's
+WebDAV's 422). `mvn -q -pl app compile` reported success with **zero output**, and a subsequent
+`mvn -pl app test` run of the affected controller's tests also passed — because Maven's
 incremental compiler decided nothing had changed and reused a stale `.class` file from before the
 bad edit, so the broken source was never actually compiled in either run. The bug only surfaced as
 a real `500 Internal Server Error` (`java.lang.Error: Unresolved compilation problem`) when hitting
@@ -642,8 +642,8 @@ source compiles** — if you've just changed a file and the build looks suspicio
 force a real recompile before trusting it:
 
 ```bash
-rm -rf api/target/classes api/target/test-classes
-mvn -pl api compile   # now watch for "Recompiling the module because of changed source code"
+rm -rf app/target/classes app/target/test-classes
+mvn -pl app compile   # now watch for "Recompiling the module because of changed source code"
 ```
 
 That log line — `Recompiling the module because of changed source code` — is the actual signal
@@ -656,7 +656,7 @@ Where to look:
 
 ## Scripted test runs (logging to repo)
 
-Some scripts/Make targets write logs and exit codes into `scripts/target/` or `api/target/`.
+Some scripts/Make targets write logs and exit codes into `scripts/target/` or `app/target/`.
 
 Useful patterns:
 
@@ -673,7 +673,7 @@ cat scripts/target/*.exit 2>/dev/null || true
 - Keep DB startup deterministic: start containers early and make readiness explicit; avoid “implicit” connection attempts during property registration.
 - Avoid real outbound network calls: stub external HTTP dependencies in ITs to eliminate flakiness and speed runs.
 - Prefer single-container-per-module patterns: static/singleton Postgres containers can significantly reduce overhead.
-- Separate fast vs slow suites: run `-DskipITs` by default locally, then run `*IT` and `*IntegrationTest` explicitly via `make test-api-it` when needed.
+- Separate fast vs slow suites: run `-DskipITs` by default locally, then run `*IT` and `*IntegrationTest` explicitly via `make test-app-it` when needed.
 
 ## Updating tests after a query behaviour change
 
@@ -684,7 +684,7 @@ When a query is refactored (e.g. INNER JOIN → LEFT JOIN), existing tests often
 Run the test suite (after confirming changes compile) and note which assertions fail:
 
 ```bash
-make test-api-it
+make test-app-it
 ```
 
 Then ask: **did the query return _more_ rows than before, fewer, or different columns?** Each maps to a different fix pattern:
@@ -701,7 +701,7 @@ Use `git stash` to temporarily restore the previous state and confirm which fail
 
 ```bash
 git stash
-make test-api-it 2>&1 | grep "Tests run:"
+make test-app-it 2>&1 | grep "Tests run:"
 git stash pop
 ```
 
@@ -709,19 +709,19 @@ If the same tests fail without your changes, they are pre-existing issues — do
 
 ### 3. Test naming and Make targets
 
-**`make test-api-it` filters by `*IT` and `*IntegrationTest` naming patterns.**
+**`make test-app-it` filters by `*IT` and `*IntegrationTest` naming patterns.**
 
 A class named `FooIntegrationTest` is included; one named `FooTest` is not. If a test you expect to see is missing from the run output, check its class name:
 
 ```bash
 # confirm whether a test class matches the filter
-rg -rn "class.*IntegrationTest\|class.*IT " api/src/test/java
+rg -rn "class.*IntegrationTest\|class.*IT " app/src/test/java
 ```
 
 If a DB-backed test is named `*Test` (not `*IT` / `*IntegrationTest`), either rename it or run it with the full test suite:
 
 ```bash
-make test-api-all
+make test-app-all
 ```
 
 ### 4. Patterns for left-join refactors (scored vs unscored rows)

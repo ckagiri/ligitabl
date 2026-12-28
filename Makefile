@@ -7,11 +7,11 @@
 # Project Configuration
 # ------------------------------------------------------------------------------
 APP_NAME := ligitabl
-API_DIR := api
-API_POM := $(API_DIR)/pom.xml
-ARTIFACT_ID := $(shell mvn -q -f $(API_POM) -DforceStdout help:evaluate -Dexpression=project.artifactId)
-VERSION := $(shell mvn -q -f $(API_POM) -DforceStdout help:evaluate -Dexpression=project.version)
-JAR := $(API_DIR)/target/$(ARTIFACT_ID)-$(VERSION).jar
+APP_DIR := app
+APP_POM := $(APP_DIR)/pom.xml
+ARTIFACT_ID := $(shell mvn -q -f $(APP_POM) -DforceStdout help:evaluate -Dexpression=project.artifactId)
+VERSION := $(shell mvn -q -f $(APP_POM) -DforceStdout help:evaluate -Dexpression=project.version)
+JAR := $(APP_DIR)/target/$(ARTIFACT_ID)-$(VERSION).jar
 
 SEED_DIR := seed
 SEED_ARTIFACT_ID := $(shell mvn -q -f $(SEED_DIR)/pom.xml -DforceStdout help:evaluate -Dexpression=project.artifactId)
@@ -24,9 +24,9 @@ PORT ?= 8080
 DOCKER_COMPOSE ?= docker compose
 
 # DevTools restart: disabled by default (multi-module classpath issues).
-# Enable with: make run-api-fast DEVTOOLS_RESTART=true
+# Enable with: make run-app-fast DEVTOOLS_RESTART=true
 DEVTOOLS_RESTART ?= false
-SPRING_BOOT_RUN_ARGS := -Dspring-boot.run.mainClass=com.ligitabl.api.LigitablApplication -Dspring-boot.run.jvmArguments="-Dspring.devtools.restart.enabled=$(DEVTOOLS_RESTART)"
+SPRING_BOOT_RUN_ARGS := -Dspring-boot.run.mainClass=com.ligitabl.app.LigitablApplication -Dspring-boot.run.jvmArguments="-Dspring.devtools.restart.enabled=$(DEVTOOLS_RESTART)"
 
 # Batch/workflow-mode runs (--spring.main.web-application-type=none) never serve login, so they
 # don't need Google OAuth2 client credentials configured locally — only the real running web
@@ -68,7 +68,7 @@ SEEDING_CONFIG ?= seeding-config.yaml
 # ------------------------------------------------------------------------------
 # Optional integrations
 # ------------------------------------------------------------------------------
-# The API expects FOOTBALL_DATA_API_TOKEN (see api application.yml). For local dev,
+# The app expects FOOTBALL_DATA_API_TOKEN (see app application.yml). For local dev,
 # we also allow providing API_FOOTBALL_DATA_KEY in the env files.
 EXPORT_FOOTBALL_DATA_API_TOKEN = FOOTBALL_DATA_API_TOKEN="$${FOOTBALL_DATA_API_TOKEN:-$${API_FOOTBALL_DATA_KEY:-}}"; if [ -z "$$FOOTBALL_DATA_API_TOKEN" ] || [ "$$FOOTBALL_DATA_API_TOKEN" = "your-api-token-here" ]; then echo "⚠️  FOOTBALL_DATA_API_TOKEN is not set; football-data.org requests may fail."; echo "   Set API_FOOTBALL_DATA_KEY in $(ENV_LOCAL_FILE) (or $(ENV_FILE))."; else export FOOTBALL_DATA_API_TOKEN; fi
 
@@ -202,23 +202,23 @@ env-check: ## Validate environment files exist
 
 .PHONY: build
 build: ## Build the project (skip tests)
-	mvn -q -DskipTests -pl $(API_DIR) -am clean package
+	mvn -q -DskipTests -pl $(APP_DIR) -am clean package
 
-.PHONY: api-build
-api-build: ## Build the API module (skip tests)
-	mvn -q -DskipTests -pl $(API_DIR) clean
-	mvn -q -DskipTests -pl $(API_DIR) -am package
+.PHONY: app-build
+app-build: ## Build the app module (skip tests)
+	mvn -q -DskipTests -pl $(APP_DIR) clean
+	mvn -q -DskipTests -pl $(APP_DIR) -am package
 
 .PHONY: compile
-compile: ## Compile API (incremental, no clean/package)
-	mvn -q -DskipTests -pl $(API_DIR) -am compile
+compile: ## Compile app (incremental, no clean/package)
+	mvn -q -DskipTests -pl $(APP_DIR) -am compile
 
 .PHONY: clean
 clean: ## Clean build artifacts
-	mvn -f $(API_DIR)/pom.xml clean
+	mvn -f $(APP_DIR)/pom.xml clean
 
 $(JAR):
-	mvn -q -DskipTests -f $(API_DIR)/pom.xml package
+	mvn -q -DskipTests -f $(APP_DIR)/pom.xml package
 
 # ==============================================================================
 # CODE GENERATION TARGETS
@@ -384,7 +384,7 @@ db-seed-demo: ## Seed demo league data (ENV=$(ENV))
 .PHONY: db-seed-season
 db-seed-season: ## Seed season extras (ENV=$(ENV))
 	$(MAKE) compose-up-db
-	$(MAKE) api-build
+	$(MAKE) app-build
 	java -jar $(JAR) --spring.main.web-application-type=none $(WORKFLOW_NO_OAUTH) --seed-season \
 		--seeding.config=$(SEEDING_CONFIG)
 
@@ -424,7 +424,7 @@ import-competition: ## Import matches for a competition (COMP=XX, ENV=$(ENV))
 	export FOOTBALL_DATA_API_TOKEN; \
 	echo "Importing $(COMP) to $(DB_NAME) (ENV=$(ENV))"; \
 	$(MAKE) compose-up-db; \
-	$(MAKE) api-build; \
+	$(MAKE) app-build; \
 	java -jar $(JAR) \
 		--spring.main.web-application-type=none \
 		$(WORKFLOW_NO_OAUTH) \
@@ -449,7 +449,7 @@ import-competition-with-seed: ## Seed reference data, then import matches (COMP=
 	echo "Seeding + importing $(COMP) to $(DB_NAME) (ENV=$(ENV))"; \
 	$(MAKE) compose-up-db; \
 	$(MAKE) db-seed; \
-	$(MAKE) api-build; \
+	$(MAKE) app-build; \
 	java -jar $(JAR) \
 		--spring.main.web-application-type=none \
 		$(WORKFLOW_NO_OAUTH) \
@@ -535,7 +535,7 @@ prod-import-pl: ## Import PL matches to production DB from local machine via tun
 		exit 1; \
 	fi; \
 	export FOOTBALL_DATA_API_TOKEN; \
-	$(MAKE) api-build; \
+	$(MAKE) app-build; \
 	DB_HOST=localhost DB_PORT=$(PROD_TUNNEL_PORT) \
 	SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$(PROD_TUNNEL_PORT)/$(DB_NAME)?sslmode=disable" \
 	java -jar $(JAR) \
@@ -551,7 +551,7 @@ prod-calc-standings: ## Calculate standings against production DB from local mac
 	@if [ -z "$(PROD_HOST)" ]; then \
 		echo "❌ PROD_HOST is not set. Add it to .env.prod.local"; exit 1; \
 	fi
-	$(MAKE) api-build
+	$(MAKE) app-build
 	DB_HOST=localhost DB_PORT=$(PROD_TUNNEL_PORT) \
 	SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:$(PROD_TUNNEL_PORT)/$(DB_NAME)?sslmode=disable" \
 	java -jar $(JAR) \
@@ -567,7 +567,7 @@ prod-calc-standings: ## Calculate standings against production DB from local mac
 .PHONY: calc-standings
 calc-standings: ## Calculate standings for all rounds (ENV=$(ENV))
 	$(MAKE) compose-up-db
-	$(MAKE) api-build
+	$(MAKE) app-build
 	java -jar $(JAR) \
 		--spring.main.web-application-type=none \
 		$(WORKFLOW_NO_OAUTH) \
@@ -580,7 +580,7 @@ calc-standings: ## Calculate standings for all rounds (ENV=$(ENV))
 
 .PHONY: docker-build
 docker-build: ## Build Docker image
-	docker build -t $(IMAGE) -f $(API_DIR)/Dockerfile $(API_DIR)
+	docker build -t $(IMAGE) -f $(APP_DIR)/Dockerfile $(APP_DIR)
 
 .PHONY: docker-run
 docker-run: ## Run container on port $(PORT)
@@ -617,7 +617,7 @@ compose-stop-db: ## Stop postgres
 
 .PHONY: compose-up-app
 compose-up-app: ## Start app container
-	$(MAKE) api-build
+	$(MAKE) app-build
 	$(DOCKER_COMPOSE) up -d --build app
 
 .PHONY: compose-up-app-fast
@@ -659,11 +659,11 @@ compose-down: ## Stop and remove services/volumes
 # RUN TARGETS
 # ==============================================================================
 
-.PHONY: api-clean-classes
-api-clean-classes: ## Remove compiled API class outputs (fixes stale/poisoned .class artifacts)
+.PHONY: app-clean-classes
+app-clean-classes: ## Remove compiled app class outputs (fixes stale/poisoned .class artifacts)
 	# Maven/Java incremental builds (and some IDE compilers) can leave stale .class files behind.
 	# This can surface as runtime "Unresolved compilation problems" or JUnit discovery failures.
-	rm -rf $(API_DIR)/target/classes $(API_DIR)/target/test-classes
+	rm -rf $(APP_DIR)/target/classes $(APP_DIR)/target/test-classes
 
 .PHONY: run
 run: $(JAR) ## Run the built JAR (ENV=$(ENV))
@@ -674,54 +674,54 @@ ifeq ($(ENV),prod)
 endif
 	java -jar $(JAR)
 
-.PHONY: run-app
-run-app: ## Start DB and run the app JAR (ENV=$(ENV))
+.PHONY: run-app-jar
+run-app-jar: ## Start DB and run the app JAR (ENV=$(ENV))
 	$(MAKE) compose-up-db
 	$(MAKE) run
 
-.PHONY: run-api
-run-api: ## Start DB and run API via spring-boot:run (ENV=$(ENV))
+.PHONY: run-app
+run-app: ## Start DB and run the app via spring-boot:run (ENV=$(ENV))
 	$(MAKE) compose-up-db
 	$(MAKE) migrate
-	$(MAKE) api-clean-classes
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=false -pl $(API_DIR) -am \
+	$(MAKE) app-clean-classes
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=false -pl $(APP_DIR) -am \
 		-DDB_HOST=$(DB_HOST) -DDB_PORT=$(DB_PORT) -DDB_NAME=$(DB_NAME) \
 		-DDB_USER=$(DB_USER) -DDB_PASSWORD=$(DB_PASSWORD) \
 		install
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(API_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(APP_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
 
-.PHONY: run-api-fast
-run-api-fast: ## Start DB and run API (skip migrate) (ENV=$(ENV))
+.PHONY: run-app-fast
+run-app-fast: ## Start DB and run the app (skip migrate) (ENV=$(ENV))
 	$(MAKE) compose-up-db
 	# Keep "fast" while avoiding stale/poisoned classpath issues.
-	$(MAKE) api-clean-classes
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=true -pl $(API_DIR) -am \
+	$(MAKE) app-clean-classes
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=true -pl $(APP_DIR) -am \
 		-DDB_HOST=$(DB_HOST) -DDB_PORT=$(DB_PORT) -DDB_NAME=$(DB_NAME) \
 		-DDB_USER=$(DB_USER) -DDB_PASSWORD=$(DB_PASSWORD) \
 		compile
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(API_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(APP_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
 
-.PHONY: run-api-fast-model
-run-api-fast-model: ## Start DB and run API (skip migrate, reinstall model so its changes are picked up) (ENV=$(ENV))
+.PHONY: run-app-fast-model
+run-app-fast-model: ## Start DB and run the app (skip migrate, reinstall model so its changes are picked up) (ENV=$(ENV))
 	$(MAKE) compose-up-db
 	# Keep "fast" while avoiding stale/poisoned classpath issues.
-	$(MAKE) api-clean-classes
+	$(MAKE) app-clean-classes
 	# install (not compile) so the model jar in ~/.m2 is refreshed — the standalone
 	# `spring-boot:run` below resolves model as a packaged dependency, not a reactor
 	# sibling, so a stale .m2 jar is otherwise invisible to it (and to devtools).
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=true -pl $(API_DIR) -am \
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -DskipTests -Pwith-jooq -Djooq.codegen.skip=true -pl $(APP_DIR) -am \
 		-DDB_HOST=$(DB_HOST) -DDB_PORT=$(DB_PORT) -DDB_NAME=$(DB_NAME) \
 		-DDB_USER=$(DB_USER) -DDB_PASSWORD=$(DB_PASSWORD) \
 		install
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(API_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(APP_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
 
-.PHONY: run-api-fastest
-run-api-fastest: ## Start DB and run API (no rebuild, assumes compiled) (ENV=$(ENV))
+.PHONY: run-app-fastest
+run-app-fastest: ## Start DB and run the app (no rebuild, assumes compiled) (ENV=$(ENV))
 	$(MAKE) compose-up-db
-	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(API_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
+	@$(EXPORT_FOOTBALL_DATA_API_TOKEN); mvn -q -f $(APP_DIR)/pom.xml $(SPRING_BOOT_RUN_ARGS) org.springframework.boot:spring-boot-maven-plugin:run
 
-.PHONY: kill-api
-kill-api: ## Kill whatever is listening on $(PORT) (ENV=$(ENV) -> PORT from .env.$(ENV))
+.PHONY: kill-app
+kill-app: ## Kill whatever is listening on $(PORT) (ENV=$(ENV) -> PORT from .env.$(ENV))
 	@PIDS="$$(lsof -ti tcp:$(PORT))"; \
 	if [ -z "$$PIDS" ]; then \
 		echo "No process listening on port $(PORT) (ENV=$(ENV))"; \
@@ -735,55 +735,55 @@ kill-api: ## Kill whatever is listening on $(PORT) (ENV=$(ENV) -> PORT from .env
 # ==============================================================================
 
 .PHONY: test
-test: ## Run full API test suite
-	$(MAKE) api-clean-classes
-	mvn -pl $(API_DIR) -am test
+test: ## Run full app test suite
+	$(MAKE) app-clean-classes
+	mvn -pl $(APP_DIR) -am test
 
 .PHONY: test-unit
 test-unit: ## Run pure unit tests
-	$(MAKE) api-clean-classes
-	mvn -P unit-tests,no-jooq -pl $(API_DIR) -am \
+	$(MAKE) app-clean-classes
+	mvn -P unit-tests,no-jooq -pl $(APP_DIR) -am \
 		-Dsurefire.failIfNoSpecifiedTests=false -Dtest='**/*GuardTest' test
 
-.PHONY: test-api-core
-test-api-core: ## Run core API tests (skip *IT)
-	$(MAKE) api-clean-classes
-	mvn -pl $(API_DIR) -am -DskipITs test
+.PHONY: test-app-core
+test-app-core: ## Run core app tests (skip *IT)
+	$(MAKE) app-clean-classes
+	mvn -pl $(APP_DIR) -am -DskipITs test
 
-.PHONY: test-api-core-with-codegen
-test-api-core-with-codegen: ## Start DB, migrate, run jOOQ codegen, then run core API tests
+.PHONY: test-app-core-with-codegen
+test-app-core-with-codegen: ## Start DB, migrate, run jOOQ codegen, then run core app tests
 	$(MAKE) model-codegen-local
-	$(MAKE) test-api-core
+	$(MAKE) test-app-core
 
-.PHONY: test-api-it
-test-api-it: ## Run DB-backed integration tests
-	$(MAKE) api-clean-classes
-	mvn -pl $(API_DIR) -am -DskipITs=false -Dtest='**/*IT,**/*IntegrationTest' \
+.PHONY: test-app-it
+test-app-it: ## Run DB-backed integration tests
+	$(MAKE) app-clean-classes
+	mvn -pl $(APP_DIR) -am -DskipITs=false -Dtest='**/*IT,**/*IntegrationTest' \
 		-Dsurefire.failIfNoSpecifiedTests=false test
 
-.PHONY: test-api-all
-test-api-all: ## Run all API tests
-	$(MAKE) api-clean-classes
-	mvn -pl $(API_DIR) -am test
+.PHONY: test-app-all
+test-app-all: ## Run all app tests
+	$(MAKE) app-clean-classes
+	mvn -pl $(APP_DIR) -am test
 
-# Playwright comes from api's test classpath, so the browser always matches playwright.version.
+# Playwright comes from app's test classpath, so the browser always matches playwright.version.
 .PHONY: ui-install
 ui-install: ## Install the Chromium build the UI tests use
-	mvn -q -pl $(API_DIR) -am -DskipTests install
-	mvn -q -f $(API_DIR)/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
+	mvn -q -pl $(APP_DIR) -am -DskipTests install
+	mvn -q -f $(APP_DIR)/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java \
 		-Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI \
 		-Dexec.args="install chromium"
 
 .PHONY: test-ui
 test-ui: ## Run the browser tests (UI_HEADED=1 to watch); see docs/ui-tests.md
-	$(MAKE) api-clean-classes
-	mvn -pl $(API_DIR) -am -Pui-tests -Dtest='**/ui/**/*UiIT' \
+	$(MAKE) app-clean-classes
+	mvn -pl $(APP_DIR) -am -Pui-tests -Dtest='**/ui/**/*UiIT' \
 		-Dsurefire.failIfNoSpecifiedTests=false $(if $(UI_HEADED),-Dui.headed=true -Dui.slowMo=250) test
 
 .PHONY: ui-bundle-check
 ui-bundle-check: ## Fail if the committed JS/CSS bundle is out of date with its source
-	cd $(API_DIR) && npm ci && npm run build
-	git diff --exit-code -- $(API_DIR)/src/main/resources/static/dist $(API_DIR)/src/main/resources/static/vendor
+	cd $(APP_DIR) && npm ci && npm run build
+	git diff --exit-code -- $(APP_DIR)/src/main/resources/static/dist $(APP_DIR)/src/main/resources/static/vendor
 
 .PHONY: test-model-domain
 test-model-domain: ## Run model domain-only tests (works without jOOQ codegen)
@@ -812,9 +812,9 @@ test-all: ## Run full test suite
 	mvn test
 
 .PHONY: test-with-restore
-test-with-restore: ## Snapshot DB, run test-api-core-with-codegen, then restore DB (ENV=$(ENV))
+test-with-restore: ## Snapshot DB, run test-app-core-with-codegen, then restore DB (ENV=$(ENV))
 	$(MAKE) db-backup
-	$(MAKE) test-api-core-with-codegen; EXIT=$$?; $(MAKE) db-restore; exit $$EXIT
+	$(MAKE) test-app-core-with-codegen; EXIT=$$?; $(MAKE) db-restore; exit $$EXIT
 
 # ==============================================================================
 # DEVELOPMENT WORKFLOW TARGETS
@@ -842,8 +842,8 @@ dev-reset-all: ## Reset DB and seed all data (ENV=$(ENV))
 
 .PHONY: format
 format: ## Format all Java sources
-	mvn -q -pl api,model com.diffplug.spotless:spotless-maven-plugin:2.44.0:apply
+	mvn -q -pl app,model com.diffplug.spotless:spotless-maven-plugin:2.44.0:apply
 
 .PHONY: format-check
 format-check: ## Check formatting
-	mvn -q -pl api,model com.diffplug.spotless:spotless-maven-plugin:2.44.0:check
+	mvn -q -pl app,model com.diffplug.spotless:spotless-maven-plugin:2.44.0:check

@@ -182,15 +182,15 @@ works identically inside the fragment.
 
 | Concern | File |
 |---|---|
-| Share card component | `api/assets/js/ligitabl.js` — `Ligitabl.finalTableShareCard` |
-| Save + push to card | `api/assets/js/ligitabl.js` — `finalTablePage.save`, `_refreshShareCard` |
-| Timestamp presets | `api/assets/js/ligitabl.js` — `TIMESTAMP_FORMATS`, `formatTimestamp(s)` |
-| Share panel markup | `api/src/main/resources/templates/fragments/final-table-share.html` |
-| Owner page | `api/src/main/resources/templates/final-table.html` |
-| Public view | `api/src/main/resources/templates/final-table-public.html` |
+| Share card component | `app/assets/js/ligitabl.js` — `Ligitabl.finalTableShareCard` |
+| Save + push to card | `app/assets/js/ligitabl.js` — `finalTablePage.save`, `_refreshShareCard` |
+| Timestamp presets | `app/assets/js/ligitabl.js` — `TIMESTAMP_FORMATS`, `formatTimestamp(s)` |
+| Share panel markup | `app/src/main/resources/templates/fragments/final-table-share.html` |
+| Owner page | `app/src/main/resources/templates/final-table.html` |
+| Public view | `app/src/main/resources/templates/final-table-public.html` |
 | FAQ fragment / page | `templates/fragments/faq-final-table.html`, `templates/faq-final-table.html` |
-| Save endpoint | `api/.../web/finaltable/savefinaltable/SaveFinalTableWebController.java` |
-| Routes + permit-all | `api/.../web/PublicController.java`, `api/.../config/SecurityConfig.java` |
+| Save endpoint | `app/.../web/finaltable/savefinaltable/SaveFinalTableWebController.java` |
+| Routes + permit-all | `app/.../web/PublicController.java`, `app/.../config/SecurityConfig.java` |
 
-Remember: `api/assets/js/ligitabl.js` is the Vite **source**. `static/js/app.js` and
+Remember: `app/assets/js/ligitabl.js` is the Vite **source**. `static/js/app.js` and
 `static/dist/js/app.js` are build output — never hand-edit them.

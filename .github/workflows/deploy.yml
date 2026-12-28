@@ -23,7 +23,7 @@ jobs:
   #    1. Start a Postgres service container
   #    2. Run Liquibase to build the schema
   #    3. Run Maven with -Pwith-jooq so codegen fires in generate-sources
-  #  API integration tests use their own Testcontainers DB and are unaffected.
+  #  App integration tests use their own Testcontainers DB and are unaffected.
   # ============================================================
   test:
     name: Run Tests
@@ -75,8 +75,8 @@ jobs:
       - name: Run tests
         run: |
           # -Pwith-jooq enables codegen in generate-sources phase against the service container
-          # API integration tests launch their own Testcontainers DB independently
-          mvn -pl api -am clean test -B \
+          # App integration tests launch their own Testcontainers DB independently
+          mvn -pl app -am clean test -B \
             -Pwith-jooq \
             -DDB_HOST=localhost -DDB_PORT=5432 \
             -DDB_NAME=ligitabl_ci -DDB_USER=ligitabl -DDB_PASSWORD=ligitabl
@@ -119,13 +119,13 @@ jobs:
         with:
           node-version: "26"
           cache: "npm"
-          cache-dependency-path: api/package-lock.json
+          cache-dependency-path: app/package-lock.json
 
       # Not `make ui-bundle-check`: the Makefile needs a local .env.test.
       - name: Rebuild and compare with the committed bundle
         run: |
-          (cd api && npm ci && npm run build)
-          git diff --exit-code -- api/src/main/resources/static/dist api/src/main/resources/static/vendor
+          (cd app && npm ci && npm run build)
+          git diff --exit-code -- app/src/main/resources/static/dist app/src/main/resources/static/vendor
 
   ui-tests:
     name: Browser Tests
@@ -153,16 +153,16 @@ jobs:
       - name: Install modules to local Maven repo
         run: |
           # jooq-codegen goes first, for the reason given in the test job. The Playwright CLI
-          # below runs on api's classpath, which needs model installed.
+          # below runs on app's classpath, which needs model installed.
           mvn -q -DskipTests -N install -B
           mvn -q -DskipTests -pl jooq-codegen install -B
-          mvn -q -DskipTests -pl api -am install -B
+          mvn -q -DskipTests -pl app -am install -B
 
       # Each Playwright version needs its own Chromium build, and builds differ by OS image.
       - name: Work out the Chromium cache key
         id: chromium
         run: |
-          version=$(sed -n 's:.*<playwright.version>\(.*\)</playwright.version>.*:\1:p' api/pom.xml)
+          version=$(sed -n 's:.*<playwright.version>\(.*\)</playwright.version>.*:\1:p' app/pom.xml)
           test -n "$version"
           echo "key=playwright-$ImageOS-$version" >> "$GITHUB_OUTPUT"
 
@@ -175,13 +175,13 @@ jobs:
       # Runs on a cache hit too: it skips the download but still installs the system packages.
       - name: Install Chromium
         run: |
-          mvn -q -f api/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java -B \
+          mvn -q -f app/pom.xml org.codehaus.mojo:exec-maven-plugin:3.5.0:java -B \
             -Dexec.classpathScope=test -Dexec.mainClass=com.microsoft.playwright.CLI \
             -Dexec.args="install --with-deps --only-shell chromium"
 
       - name: Run browser tests
         run: |
-          mvn -pl api -am test -B -Pui-tests -DforkCount=2 -Dui.reruns=1 \
+          mvn -pl app -am test -B -Pui-tests -DforkCount=2 -Dui.reruns=1 \
             -Dtest='**/ui/**/*UiIT' -Dsurefire.failIfNoSpecifiedTests=false
 
       # Also after a pass: a test that passed on its rerun leaves the trace of its first try.
@@ -191,8 +191,8 @@ jobs:
         with:
           name: ui-test-results
           path: |
-            api/target/playwright/
-            api/target/surefire-reports/*.xml
+            app/target/playwright/
+            app/target/surefire-reports/*.xml
           retention-days: 7
 
   # ============================================================
@@ -248,15 +248,15 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push ligitabl-api
+      - name: Build and push ligitabl-app
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./api/Dockerfile
+          file: ./app/Dockerfile
           push: true
           tags: |
-            ${{ env.IMAGE_PREFIX }}:api-latest
-            ${{ env.IMAGE_PREFIX }}:api-${{ github.sha }}
+            ${{ env.IMAGE_PREFIX }}:app-latest
+            ${{ env.IMAGE_PREFIX }}:app-${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -308,7 +308,7 @@ jobs:
           LOGTAIL_TOKEN=${{ secrets.LOGTAIL_TOKEN }}
           SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
           DOCKER_USERNAME=${{ secrets.DOCKER_USERNAME }}
-          IMAGE_TAG=api-${{ github.sha }}
+          IMAGE_TAG=app-${{ github.sha }}
           VIRTUAL_HOST=${{ secrets.HOST_DOMAIN }}
           LETSENCRYPT_HOST=${{ secrets.HOST_DOMAIN }}
           LETSENCRYPT_EMAIL=${{ secrets.LETSENCRYPT_EMAIL }}
@@ -346,7 +346,7 @@ jobs:
 
             echo "🧼 Pruning unused images before pulling (frees disk for the new image)..."
             # -a removes all unused images (not just dangling ones), since every
-            # deploy pulls a new immutable api-<sha> tag and old sha-tagged images
+            # deploy pulls a new immutable app-<sha> tag and old sha-tagged images
             # are never referenced again but stick around otherwise, filling the disk.
             docker image prune -af
 

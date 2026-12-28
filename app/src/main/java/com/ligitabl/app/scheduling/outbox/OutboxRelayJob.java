@@ -1,0 +1,125 @@
+package com.ligitabl.app.scheduling.outbox;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+import com.ligitabl.app.scheduling.health.JobHeartbeat;
+import com.ligitabl.app.scheduling.health.JobNames;
+import com.ligitabl.app.scheduling.health.ScheduledJobRunner;
+import com.ligitabl.model.outbox.OutboxEvent;
+import com.ligitabl.model.repo.OutboxRepo;
+
+import io.sentry.Sentry;
+import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Drains the transactional outbox: claims batches of due PENDING/FAILED events (FOR UPDATE SKIP
+ * LOCKED, so multi-instance safe) and hands each to {@link OutboxEventProcessor}. A second schedule
+ * sweeps PROCESSING rows orphaned by a crash back into the retry cycle.
+ *
+ * <p>An event that throws past the processor is logged and marked failed out of band, and the
+ * batch continues.
+ */
+@Component
+// ligitabl.scheduling.enabled is the global switch; ligitabl.outbox.enabled (OUTBOX_ENABLED=false)
+// pauses draining, and events wait as PENDING until it is re-enabled.
+@ConditionalOnProperty(
+        name = {"ligitabl.scheduling.enabled", "ligitabl.outbox.enabled"},
+        havingValue = "true",
+        matchIfMissing = true)
+@Slf4j
+public class OutboxRelayJob {
+
+    private static final Duration STUCK_PROCESSING_TIMEOUT = Duration.ofMinutes(10);
+
+    /** 15s poll, so ~20x — loose on purpose: this ticks constantly and would be the noisiest entry. */
+    private static final Duration HEARTBEAT_MAX_INTERVAL = Duration.ofMinutes(5);
+
+    private final OutboxRepo outboxRepo;
+    private final OutboxEventProcessor processor;
+    private final Clock clock;
+    private final int batchSize;
+    private final ScheduledJobRunner runner;
+    private final JobHeartbeat heartbeat;
+
+    public OutboxRelayJob(
+            OutboxRepo outboxRepo,
+            OutboxEventProcessor processor,
+            Clock clock,
+            @Value("${ligitabl.outbox.batch-size:25}") int batchSize,
+            ScheduledJobRunner runner,
+            JobHeartbeat heartbeat) {
+        this.outboxRepo = outboxRepo;
+        this.processor = processor;
+        this.clock = clock;
+        this.batchSize = batchSize;
+        this.runner = runner;
+        this.heartbeat = heartbeat;
+    }
+
+    @PostConstruct
+    void registerHeartbeat() {
+        heartbeat.register(JobNames.OUTBOX_RELAY, HEARTBEAT_MAX_INTERVAL);
+    }
+
+    @Scheduled(fixedDelayString = "${ligitabl.outbox.poll-interval-ms:15000}")
+    public void relay() {
+        // Wrapped so a claimBatchForProcessing failure is logged and captured rather than escaping
+        // to the pool. An empty batch still pings: the job ran.
+        runner.runSafely(JobNames.OUTBOX_RELAY, () -> {
+            List<OutboxEvent> batch = outboxRepo.claimBatchForProcessing(batchSize);
+            if (batch.isEmpty()) {
+                return;
+            }
+            log.info("[OUTBOX_RELAY_BATCH] size={}", batch.size());
+            for (OutboxEvent event : batch) {
+                try {
+                    processor.processOne(event);
+                } catch (Exception e) {
+                    // processOne swallows everything but a database error that aborted its
+                    // transaction. Without this guard that error abandons the rest of the claimed
+                    // batch in PROCESSING until the stuck sweep.
+                    log.error("[OUTBOX_RELAY_EVENT_FAILED] id={}, type={}", event.getId(), event.getEventType(), e);
+                    Sentry.captureException(e);
+                    recordFailureOutOfBand(event, e);
+                }
+            }
+        });
+    }
+
+    /**
+     * Retries the failure bookkeeping outside the rolled-back transaction, so the event re-enters
+     * the retry cycle now rather than at {@link #recoverStuckProcessing}. Guarded: failing to record
+     * a failure must not cost the remaining events their turn.
+     */
+    private void recordFailureOutOfBand(OutboxEvent event, Exception cause) {
+        try {
+            processor.recordFailure(event, cause);
+        } catch (Exception e) {
+            log.error("[OUTBOX_RELAY_MARK_FAILED_FAILED] id={}: {}", event.getId(), e.getMessage(), e);
+            Sentry.captureException(e);
+        }
+    }
+
+    /** Crash recovery: PROCESSING rows older than the timeout re-enter the retry cycle. */
+    @Scheduled(
+            fixedDelayString = "${ligitabl.outbox.stuck-sweep-interval-ms:300000}",
+            initialDelayString = "${ligitabl.outbox.stuck-sweep-interval-ms:300000}")
+    public void recoverStuckProcessing() {
+        // runGuarded, not runSafely: relay()'s heartbeat already proves this bean and the pool are
+        // alive, so a second ping would assert the same fact twice.
+        runner.runGuarded(JobNames.OUTBOX_RELAY, () -> {
+            int reset = outboxRepo.resetStuckProcessing(clock.instant().minus(STUCK_PROCESSING_TIMEOUT));
+            if (reset > 0) {
+                log.warn("[OUTBOX_STUCK_RESET] count={}", reset);
+            }
+        });
+    }
+}

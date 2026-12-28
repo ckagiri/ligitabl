@@ -1,0 +1,100 @@
+package com.ligitabl.app.usecase.finaltable.scorefinaltable;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Component;
+
+import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.domain.league.Standings;
+import com.ligitabl.model.domain.league.StandingsTeamRank;
+import com.ligitabl.model.domain.prediction.FinalTablePrediction;
+import com.ligitabl.model.domain.prediction.FinalTableScorer;
+import com.ligitabl.model.repo.FinalTablePredictionRepo;
+import com.ligitabl.model.repo.StandingsRepo;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Scores every Final Table prediction for a season, once, against the final standings. Faults are
+ * isolated per row, so one malformed prediction cannot fail the rest.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class ScoreFinalTablePredictionsUseCase {
+
+    private final FinalTablePredictionRepo predictionRepo;
+    private final StandingsRepo standingsRepo;
+    private final FinalTableScorer scorer;
+    private final Clock clock;
+
+    public ScoringSummary execute(Season season, StandingsSource source, boolean recompute) {
+        List<StandingsTeamRank> standings = resolveStandings(season, source);
+        if (standings.isEmpty()) {
+            log.warn(
+                    "[FINAL_TABLE_SCORING] season={} source={} no standings available, nothing scored",
+                    season.getId(),
+                    source);
+            return new ScoringSummary(0, 0, 0);
+        }
+
+        List<FinalTablePrediction> rows = predictionRepo.findBySeason(season.getId());
+        Instant now = clock.instant();
+        int scored = 0;
+        int skipped = 0;
+        int failed = 0;
+
+        for (FinalTablePrediction row : rows) {
+            if (row.isScored() && !recompute) {
+                skipped++;
+                continue;
+            }
+            try {
+                scoreRow(row, standings, season.getMaxHitPoints(), now);
+                scored++;
+            } catch (Exception e) {
+                // ScoringEngine throws when a predicted team is absent from the standings, and again
+                // if the hit total exceeds maxHitPoints. Neither may fail a whole season's run.
+                failed++;
+                log.error(
+                        "[FINAL_TABLE_SCORING_ROW_FAILED] season={} prediction={} user={}: {}",
+                        season.getId(),
+                        row.getId(),
+                        row.getUserId(),
+                        e.getMessage(),
+                        e);
+            }
+        }
+
+        log.info(
+                "[FINAL_TABLE_SCORING] season={} source={} recompute={} scored={} skipped={} failed={}",
+                season.getId(),
+                source,
+                recompute,
+                scored,
+                skipped,
+                failed);
+
+        return new ScoringSummary(scored, skipped, failed);
+    }
+
+    private void scoreRow(FinalTablePrediction row, List<StandingsTeamRank> standings, int maxHitPoints, Instant now) {
+        row.recordScore(scorer.score(row.getRankings(), standings, maxHitPoints), now);
+        predictionRepo.save(row);
+    }
+
+    private List<StandingsTeamRank> resolveStandings(Season season, StandingsSource source) {
+        Optional<Standings> standings =
+                switch (source) {
+                    case FINAL_ROUND -> standingsRepo.findBySeasonAndRoundPosition(
+                            season.getId(), season.getMaxRounds());
+                    case CURRENT -> standingsRepo.findLatestBySeason(season.getId());
+                };
+
+        return standings.map(Standings::getRankings).orElse(List.of());
+    }
+}

@@ -1,6 +1,6 @@
 # API Endpoints
 
-This document lists the HTTP endpoints exposed by the REST API. It is derived from the `@RestController` mappings under `api/src/main/java`.
+This document lists the HTTP endpoints exposed by the REST API. It is derived from the `@RestController` mappings under `app/src/main/java`.
 
 Base URL (local dev): `http://localhost:8081`
 

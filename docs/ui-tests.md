@@ -13,7 +13,7 @@ Playwright tests that drive `/my-table` in Chromium against the running app and 
 
 The tests carry the `ui` tag, which every other test command excludes. They need Docker for Testcontainers.
 
-A failed test leaves `<method>.png` and `<method>.zip` in `api/target/playwright/<Class>/`. Open the zip with `npx playwright show-trace <file>`.
+A failed test leaves `<method>.png` and `<method>.zip` in `app/target/playwright/<Class>/`. Open the zip with `npx playwright show-trace <file>`.
 
 ## In CI
 
@@ -23,7 +23,7 @@ A failed test gets one rerun. The `ui-test-results` artifact on the run holds th
 
 ## Layout
 
-Everything is in `api/src/test/java/com/ligitabl/api/ui/`.
+Everything is in `app/src/test/java/com/ligitabl/app/ui/`.
 
 - `support/`: the `@UiTest` annotation, the browser lifecycle and the movable clock.
 - `testdata/`: builders that write test data through the app's own repos.

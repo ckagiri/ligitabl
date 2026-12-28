@@ -1,0 +1,38 @@
+package com.ligitabl.app.usecase.prediction.getuserprediction;
+
+import java.util.Objects;
+import java.util.UUID;
+
+import com.ligitabl.app.usecase.shared.user.UserContext;
+
+/**
+ * Command for retrieving user predictions with user context and optional round.
+ */
+public record GetUserPredictionQuery(UserContext userContext, UUID seasonId, Integer requestedRound) {
+    public GetUserPredictionQuery {
+        Objects.requireNonNull(userContext, "userContext is required");
+        Objects.requireNonNull(seasonId, "seasonId is required");
+        // requestedRound can be null (defaults to current round)
+    }
+
+    /** Null, below 1, or past currentRound all resolve to currentRound. */
+    public int resolveRound(int currentRound, int maxRounds) {
+        if (requestedRound == null) return currentRound;
+        if (requestedRound < 1) return currentRound;
+        if (requestedRound > currentRound) return currentRound;
+        if (requestedRound > maxRounds) return currentRound;
+        return requestedRound;
+    }
+
+    /**
+     * Create command for an authenticated user viewing their own predictions.
+     */
+    public static GetUserPredictionQuery forAuthenticatedUser(
+            UUID userId, UUID seasonId, boolean hasMainContestEntry, Integer round) {
+        return new GetUserPredictionQuery(UserContext.authenticated(userId, hasMainContestEntry), seasonId, round);
+    }
+
+    public static GetUserPredictionQuery forGuest(UUID seasonId, Integer round) {
+        return new GetUserPredictionQuery(UserContext.guest(), seasonId, round);
+    }
+}
