@@ -15,7 +15,7 @@ Notes for reading the entries:
 - Entries were written from task notes. Where the two were found to disagree, the entry follows the code.
 - Task 37 had no notes of its own and was reconstructed from two drafts.
 
-To add a task, write its entry when it ships and add it to the list below. Tasks from 92 on go in the last file.
+To add a task, write its entry when it ships and add it to the list below. Tasks from 92 on start a new file.
 The repository is public, so leave out open problems, security gaps and anything about real users.
 
 ## [Tasks 1–20](tasks-01-20.md)
@@ -129,9 +129,3 @@ The repository is public, so leave out open problems, security gaps and anything
 - [Task 514: Rename the api module to app](tasks-86-91.md#task-514-rename-the-api-module-to-app)
 - [Changes without a task](tasks-86-91.md#changes-without-a-task)
 - Task 90: Registration and swap rules by season phase (planned, no entry yet)
-
-## [Tasks 92–93](tasks-92-93.md)
-
-- [Task 92: Halves on the leaderboard](tasks-92-93.md#task-92-halves-on-the-leaderboard)
-- [Task 93: Start a longer contest at any upcoming sprint](tasks-92-93.md#task-93-start-a-longer-contest-at-any-upcoming-sprint)
-- [Changes without a task](tasks-92-93.md#changes-without-a-task)
