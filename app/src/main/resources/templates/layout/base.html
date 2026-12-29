@@ -1260,10 +1260,10 @@
     <!--/*
       Shown while the impersonation modal is in flight (hx-indicator from both menus). The global
       .htmx-indicator rule toggles `display: inline`, which breaks centring — override to flex.
+      Match the class on the overlay only: htmx.ajax() without a source puts .htmx-request on <body>.
     */-->
     <style>
       #impersonation-modal-loading { display: none; }
-      .htmx-request #impersonation-modal-loading,
       #impersonation-modal-loading.htmx-request { display: flex; }
     </style>
     <div

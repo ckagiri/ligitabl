@@ -291,13 +291,13 @@
             </properties>
             <build>
                 <plugins>
-                    <!-- Exclude infra classes that depend on generated jOOQ types -->
+                    <!-- Exclude the infra classes that depend on generated jOOQ types. Name new ones *PersistenceAdapter. -->
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-compiler-plugin</artifactId>
                         <configuration>
                             <excludes>
-                                <exclude>**/infra/**</exclude>
+                                <exclude>**/infra/*PersistenceAdapter.java</exclude>
                             </excludes>
                             <testExcludes>
                                 <!-- These tests exercise jOOQ-backed persistence adapters and require infra; skip in no-jooq builds -->

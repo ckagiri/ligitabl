@@ -1,6 +1,6 @@
 # Browser Tests
 
-Playwright tests that drive `/my-table` and `/leaderboard` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
+Playwright tests that drive `/my-table`, `/leaderboard` and `/rounds/{round}/matches` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
 
 ## Running them
 
@@ -28,7 +28,7 @@ Everything is in `app/src/test/java/com/ligitabl/app/ui/`.
 - `support/`: the `@UiTest` annotation, the browser lifecycle and the movable clock.
 - `testdata/`: builders that write test data through the app's own repos.
 - `pages/`: page objects, with the parts of a page in `components/`.
-- `mytable/`, `leaderboard/`: the tests, one package per page.
+- `mytable/`, `leaderboard/`, `matches/`: the tests, one package per page.
 
 ## Writing a test
 
