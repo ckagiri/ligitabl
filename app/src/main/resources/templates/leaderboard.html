@@ -9,40 +9,41 @@
       <div
         data-testid="leaderboard"
         class="bg-white rounded-lg shadow-sm"
-        th:with="
-          cs=${currentSprint},
-          cq=${currentQuarter},
-          csFrom=${currentSprintFrom != null ? currentSprintFrom : 0},
-          cqFrom=${currentQuarterFrom != null ? currentQuarterFrom : 0},
-          nsFrom=${nextSprintFrom != null ? nextSprintFrom : 0},
-          nqFrom=${nextQuarterFrom != null ? nextQuarterFrom : 0}
-        "
-        th:attr="data-current-sprint=${currentSprint != null ? currentSprint : ''},data-current-quarter=${currentQuarter != null ? currentQuarter : ''},data-selected-phase=${currentPhase},data-selected-group=${currentPhaseType}"
+        th:attr="data-current-sprint=${currentSprint != null ? currentSprint : ''},data-current-quarter=${currentQuarter != null ? currentQuarter : ''},data-current-half=${currentHalf != null ? currentHalf : ''},data-selected-phase=${currentPhase},data-selected-group=${currentPhaseType}"
         x-data="{
-          activeGroup: ({FULL_SEASON: 'fullSeason', QUARTER: 'quarters', SPRINT: 'sprints'})[$el.dataset.selectedGroup] || 'sprints',
+          activeGroup: ({FULL_SEASON: 'fullSeason', HALF: 'halves', QUARTER: 'quarters', SPRINT: 'sprints'})[$el.dataset.selectedGroup] || 'sprints',
           selectedPhase: $el.dataset.selectedPhase,
           loading: false,
+          // The plain URL names no board, so its history entry remembers which one it opened on.
+          init() {
+            if (!new URLSearchParams(location.search).has('phase')) {
+              history.replaceState({ phase: this.selectedPhase }, '');
+            }
+          },
           load(phase) {
             this.selectedPhase = phase;
             this.loading = true;
+            // Cancel a load still running: htmx would queue this one against the table that load is
+            // about to replace, and the page would stay on Loading. The cancelled one rejects.
+            htmx.trigger(document.body, 'htmx:abort');
             htmx.ajax('GET', '/leaderboard?phase=' + phase, {
               target: '#leaderboard-content',
               swap: 'outerHTML'
-            });
+            }).catch(() => {});
           },
           select(phase) {
             this.load(phase);
             history.pushState({}, '', '/leaderboard?phase=' + phase);
-            // Remembers the group, not the phase, so the next visit opens on whichever quarter or
-            // sprint is current then. GetLeaderboardController reads it.
-            const type = ({fullSeason: 'FULL_SEASON', quarters: 'QUARTER', sprints: 'SPRINT'})[this.activeGroup];
+            // Remembers the group, not the phase, so the next visit opens on whichever half,
+            // quarter or sprint is current then. GetLeaderboardController reads it.
+            const type = ({fullSeason: 'FULL_SEASON', halves: 'HALF', quarters: 'QUARTER', sprints: 'SPRINT'})[this.activeGroup];
             document.cookie = 'lt_lb_group=' + type + '; Path=/leaderboard; Max-Age=31536000; SameSite=Lax';
           },
           // Back/forward: the URL changes but nothing re-fetches, so the table and chips would keep
           // showing the previous phase. Deliberately calls load(), not select() — pushing state
           // here would trap the user in the history entry.
           restore() {
-            const phase = new URLSearchParams(location.search).get('phase');
+            const phase = new URLSearchParams(location.search).get('phase') || history.state?.phase;
             if (!phase || phase === this.selectedPhase) return;
             // The group isn't in the URL; the chip carrying this code sits inside its own panel, so
             // the panel identifies the group. FS has no chip.
@@ -70,7 +71,7 @@
             <!--/* Top-level group tabs. :class uses object syntax: the server pre-applies active
                  classes via th:classappend so the tab is styled before Alpine boots, and only the
                  object form can remove them on click. */-->
-            <div class="flex gap-1.5">
+            <div data-testid="phase-groups" class="flex flex-wrap gap-1 sm:gap-1.5">
               <button
                 type="button"
                 data-testid="group-full-season"
@@ -82,9 +83,26 @@
                 th:classappend="${currentPhaseType == 'FULL_SEASON'
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
                   : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
-                class="px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
+                class="px-2 sm:px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
               >
-                Full Season
+                <span class="hidden sm:inline">Full </span>Season
+              </button>
+
+              <button
+                th:if="${currentHalf != null}"
+                type="button"
+                data-testid="group-halves"
+                @click="activeGroup = 'halves'; select($el.closest('[data-current-half]').dataset.currentHalf)"
+                :class="{
+                  'border-indigo-400 bg-indigo-50 text-indigo-700': activeGroup === 'halves',
+                  'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900': activeGroup !== 'halves'
+                }"
+                th:classappend="${currentPhaseType == 'HALF'
+                  ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
+                  : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
+                class="px-2 sm:px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
+              >
+                Halves
               </button>
 
               <button
@@ -98,7 +116,7 @@
                 th:classappend="${currentPhaseType == 'QUARTER'
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
                   : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
-                class="px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
+                class="px-2 sm:px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
               >
                 Quarters
               </button>
@@ -114,100 +132,17 @@
                 th:classappend="${currentPhaseType == 'SPRINT'
                   ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
                   : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
-                class="px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
+                class="px-2 sm:px-3 py-1.5 text-sm font-medium border rounded-md transition whitespace-nowrap"
               >
                 Sprints
               </button>
             </div>
 
-            <!--/* Quarter sub-tabs. The inactive panel is hidden by a server-written inline style,
-                 not x-cloak, which would hide both panels until Alpine boots. */-->
-            <div
-              x-show="activeGroup === 'quarters'"
-              data-group="quarters"
-              th:style="${'-ms-overflow-style: none; scrollbar-width: none;' + (currentPhaseType == 'QUARTER' ? '' : ' display: none;')}"
-              class="overflow-x-auto pb-1"
-              style="-ms-overflow-style: none; scrollbar-width: none"
-            >
-              <div class="flex gap-1.5 min-w-max">
-                <button
-                  th:each="phase : ${phases}"
-                  th:if="${phase.type != null and phase.type.name() == 'QUARTER'}"
-                  type="button"
-                  data-testid="phase-chip"
-                  th:attr="data-phase=${phase.code}"
-                  th:attrappend="data-is-next=${phase.from == nqFrom ? true : null}"
-                  th:disabled="${nqFrom > 0 and phase.from > nqFrom}"
-                  @click="!$el.disabled && select($el.dataset.phase)"
-                  :class="{
-                    'border border-indigo-500 bg-indigo-600 text-white': !$el.disabled && selectedPhase === $el.dataset.phase,
-                    'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600': !$el.disabled && selectedPhase !== $el.dataset.phase && $el.dataset.isNext,
-                    'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900': !$el.disabled && selectedPhase !== $el.dataset.phase && !$el.dataset.isNext
-                  }"
-                  th:classappend="${(nqFrom > 0 and phase.from > nqFrom)
-                    ? 'border border-gray-100 bg-gray-50 text-gray-300 cursor-default pointer-events-none'
-                    : (phase.code == currentPhase
-                        ? 'border border-indigo-500 bg-indigo-600 text-white'
-                        : (phase.from == nqFrom
-                            ? 'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600'
-                            : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'))}"
-                  class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap"
-                >
-                  <span data-testid="phase-code" class="font-bold" th:text="${phase.code}">Q2</span>
-                  <span
-                    class="text-[10px] opacity-75"
-                    th:text="'GW ' + ${phase.from} + '–' + ${phase.to}"
-                    >GW 10–19</span
-                  >
-                </button>
-              </div>
-            </div>
-
-            <!--/* Sprint sub-tabs */-->
-            <div
-              x-show="activeGroup === 'sprints'"
-              data-group="sprints"
-              th:style="${'-ms-overflow-style: none; scrollbar-width: none;' + (currentPhaseType == 'SPRINT' ? '' : ' display: none;')}"
-              x-init="$nextTick(() => {
-                const active = $el.querySelector('[data-active-sprint]');
-                if (active) active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-              })"
-              class="overflow-x-auto pb-1"
-              style="-ms-overflow-style: none; scrollbar-width: none"
-            >
-              <div class="flex gap-1.5 min-w-max">
-                <button
-                  th:each="phase : ${phases}"
-                  th:if="${phase.type != null and phase.type.name() == 'SPRINT'}"
-                  type="button"
-                  data-testid="phase-chip"
-                  th:attr="data-phase=${phase.code}"
-                  th:attrappend="data-active-sprint=${phase.code == cs ? true : null},data-is-next=${phase.from == nsFrom ? true : null}"
-                  th:disabled="${nsFrom > 0 and phase.from > nsFrom}"
-                  @click="!$el.disabled && select($el.dataset.phase)"
-                  :class="{
-                    'border border-indigo-500 bg-indigo-600 text-white': !$el.disabled && selectedPhase === $el.dataset.phase,
-                    'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600': !$el.disabled && selectedPhase !== $el.dataset.phase && $el.dataset.isNext,
-                    'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900': !$el.disabled && selectedPhase !== $el.dataset.phase && !$el.dataset.isNext
-                  }"
-                  th:classappend="${(nsFrom > 0 and phase.from > nsFrom)
-                    ? 'border border-gray-100 bg-gray-50 text-gray-300 cursor-default pointer-events-none'
-                    : (phase.code == currentPhase
-                        ? 'border border-indigo-500 bg-indigo-600 text-white'
-                        : (phase.from == nsFrom
-                            ? 'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600'
-                            : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'))}"
-                  class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap"
-                >
-                  <span data-testid="phase-code" class="font-bold" th:text="${phase.code}">S4</span>
-                  <span
-                    class="text-[10px] opacity-75"
-                    th:text="'GW ' + ${phase.from} + '–' + ${phase.to}"
-                    >GW 15–19</span
-                  >
-                </button>
-              </div>
-            </div>
+            <th:block th:if="${currentHalf != null}">
+              <div th:replace="~{fragments/leaderboard-phase-chips :: chips('halves', 'HALF', ${currentHalf}, ${nextHalfFrom})}"></div>
+            </th:block>
+            <div th:replace="~{fragments/leaderboard-phase-chips :: chips('quarters', 'QUARTER', ${currentQuarter}, ${nextQuarterFrom})}"></div>
+            <div th:replace="~{fragments/leaderboard-phase-chips :: chips('sprints', 'SPRINT', ${currentSprint}, ${nextSprintFrom})}"></div>
           </div>
         </div>
 

@@ -25,7 +25,7 @@ import lombok.extern.slf4j.Slf4j;
 public class GetLeaderboardController {
     private final GetLeaderboardUseCase getLeaderboardUseCase;
 
-    /** The default competition's main contest. Phase defaults to FS (full season). */
+    /** The default competition's main contest. Phase defaults to the current sprint. */
     @GetMapping("/main/leaderboard")
     public ResponseEntity<?> getLeaderboard(
             @RequestParam(required = false) String phase,

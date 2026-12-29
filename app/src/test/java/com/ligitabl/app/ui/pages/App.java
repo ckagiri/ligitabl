@@ -19,6 +19,12 @@ public class App {
         return this;
     }
 
+    /** A narrow phone. Call it before opening a page. */
+    public App onPhone() {
+        page.setViewportSize(360, 740);
+        return this;
+    }
+
     public Session session() {
         return session;
     }

@@ -20,6 +20,7 @@ import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.testsupport.AbstractPostgresIT;
 import com.ligitabl.app.testsupport.PostgresTestDbCleaner;
 import com.ligitabl.model.domain.contest.Entry;
+import com.ligitabl.model.domain.league.CompetitionPhaseFixtures;
 import com.ligitabl.model.domain.league.PhaseType;
 import com.ligitabl.model.domain.league.RoundSpan;
 import com.ligitabl.model.domain.league.TeamRank;
@@ -274,6 +275,78 @@ class GetLeaderboardUseCaseIntegrationTest extends AbstractPostgresIT {
     }
 
     @Test
+    @DisplayName("halves are hidden in GW19, before and after it is finalized")
+    void halvesHiddenInRound19() {
+        for (boolean finalized : List.of(false, true)) {
+            setRealPhasesAndCurrentRound(19, finalized);
+
+            var leaderboard = useCase.execute(new GetLeaderboardQuery(null)).get();
+
+            assertThat(leaderboard.phases()).extracting(RoundSpan::getCode).doesNotContain("H1", "H2");
+            assertThat(leaderboard.currentHalf()).isNull();
+            assertThat(useCase.execute(new GetLeaderboardQuery("H1")).getLeft())
+                    .isInstanceOf(GetLeaderboardError.InvalidPhase.class);
+        }
+    }
+
+    @Test
+    @DisplayName("halves are shown as soon as GW20 is current, with H1 current until it is finalized")
+    void halvesShownFromRound20() {
+        setRealPhasesAndCurrentRound(20, false);
+        var underWay = useCase.execute(new GetLeaderboardQuery(null)).get();
+
+        setRealPhasesAndCurrentRound(20, true);
+        var finalized = useCase.execute(new GetLeaderboardQuery(null)).get();
+
+        assertThat(underWay.phases()).extracting(RoundSpan::getCode).contains("H1", "H2");
+        assertThat(underWay.currentHalf().getCode()).isEqualTo("H1");
+        assertThat(underWay.phase().getCode()).isEqualTo("S4");
+        assertThat(finalized.currentHalf().getCode()).isEqualTo("H2");
+        assertThat(finalized.phase().getCode()).isEqualTo("S5");
+    }
+
+    @Test
+    @DisplayName("halves stay until the last round is finalized")
+    void halvesShownAtTheEndOfTheSeason() {
+        setRealPhasesAndCurrentRound(38, true);
+
+        var leaderboard = useCase.execute(new GetLeaderboardQuery(null)).get();
+
+        assertThat(leaderboard.currentHalf().getCode()).isEqualTo("H2");
+    }
+
+    @Test
+    @DisplayName("H1 sums GW1-19 and H2 sums GW20-38")
+    void halvesSumTheirOwnRounds() {
+        createResult(aliceId, alicePredictionId, 1, 10, 0, 0);
+        createResult(aliceId, alicePredictionId, 19, 20, 0, 0);
+        createResult(aliceId, alicePredictionId, 20, 40, 0, 0);
+        createResult(aliceId, alicePredictionId, 38, 80, 0, 0);
+        setRealPhasesAndCurrentRound(38, true);
+
+        var firstHalf = useCase.execute(new GetLeaderboardQuery("H1")).get();
+        var secondHalf = useCase.execute(new GetLeaderboardQuery("H2")).get();
+
+        assertThat(firstHalf.rankings().get(0).totalScore()).isEqualTo(30);
+        assertThat(secondHalf.rankings().get(0).totalScore()).isEqualTo(120);
+    }
+
+    @Test
+    @DisplayName("a preferred half opens the current one, and falls back to the sprint while halves are hidden")
+    void preferredHalf() {
+        var query = new GetLeaderboardQuery(null, null, null, null, PhaseType.HALF);
+
+        setRealPhasesAndCurrentRound(19, true);
+        assertThat(useCase.execute(query).get().phase().getCode()).isEqualTo("S4");
+
+        setRealPhasesAndCurrentRound(20, false);
+        assertThat(useCase.execute(query).get().phase().getCode()).isEqualTo("H1");
+
+        setRealPhasesAndCurrentRound(20, true);
+        assertThat(useCase.execute(query).get().phase().getCode()).isEqualTo("H2");
+    }
+
+    @Test
     @DisplayName("ranks by total zeroes when scores are tied")
     void ranksByTotalZeroesWhenScoresTied() {
         // Same score, different zeroes
@@ -450,44 +523,68 @@ class GetLeaderboardUseCaseIntegrationTest extends AbstractPostgresIT {
         assertThat(result.getLeft()).isInstanceOf(GetLeaderboardError.DefaultCompetitionNotFound.class);
     }
 
+    /** Swaps this class's quarters-only phases for the Premier League's, where H2 starts at GW20. */
+    private void setRealPhasesAndCurrentRound(int position, boolean finalized) {
+        ensureAdvancedRound(position);
+        jdbc.update(
+                "UPDATE t_round SET c_is_finalized = ? WHERE fk_season_id = ? AND c_position = ?",
+                finalized,
+                seasonId,
+                position);
+        jdbc.update(
+                "UPDATE t_season SET fk_current_round_id ="
+                        + " (SELECT pk_id FROM t_round WHERE fk_season_id = ? AND c_position = ?) WHERE pk_id = ?",
+                seasonId,
+                position,
+                seasonId);
+        jdbc.update(
+                "UPDATE t_competition SET c_phases = ?::jsonb WHERE pk_id = ?",
+                toJson(CompetitionPhaseFixtures.phases()),
+                competitionId);
+    }
+
     private String defaultPhasesJson() {
+        var phases = List.of(
+                RoundSpan.builder()
+                        .code("FS")
+                        .name("Full Season")
+                        .type(PhaseType.FULL_SEASON)
+                        .from(1)
+                        .to(38)
+                        .build(),
+                RoundSpan.builder()
+                        .code("Q1")
+                        .name("Quarter 1")
+                        .type(PhaseType.QUARTER)
+                        .from(1)
+                        .to(10)
+                        .build(),
+                RoundSpan.builder()
+                        .code("Q2")
+                        .name("Quarter 2")
+                        .type(PhaseType.QUARTER)
+                        .from(11)
+                        .to(20)
+                        .build(),
+                RoundSpan.builder()
+                        .code("Q3")
+                        .name("Quarter 3")
+                        .type(PhaseType.QUARTER)
+                        .from(21)
+                        .to(30)
+                        .build(),
+                RoundSpan.builder()
+                        .code("Q4")
+                        .name("Quarter 4")
+                        .type(PhaseType.QUARTER)
+                        .from(31)
+                        .to(38)
+                        .build());
+        return toJson(phases);
+    }
+
+    private String toJson(List<RoundSpan> phases) {
         try {
-            var phases = List.of(
-                    RoundSpan.builder()
-                            .code("FS")
-                            .name("Full Season")
-                            .type(PhaseType.FULL_SEASON)
-                            .from(1)
-                            .to(38)
-                            .build(),
-                    RoundSpan.builder()
-                            .code("Q1")
-                            .name("Quarter 1")
-                            .type(PhaseType.QUARTER)
-                            .from(1)
-                            .to(10)
-                            .build(),
-                    RoundSpan.builder()
-                            .code("Q2")
-                            .name("Quarter 2")
-                            .type(PhaseType.QUARTER)
-                            .from(11)
-                            .to(20)
-                            .build(),
-                    RoundSpan.builder()
-                            .code("Q3")
-                            .name("Quarter 3")
-                            .type(PhaseType.QUARTER)
-                            .from(21)
-                            .to(30)
-                            .build(),
-                    RoundSpan.builder()
-                            .code("Q4")
-                            .name("Quarter 4")
-                            .type(PhaseType.QUARTER)
-                            .from(31)
-                            .to(38)
-                            .build());
             return objectMapper.writeValueAsString(phases);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Failed to serialize phases", e);

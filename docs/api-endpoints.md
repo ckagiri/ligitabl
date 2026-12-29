@@ -66,7 +66,8 @@ Note: Getting by ID uses a query parameter (`id`) to avoid ambiguity with slug i
 ### Leaderboard
 
 - `GET /api/contests/main/leaderboard?phase=Q2` — leaderboard for default competition's main contest
-  - `phase` is optional; defaults to full season
+  - `phase` is optional; defaults to the current sprint, or full season if there is no current round
+  - `H1` and `H2` return 400 until the second half of the season begins
 
 ## Admin endpoints
 

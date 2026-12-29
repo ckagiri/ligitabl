@@ -45,6 +45,26 @@ class PhaseRulesTest {
         assertThat(PhaseRules.periodLabel(s("S1"), s("S8"), phases)).isEqualTo("FS");
     }
 
+    // ---- halvesOf ----
+
+    @Test
+    void halvesOf_fourQuarters_givesTwoQuartersEach() {
+        assertThat(PhaseRules.halvesOf(phases))
+                .containsExactly(half("H1", "Half 1", 1, 19), half("H2", "Half 2", 20, 38));
+    }
+
+    @Test
+    void halvesOf_twoQuarters_isEmpty() {
+        assertThat(PhaseRules.halvesOf(List.of(s("Q1"), s("Q2")))).isEmpty();
+    }
+
+    @Test
+    void halvesOf_oddNumberOfQuarters_isEmpty() {
+        assertThat(PhaseRules.halvesOf(
+                        List.of(s("Q1"), s("Q2"), s("Q3"), s("Q4"), span("Q5", PhaseType.QUARTER, 39, 46))))
+                .isEmpty();
+    }
+
     // ---- deriveWindowStatus ----
 
     @Test
@@ -160,6 +180,16 @@ class PhaseRulesTest {
                 List.of(span("Q1", PhaseType.QUARTER, 1, 9), span("FS", PhaseType.FULL_SEASON, 1, 38));
         assertThat(PhaseRules.resolvePhase(quarterOnly, null, 5)).isEqualTo(span("Q1", PhaseType.QUARTER, 1, 9));
         assertThat(PhaseRules.resolvePhase(quarterOnly, null, 20)).isEqualTo(span("FS", PhaseType.FULL_SEASON, 1, 38));
+    }
+
+    private static RoundSpan half(String code, String name, int from, int to) {
+        return RoundSpan.builder()
+                .code(code)
+                .name(name)
+                .type(PhaseType.HALF)
+                .from(from)
+                .to(to)
+                .build();
     }
 
     private static RoundSpan span(String code, PhaseType type, int from, int to) {
