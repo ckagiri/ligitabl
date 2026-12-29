@@ -52,7 +52,6 @@ public class ContestSupport {
             String startDate,
             String endDate,
             String gwLabel,
-            boolean isQuarterStart,
             boolean isQuarterEnd) {}
 
     public record QuarterOption(String code, String name) {}
@@ -98,8 +97,10 @@ public class ContestSupport {
     }
 
     /**
-     * The contest's current phase of {@code type}, chosen as {@link #findCurrentSprint} chooses a
-     * sprint. Empty when no phase of that type lies wholly inside the contest window.
+     * The contest's current phase of {@code type}: the one containing {@code currentPos}, the one the
+     * contest begins with before it starts, or the last after it ends. Empty when no phase of that
+     * type lies wholly inside the contest window, or until the first one starts if the contest begins
+     * with a sprint outside its quarters.
      */
     public Optional<RoundSpan> findCurrentPhase(
             Contest contest, Competition competition, PhaseType type, int currentPos) {
@@ -114,13 +115,14 @@ public class ContestSupport {
                         .toList();
         if (contestPhases.isEmpty()) return Optional.empty();
 
+        if (currentPos < contest.getFromRoundPosition()) {
+            return Optional.of(contestPhases.getFirst())
+                    .filter(first -> first.getFrom() == contest.getFromRoundPosition());
+        }
+        if (currentPos > contest.getToRoundPosition()) return Optional.of(contestPhases.getLast());
         return contestPhases.stream()
                 .filter(p -> currentPos >= p.getFrom() && currentPos <= p.getTo())
-                .findFirst()
-                .or(() -> currentPos < contest.getFromRoundPosition()
-                        ? contestPhases.stream().findFirst()
-                        : Optional.empty())
-                .or(() -> Optional.of(contestPhases.getLast()));
+                .findFirst();
     }
 
     public List<QuarterOption> resolveQuarterOptions() {
@@ -179,8 +181,6 @@ public class ContestSupport {
                             : sprints.stream()
                                     .filter(s -> quarter.getFrom() <= s.getFrom() && quarter.getTo() >= s.getTo())
                                     .toList();
-                    boolean isQuarterStart = !sprintsInQuarter.isEmpty()
-                            && sprintsInQuarter.get(0).equals(sprint);
                     boolean isQuarterEnd = !sprintsInQuarter.isEmpty()
                             && sprintsInQuarter.get(sprintsInQuarter.size() - 1).equals(sprint);
 
@@ -204,7 +204,6 @@ public class ContestSupport {
                             .startDate(startDate)
                             .endDate(endDate)
                             .gwLabel(gwLabel)
-                            .isQuarterStart(isQuarterStart)
                             .isQuarterEnd(isQuarterEnd)
                             .build();
                 })

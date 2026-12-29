@@ -27,6 +27,10 @@ public class SegmentMenu {
         visible("segment-toggle", quarter).click();
     }
 
+    public void assertNotExpandable(String segment) {
+        assertThat(visible("segment-toggle", segment)).hasCount(0);
+    }
+
     /** Loads the segment's board and closes the menu. */
     public void pick(String segment) {
         visible("segment-pick", segment).click();
@@ -40,6 +44,11 @@ public class SegmentMenu {
     /** The button adds the segment's dates when they are known. */
     public void assertCurrent(String label) {
         assertThat(contest.getByTestId("segment-current")).hasText(Pattern.compile("^" + label + "( · .*)?$"));
+    }
+
+    /** A one-sprint contest names its sprint as plain text. */
+    public void assertNoButton() {
+        assertThat(contest.getByTestId("segment-button")).hasCount(0);
     }
 
     private Locator visible(String testId, String segment) {

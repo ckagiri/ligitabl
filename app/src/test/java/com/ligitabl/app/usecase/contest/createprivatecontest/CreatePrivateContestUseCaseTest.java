@@ -20,6 +20,7 @@ import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.contest.ContestCodeGenerator;
 import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Competition;
+import com.ligitabl.model.domain.league.CompetitionPhaseFixtures;
 import com.ligitabl.model.domain.league.CompetitionSlug;
 import com.ligitabl.model.domain.league.PhaseType;
 import com.ligitabl.model.domain.league.Round;
@@ -227,6 +228,48 @@ class CreatePrivateContestUseCaseTest {
     }
 
     @Test
+    void fromSprintPartwayThroughAQuarter_toALaterQuarterEnd_savesContest() {
+        when(competitionRepo.findBySlug(SLUG)).thenReturn(Optional.of(realPhases()));
+        when(seasonRepo.findActiveSeason(competitionId)).thenReturn(Optional.of(season));
+        when(predictionRepo.existsByUserAndSeason(userId, seasonId)).thenReturn(true);
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(currentRound));
+        when(contestRepo.findPrivateByUserId(userId)).thenReturn(List.of());
+        when(contestRepo.findByJoinCode(any())).thenReturn(Optional.empty());
+        when(codeGenerator.generate()).thenReturn(CODE);
+        when(contestRepo.save(any())).thenAnswer(inv -> {
+            Contest c = inv.getArgument(0);
+            return c.toBuilder().id(UUID.randomUUID()).build();
+        });
+
+        var cmd = new CreatePrivateContestCommand(userId, "Rest of the season", null, "S2", "S8", SLUG);
+        var result = useCase.execute(cmd);
+
+        assertThat(result.isRight()).isTrue();
+        ArgumentCaptor<Contest> captor = ArgumentCaptor.forClass(Contest.class);
+        verify(contestRepo).save(captor.capture());
+        assertThat(captor.getValue().getFromRoundPosition()).isEqualTo(5);
+        assertThat(captor.getValue().getToRoundPosition()).isEqualTo(38);
+    }
+
+    @Test
+    void fromSprintPartwayThroughAQuarter_toMidQuarter_returnsInvalidToCombinationError() {
+        when(competitionRepo.findBySlug(SLUG)).thenReturn(Optional.of(realPhases()));
+        when(seasonRepo.findActiveSeason(competitionId)).thenReturn(Optional.of(season));
+        when(predictionRepo.existsByUserAndSeason(userId, seasonId)).thenReturn(true);
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(currentRound));
+
+        var cmd = new CreatePrivateContestCommand(userId, "Contest", null, "S2", "S3", SLUG);
+        var result = useCase.execute(cmd);
+
+        assertThat(result.isLeft()).isTrue();
+        assertThat(result.getLeft()).isInstanceOf(CreatePrivateContestError.InvalidToCombination.class);
+    }
+
+    private Competition realPhases() {
+        return competition.toBuilder().phases(CompetitionPhaseFixtures.phases()).build();
+    }
+
+    @Test
     void fromSprintNotFound_returnsInvalidFromSprintError() {
         when(competitionRepo.findBySlug(SLUG)).thenReturn(Optional.of(competition));
         when(seasonRepo.findActiveSeason(competitionId)).thenReturn(Optional.of(season));
@@ -317,7 +360,7 @@ class CreatePrivateContestUseCaseTest {
     }
 
     @Test
-    void fromSprintNotQuarterStart_multiSprint_returnsInvalidFromSprintError() {
+    void fromSprintFullyPassed_multiSprint_returnsInvalidFromSprintError() {
         // Current round is at the start of S3 (position 11)
         Round roundAtS3 = Round.builder()
                 .id(roundId)
@@ -331,7 +374,7 @@ class CreatePrivateContestUseCaseTest {
         when(predictionRepo.existsByUserAndSeason(userId, seasonId)).thenReturn(true);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(roundAtS3));
 
-        // S2 → S4: S2 is not a quarter-start (Q1 starts at S1, Q2 starts at S3) → InvalidFromSprint
+        // S2 → S4 is a valid window, but S2 ended at round 10
         var cmd = new CreatePrivateContestCommand(userId, "Contest", null, "S2", "S4", SLUG);
         var result = useCase.execute(cmd);
 

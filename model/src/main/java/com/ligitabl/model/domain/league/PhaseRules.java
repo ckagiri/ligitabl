@@ -2,6 +2,7 @@ package com.ligitabl.model.domain.league;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** Shared validation rules for sprint/quarter windows, used by contest creation and renewal. */
 public final class PhaseRules {
@@ -68,6 +69,16 @@ public final class PhaseRules {
                 .findFirst();
     }
 
+    /**
+     * The sprint or quarter that covers exactly this window. Empty for any other window, which is
+     * what gives a contest an "Overall" board of its own.
+     */
+    public static Optional<RoundSpan> sprintOrQuarterSpanning(List<RoundSpan> phases, int from, int to) {
+        return Stream.concat(sprintsOf(phases).stream(), quartersOf(phases).stream())
+                .filter(p -> p.getFrom() == from && p.getTo() == to)
+                .findFirst();
+    }
+
     /** LIVE / FINISHED / NEXT / FUTURE for a (from, to) window vs. the current round position. */
     public static String deriveStatus(int from, int to, int currentPosition) {
         if (currentPosition >= from && currentPosition <= to) return "LIVE";
@@ -96,25 +107,15 @@ public final class PhaseRules {
         return "FUTURE";
     }
 
-    public static boolean isQuarterStart(RoundSpan sprint, List<RoundSpan> quarters) {
-        return quarters.stream().anyMatch(q -> sprint.getFrom() == q.getFrom() && sprint.getTo() <= q.getTo());
-    }
-
     public static boolean isQuarterEnd(RoundSpan sprint, List<RoundSpan> quarters) {
         return quarters.stream().anyMatch(q -> sprint.getTo() == q.getTo() && sprint.getFrom() >= q.getFrom());
     }
 
-    /**
-     * Single sprint (from == to) is always valid. Multi-sprint requires from to be a quarter
-     * start, to to be a quarter end, and to to come after from.
-     */
+    /** A single sprint, or from any sprint to a later one that ends a quarter. */
     public static boolean isValidSprintWindow(RoundSpan from, RoundSpan to, List<RoundSpan> phases) {
         if (from.getCode().equalsIgnoreCase(to.getCode())) return true;
 
-        List<RoundSpan> quarters = quartersOf(phases);
-        boolean toIsAfterFrom = to.getFrom() > from.getTo();
-
-        return isQuarterStart(from, quarters) && isQuarterEnd(to, quarters) && toIsAfterFrom;
+        return to.getFrom() > from.getTo() && isQuarterEnd(to, quartersOf(phases));
     }
 
     /** The quarter's last sprint (the sprint whose `to` matches the quarter's `to`). */
@@ -138,7 +139,8 @@ public final class PhaseRules {
      * aligned to exactly one quarter uses that quarter's code (e.g. "Q2"); a span covering every
      * quarter uses "FS" (full season); a span aligned to exactly one half of the season (first or
      * second pair of quarters) uses "H1"/"H2"; any other multi-quarter span uses a quarter range
-     * (e.g. "Q1-3"). Used both to distinguish repeated contest renewals (e.g. "Homeboyz" →
+     * (e.g. "Q1-3"). A longer span that starts partway through a quarter uses a sprint range (e.g.
+     * "S2-8"). Used both to distinguish repeated contest renewals (e.g. "Homeboyz" →
      * "Homeboyz H2") and to label a contest's own window.
      */
     public static String periodLabel(RoundSpan from, RoundSpan to, List<RoundSpan> phases) {
@@ -148,6 +150,11 @@ public final class PhaseRules {
         int startIdx = indexOfQuarterContaining(quarters, from.getFrom());
         int endIdx = indexOfQuarterContaining(quarters, to.getTo());
         if (startIdx < 0 || endIdx < 0) return from.getCode() + "-" + to.getCode();
+
+        if (from.getFrom() != quarters.get(startIdx).getFrom()) {
+            List<RoundSpan> sprints = sprintsOf(phases);
+            return "S" + (sprints.indexOf(from) + 1) + "-" + (sprints.indexOf(to) + 1);
+        }
 
         if (startIdx == endIdx) return quarters.get(startIdx).getCode();
 

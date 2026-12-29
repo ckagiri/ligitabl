@@ -243,6 +243,22 @@ class GetPrivateContestUseCaseTest {
     }
 
     @Test
+    void preferredOverall_sprintAndOneQuarter_opensOnTheContestWindow() {
+        // Sprint 2 and Quarter 2: one quarter in the window, but still an Overall node.
+        contest = contest.toBuilder().fromRoundPosition(5).toRoundPosition(19).build();
+        when(contestRepo.findById(contestId)).thenReturn(Optional.of(contest));
+        when(contestSupport.isOpenForJoining(contest, season, competition)).thenReturn(true);
+        stubCurrentRound(12, true);
+
+        var result = useCase.execute(new GetPrivateContestQuery(contestId, userId, null, 0, SegmentLevel.OVERALL));
+
+        RoundSpan selected = result.get().selectedSegment();
+        assertThat(selected.getCode()).isEqualTo("overall");
+        assertThat(selected.getFrom()).isEqualTo(5);
+        assertThat(selected.getTo()).isEqualTo(19);
+    }
+
+    @Test
     void preferredQuarter_opensOnTheCurrentQuarter() {
         stubCurrentRound(12, true);
         when(contestSupport.findCurrentPhase(contest, competition, PhaseType.QUARTER, 12))

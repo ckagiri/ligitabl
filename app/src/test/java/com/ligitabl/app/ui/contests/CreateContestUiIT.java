@@ -37,11 +37,11 @@ class CreateContestUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("a start that isn't a quarter's first sprint can only be a one-sprint contest")
-    void midQuarterStartIsOneSprint() {
+    @DisplayName("a start partway through a quarter can still run to the end of a later one")
+    void midQuarterStart() {
         form.from().open().pick("Sprint 4");
 
-        form.to().open().assertOptions("Sprint 4");
+        form.to().open().assertOptions("Sprint 4", "Sprint 6", "Sprint 8");
     }
 
     @Test

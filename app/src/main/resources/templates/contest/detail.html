@@ -251,11 +251,18 @@
         </th:block>
 
         <!--/* ── Segment filter + leaderboard ── */-->
-        <div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-4">
+        <div th:with="oneSprint=${#lists.size(segmentTree) == 1 and segmentTree[0].nodeType == 'SPRINT'}"
+             class="bg-white rounded-xl border border-gray-200 shadow-sm mb-4">
 
           <!--/* Segment navigator */-->
           <div class="px-4 py-3 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center gap-2">
-            <div class="relative">
+            <!--/* A one-sprint contest has nothing to switch between */-->
+            <div th:if="${oneSprint == true}" class="flex items-center gap-2 py-1.5 text-sm whitespace-nowrap">
+              <span x-text="currentIcon"></span>
+              <span data-testid="segment-current" class="font-medium text-gray-900" x-text="currentLabel"></span>
+            </div>
+
+            <div th:if="${oneSprint == false}" class="relative">
               <button type="button"
                       data-testid="segment-button"
                       @click="openMenu()"
@@ -307,7 +314,7 @@
           </div>
 
           <!--/* Mobile bottom sheet */-->
-          <div x-show="sheetOpen" x-cloak @click="sheetOpen = false"
+          <div th:if="${oneSprint == false}" x-show="sheetOpen" x-cloak @click="sheetOpen = false"
                class="md:hidden fixed inset-0 z-50 flex items-end bg-black bg-opacity-40 px-2 pb-2">
             <div @click.stop class="w-full bg-white rounded-2xl shadow-xl max-h-[70vh] overflow-y-auto">
               <div class="sticky top-0 bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between z-10">
