@@ -28,16 +28,18 @@ import org.springframework.dao.DuplicateKeyException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.app.shared.Either;
-import com.ligitabl.app.usecase.prediction.createprediction.CreatePredictionResult;
-import com.ligitabl.app.usecase.prediction.createprediction.CreatePredictionUseCase;
-import com.ligitabl.app.usecase.prediction.createprediction.JoinLockedRoundCommand;
-import com.ligitabl.app.usecase.prediction.createprediction.RegisterDefaultTableCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterDefaultTableCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.Registration;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
 import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.outbox.OutboxEvent;
 import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.OutboxRepo;
@@ -65,7 +67,7 @@ class AutoJoinUseCaseTest {
     RoundRepo roundRepo;
 
     @Mock
-    CreatePredictionUseCase createPredictionUseCase;
+    EnsureRegisteredUseCase ensureRegisteredUseCase;
 
     @Mock
     OutboxRepo outboxRepo;
@@ -91,14 +93,15 @@ class AutoJoinUseCaseTest {
                 userRepo,
                 contestRepo,
                 roundRepo,
-                createPredictionUseCase,
+                ensureRegisteredUseCase,
                 outboxRepo,
                 new ObjectMapper(),
                 noSavepoint);
     }
 
-    private static Either<?, CreatePredictionResult> created(int atRound) {
-        return Either.right(new CreatePredictionResult(UUID.randomUUID(), UUID.randomUUID(), atRound, "ok"));
+    private static Either<RegistrationError, Registration> registered() {
+        return Either.right(new Registration(
+                Season.builder().build(), SeasonPrediction.builder().build()));
     }
 
     private Season season(OffsetDateTime preSeasonOpensAt) {
@@ -143,19 +146,19 @@ class AutoJoinUseCaseTest {
     @Test
     void roundLockedAutoJoinsEligibleUsersIntoTheLockedRound() {
         // The round has locked, so a plain join would place these users at the next round. They
-        // are joined as if they had submitted while it was open.
+        // are joined as if they had signed in while it was open.
         Season season = givenLockedRound(2);
         UUID user1 = UUID.randomUUID();
         UUID user2 = UUID.randomUUID();
         givenUnjoined(user1, user2);
         var command = new JoinLockedRoundCommand(season, mainContest, 2);
-        when(createPredictionUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
-                .thenAnswer(i -> created(2));
+        when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase).execute(user1, command);
-        verify(createPredictionUseCase).execute(user2, command);
+        verify(ensureRegisteredUseCase).execute(user1, command);
+        verify(ensureRegisteredUseCase).execute(user2, command);
     }
 
     @Test
@@ -163,12 +166,12 @@ class AutoJoinUseCaseTest {
         Season season = givenLockedRound(MAX_ROUNDS);
         UUID user = UUID.randomUUID();
         givenUnjoined(user);
-        when(createPredictionUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
-                .thenAnswer(i -> created(MAX_ROUNDS));
+        when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase).execute(user, new JoinLockedRoundCommand(season, mainContest, MAX_ROUNDS));
+        verify(ensureRegisteredUseCase).execute(user, new JoinLockedRoundCommand(season, mainContest, MAX_ROUNDS));
     }
 
     @Test
@@ -179,7 +182,7 @@ class AutoJoinUseCaseTest {
         useCase.execute(roundLocked());
 
         verify(roundRepo, never()).findById(any());
-        verify(createPredictionUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -188,14 +191,14 @@ class AutoJoinUseCaseTest {
         UUID badUser = UUID.randomUUID();
         UUID goodUser = UUID.randomUUID();
         givenUnjoined(badUser, goodUser);
-        when(createPredictionUseCase.execute(eq(badUser), any(JoinLockedRoundCommand.class)))
+        when(ensureRegisteredUseCase.execute(eq(badUser), any(JoinLockedRoundCommand.class)))
                 .thenThrow(new RuntimeException("boom"));
-        when(createPredictionUseCase.execute(eq(goodUser), any(JoinLockedRoundCommand.class)))
-                .thenAnswer(i -> created(1));
+        when(ensureRegisteredUseCase.execute(eq(goodUser), any(JoinLockedRoundCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase).execute(eq(goodUser), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase).execute(eq(goodUser), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -208,14 +211,14 @@ class AutoJoinUseCaseTest {
         givenUnjoined(firstUser, laterUser);
         // jOOQ's DataAccessException, not Spring's — that is what the repos actually throw
         // here, as OutboxFailureIsolationIT demonstrates against a real Postgres.
-        when(createPredictionUseCase.execute(eq(firstUser), any(JoinLockedRoundCommand.class)))
+        when(ensureRegisteredUseCase.execute(eq(firstUser), any(JoinLockedRoundCommand.class)))
                 .thenThrow(new org.jooq.exception.DataAccessException("current transaction is aborted"));
 
         assertThatThrownBy(() -> useCase.execute(roundLocked()))
                 .isInstanceOf(org.jooq.exception.DataAccessException.class)
                 .hasMessageContaining("transaction is aborted");
 
-        verify(createPredictionUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -225,22 +228,27 @@ class AutoJoinUseCaseTest {
         UUID firstUser = UUID.randomUUID();
         UUID laterUser = UUID.randomUUID();
         givenUnjoined(firstUser, laterUser);
-        when(createPredictionUseCase.execute(eq(firstUser), any(JoinLockedRoundCommand.class)))
+        when(ensureRegisteredUseCase.execute(eq(firstUser), any(JoinLockedRoundCommand.class)))
                 .thenThrow(new DuplicateKeyException("duplicate key value violates unique constraint"));
 
         assertThatThrownBy(() -> useCase.execute(roundLocked())).isInstanceOf(DuplicateKeyException.class);
 
-        verify(createPredictionUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
     }
 
     @Test
-    void roundLockedSkipsTheBatch_whenTheSeasonHasRunPastItsLastRound() {
-        givenLockedRound(MAX_ROUNDS + 1);
-        givenUnjoined(UUID.randomUUID());
+    void roundLockedRefusal_endsTheBatch() {
+        givenLockedRound(1);
+        UUID firstUser = UUID.randomUUID();
+        UUID laterUser = UUID.randomUUID();
+        givenUnjoined(firstUser, laterUser);
+        when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
+                .thenReturn(Either.left(new RegistrationError.Completed()));
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase).execute(eq(firstUser), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -251,7 +259,7 @@ class AutoJoinUseCaseTest {
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -262,7 +270,7 @@ class AutoJoinUseCaseTest {
 
         useCase.execute(roundLocked());
 
-        verify(createPredictionUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -303,15 +311,15 @@ class AutoJoinUseCaseTest {
         UUID user2 = UUID.randomUUID();
         givenEligible(user1, user2);
         var command = new RegisterDefaultTableCommand(season, mainContest);
-        when(createPredictionUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
-                .thenAnswer(i -> created(0));
+        when(ensureRegisteredUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(seasonInPlay());
 
-        verify(createPredictionUseCase).execute(user1, command);
-        verify(createPredictionUseCase).execute(user2, command);
-        // Never the mid-season shape — that would cost these users their swap allowance.
-        verify(createPredictionUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase).execute(user1, command);
+        verify(ensureRegisteredUseCase).execute(user2, command);
+        // Never the mid-season shape: these users are scored from the first round.
+        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -346,8 +354,8 @@ class AutoJoinUseCaseTest {
     void seasonInPlayWritesExactlyOneFanoutEventNotOnePerUser() throws Exception {
         givenInPlaySeason();
         givenEligible(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
-        when(createPredictionUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
-                .thenAnswer(i -> created(0));
+        when(ensureRegisteredUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(seasonInPlay());
 
@@ -360,14 +368,29 @@ class AutoJoinUseCaseTest {
         UUID badUser = UUID.randomUUID();
         UUID goodUser = UUID.randomUUID();
         givenEligible(badUser, goodUser);
-        when(createPredictionUseCase.execute(eq(badUser), any(RegisterDefaultTableCommand.class)))
+        when(ensureRegisteredUseCase.execute(eq(badUser), any(RegisterDefaultTableCommand.class)))
                 .thenThrow(new RuntimeException("boom"));
-        when(createPredictionUseCase.execute(eq(goodUser), any(RegisterDefaultTableCommand.class)))
-                .thenAnswer(i -> created(0));
+        when(ensureRegisteredUseCase.execute(eq(goodUser), any(RegisterDefaultTableCommand.class)))
+                .thenReturn(registered());
 
         useCase.execute(seasonInPlay());
 
-        verify(createPredictionUseCase).execute(eq(goodUser), any(RegisterDefaultTableCommand.class));
+        verify(ensureRegisteredUseCase).execute(eq(goodUser), any(RegisterDefaultTableCommand.class));
+        assertThat(savedEvents()).hasSize(1);
+    }
+
+    @Test
+    void seasonInPlayRefusal_endsTheBatchButStillWelcomes() throws Exception {
+        givenInPlaySeason();
+        UUID firstUser = UUID.randomUUID();
+        UUID laterUser = UUID.randomUUID();
+        givenEligible(firstUser, laterUser);
+        when(ensureRegisteredUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
+                .thenReturn(Either.left(new RegistrationError.SeasonInSetupMode()));
+
+        useCase.execute(seasonInPlay());
+
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(RegisterDefaultTableCommand.class));
         assertThat(savedEvents()).hasSize(1);
     }
 
@@ -377,13 +400,13 @@ class AutoJoinUseCaseTest {
         UUID firstUser = UUID.randomUUID();
         UUID laterUser = UUID.randomUUID();
         givenEligible(firstUser, laterUser);
-        when(createPredictionUseCase.execute(eq(firstUser), any(RegisterDefaultTableCommand.class)))
+        when(ensureRegisteredUseCase.execute(eq(firstUser), any(RegisterDefaultTableCommand.class)))
                 .thenThrow(new org.jooq.exception.DataAccessException("current transaction is aborted"));
 
         assertThatThrownBy(() -> useCase.execute(seasonInPlay()))
                 .isInstanceOf(org.jooq.exception.DataAccessException.class);
 
-        verify(createPredictionUseCase, never()).execute(eq(laterUser), any(RegisterDefaultTableCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(RegisterDefaultTableCommand.class));
         assertThat(savedEvents()).isEmpty();
     }
 
@@ -395,7 +418,7 @@ class AutoJoinUseCaseTest {
 
         useCase.execute(seasonInPlay());
 
-        verify(createPredictionUseCase, never()).execute(any(), any(RegisterDefaultTableCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(any(), any(RegisterDefaultTableCommand.class));
         assertThat(savedEvents()).hasSize(1);
     }
 

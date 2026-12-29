@@ -439,8 +439,6 @@ public class UserPredictionsController {
         model.addAttribute("canInteractEffective", canInteractEffective);
         model.addAttribute("canSwapEditable", canSwapEditable);
         model.addAttribute("isInitialPredictionEditable", isInitialPredictionEditable);
-        // An unmerged pre-season registration (atRoundNumber == 0) counts as an initial prediction
-        // (5-swap allowance, no cooldown) wherever isInitialPrediction is checked; accessMode is unchanged.
         model.addAttribute("isPreSeasonRegistration", data.hasPreSeasonRegistration());
         if (phase.daysToPreSeason() != null) {
             model.addAttribute("daysToPreSeason", phase.daysToPreSeason());

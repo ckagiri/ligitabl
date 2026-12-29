@@ -1,7 +1,7 @@
 <!--/* Access Mode & Status Banners Fragment */-->
 <!--/* Parameters:
      isGuest: Boolean - user is a guest
-     canCreateEntry: Boolean - user can create initial entry
+     canCreateEntry: Boolean - the one-time setup can be saved now
      swapStatus: SwapStatusDTO (never null; SwapStatusDTO.none() when no cooldown applies)
      isCurrentRound: Boolean - viewing current round
      roundState: String - 'open', 'locked', 'completed', or 'finalized'
@@ -19,7 +19,7 @@
      notLastRound: Boolean - currentRound != lastRound
      isCurrentRoundLast: Boolean - isCurrentRound && isLastRound
      isRoundLockedOrBeyond: Boolean - roundState in {locked, completed, finalized} (started, finished, or just finalized — not yet advanced)
-     isPreSeasonRegistration: Boolean - unmerged pre-season "easter egg" registration (atRoundNumber == 0), treated like an initial prediction
+     isPreSeasonRegistration: Boolean - pre-season, with the one-time setup already used
      isInitialPredictionEditable: Boolean - canCreateEntry, gated by setup mode/season active/round open
      seasonEditingAllowed: Boolean - !seasonInSetupMode && seasonAllowsUpdate
 */-->
@@ -83,7 +83,7 @@
     </div>
   </div>
 
-  <!--/* Can Create Entry Banner (pre-season registration is an easter egg) */-->
+  <!--/* Can Create Entry Banner */-->
   <div th:if="${(canCreateEntry || isPreSeasonRegistration) && roundState != 'locked' && seasonEditingAllowed}"
     data-testid="banner-create-entry"
     x-data="{ imported: false }"

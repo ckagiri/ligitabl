@@ -73,10 +73,10 @@ public class MakeSwapController {
                             "message",
                             "Use your opening swaps for round " + e.round() + " first"));
 
-            case SwapError.PreSeasonMergeRequired __ -> ResponseEntity.status(HttpStatus.CONFLICT)
+            case SwapError.UseSetupFirst __ -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of(
-                            "error", "PRE_SEASON_MERGE_REQUIRED",
-                            "message", "Submit your table for the season before swapping"));
+                            "error", "USE_SETUP_FIRST",
+                            "message", "Save your one-time setup before swapping"));
 
             case SwapError.MissingTeamCode __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of(

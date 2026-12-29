@@ -60,7 +60,7 @@ Note: Getting by ID uses a query parameter (`id`) to avoid ambiguity with slug i
 ### Season prediction
 
 - `GET /api/seasonprediction` — current season prediction for the authenticated user
-- `POST /api/seasonprediction` — create a season prediction (join the current season contest)
+- `POST /api/seasonprediction` — save the one-time setup (any number of swaps), registering the user first if needed
 - `POST /api/seasonprediction/swap` — make a swap in current prediction
 
 ### Leaderboard

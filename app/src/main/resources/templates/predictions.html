@@ -411,7 +411,7 @@ isRoundLockedOrBeyond=[[${isRoundLockedOrBeyond}]] notLastRound=[[${notLastRound
             <div
               th:if="${!isGuest}"
               data-testid="round-nav"
-              th:with="minRoundForNav=${canCreateEntry ? currentRound : (joinedAtRound != null && joinedAtRound <= currentRound ? joinedAtRound : currentRound)}"
+              th:with="minRoundForNav=${joinedAtRound != null && joinedAtRound <= currentRound ? joinedAtRound : currentRound}"
               class="mt-4"
             >
               <div

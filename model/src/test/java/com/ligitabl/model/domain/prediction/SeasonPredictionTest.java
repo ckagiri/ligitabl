@@ -25,7 +25,7 @@ class SeasonPredictionTest {
     @ParameterizedTest(name = "{0} lastSwap={3}")
     @CsvSource({
         // path,        at, opening, lastSwap, swap,                   opening swap
-        "pre-season,     0,  0,      none,     PreSeasonMergeRequired, PreSeasonMergeRequired",
+        "pre-season set up, 0, 0,    25h,      UseOpeningWindowFirst,  OpeningWindowOpen",
         "legacy,         9,  0,      none,     FirstSwapFree,          OpeningWindowOpen",
         "legacy,         9,  0,      25h,      UseOpeningWindowFirst,  OpeningWindowOpen",
         "legacy at N,   10,  0,      25h,      CooldownElapsed,        OpeningAlreadyUsed",
@@ -157,55 +157,79 @@ class SeasonPredictionTest {
     }
 
     @Test
-    void mergeKeepsTheFirstSwapFreeWhenNoSwapWasMade() {
-        SeasonPrediction prediction = prediction(0, 0, null);
-        List<TeamRank> merged = List.of(TeamRank.of("LIV", 1), TeamRank.of("ARS", 2), TeamRank.of("MCI", 3));
+    void anUnusedSetupComesBeforeAnySwap() {
+        SeasonPrediction prediction = withSetup(N - 1);
 
-        prediction.mergePreSeason(N, merged, List.of(), NOW);
+        assertThat(prediction.swapEligibility(N, RoundStatus.OPEN, NOW))
+                .isInstanceOf(SwapEligibility.UseSetupFirst.class);
+        assertThat(prediction.openingSwapEligibility(N, RoundStatus.OPEN))
+                .isInstanceOf(SwapEligibility.UseSetupFirst.class);
+    }
+
+    @Test
+    void setupAppliesInOrderAndIsKeptAsTheInitialTable() {
+        SeasonPrediction prediction = withSetup(N - 1);
+
+        prediction.saveSetup(List.of(new TeamSwap("ARS", "LIV"), new TeamSwap("ARS", "MCI")), N, NOW);
+
+        assertThat(prediction.getCurrentRankings())
+                .containsExactly(TeamRank.of("ARS", 3), TeamRank.of("LIV", 1), TeamRank.of("MCI", 2));
+        assertThat(prediction.getInitialRankings()).isEqualTo(prediction.getCurrentRankings());
+        assertThat(prediction.getSwaps()).isEmpty();
+        assertThat(prediction.isSetupAvailable()).isFalse();
+    }
+
+    @Test
+    void setupInARoundStartsTheCooldownAndUsesUpItsOpeningWindow() {
+        SeasonPrediction prediction = withSetup(0);
+
+        prediction.saveSetup(List.of(), N, NOW);
 
         assertThat(prediction.getAtRoundNumber()).isEqualTo(N);
-        assertThat(prediction.getOpeningCommittedRound()).isEqualTo(N);
-        assertThat(prediction.getCurrentRankings()).isEqualTo(merged);
-        assertThat(prediction.getLastSwapAt()).isNull();
+        assertThat(prediction.swapEligibility(N, RoundStatus.OPEN, NOW))
+                .isInstanceOf(SwapEligibility.CooldownActive.class);
+        assertThat(prediction.openingSwapEligibility(N, RoundStatus.OPEN))
+                .isInstanceOf(SwapEligibility.OpeningAlreadyUsed.class);
+        assertThat(prediction.openingSwapEligibility(N + 1, RoundStatus.OPEN))
+                .isInstanceOf(SwapEligibility.OpeningWindowOpen.class);
     }
 
     @Test
-    void mergeSpendsTheFirstSwapWhenThePreSeasonRowHadSwaps() {
-        SeasonPrediction prediction = prediction(0, 0, NOW.minus(Duration.ofDays(30)));
+    void setupInPreSeasonLeavesTheFirstRoundsOpeningWindow() {
+        SeasonPrediction prediction = withSetup(0);
 
-        prediction.mergePreSeason(N, rankings(), List.of(), NOW);
+        prediction.saveSetup(List.of(new TeamSwap("ARS", "LIV")), 0, NOW);
 
-        assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
-        assertThat(prediction.getSwaps()).isEmpty();
+        assertThat(prediction.isPreSeasonRegistration()).isTrue();
+        assertThat(prediction.openingSwapEligibility(1, RoundStatus.OPEN))
+                .isInstanceOf(SwapEligibility.OpeningWindowOpen.class);
     }
 
     @Test
-    void mergeSpendsTheFirstSwapWhenPreSeasonSwapsAreOnlyInTheHistory() {
-        SeasonPrediction prediction = prediction(0, 0, null);
-        prediction.addSwap(0, new SwapChange(NOW.minus(Duration.ofDays(30)), "ARS:1→2", "LIV:2→1"));
+    void inSeasonSwapsLeaveTheInitialTableAlone() {
+        SeasonPrediction prediction = withSetup(0);
+        prediction.saveSetup(List.of(new TeamSwap("ARS", "LIV")), 0, NOW);
+        List<TeamRank> built = prediction.getInitialRankings();
 
-        prediction.mergePreSeason(N, rankings(), List.of(), NOW);
+        prediction.applyOpeningSwaps(List.of(new TeamSwap("ARS", "MCI")), 1, RoundStatus.OPEN, NOW);
 
-        assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
+        assertThat(prediction.getInitialRankings()).isEqualTo(built);
+        assertThat(prediction.getCurrentRankings()).isNotEqualTo(built);
+        assertThat(prediction.getAtRoundNumber()).isEqualTo(1);
     }
 
     @Test
-    void mergeSpendsTheFirstSwapWhenTheMergeSwaps() {
-        SeasonPrediction prediction = prediction(0, 0, null);
-        SwapChange change = new SwapChange(NOW, "ARS:1→2", "LIV:2→1");
+    void setupIsUsedOnce() {
+        SeasonPrediction prediction = withSetup(N);
+        prediction.saveSetup(List.of(), N, NOW);
 
-        prediction.mergePreSeason(N, rankings(), List.of(change), NOW);
-
-        assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
-        assertThat(prediction.getSwaps()).containsExactly(new RoundSwap(N, List.of(change)));
+        assertThatThrownBy(() -> prediction.saveSetup(List.of(), N, NOW)).isInstanceOf(IllegalStateException.class);
     }
 
-    @Test
-    void mergeRefusesAnAlreadyMergedPrediction() {
-        SeasonPrediction prediction = prediction(N, N, null);
-
-        assertThatThrownBy(() -> prediction.mergePreSeason(N, rankings(), List.of(), NOW))
-                .isInstanceOf(IllegalStateException.class);
+    private static SeasonPrediction withSetup(int atRoundNumber) {
+        return prediction(atRoundNumber, atRoundNumber, null).toBuilder()
+                .setupAvailable(true)
+                .build();
     }
 
     private static Instant lastSwapAt(String ago) {

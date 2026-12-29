@@ -22,7 +22,7 @@ public sealed interface SwapEligibility {
 
     record RoundNotOpen(RoundStatus status) implements Blocked {}
 
-    record PreSeasonMergeRequired() implements Blocked {}
+    record UseSetupFirst() implements Blocked {}
 
     record UseOpeningWindowFirst() implements Blocked {}
 

@@ -17,6 +17,7 @@ import com.ligitabl.app.shared.exceptions.UseCaseException;
 import com.ligitabl.app.usecase.auth.register.RegisterCommand;
 import com.ligitabl.app.usecase.auth.register.RegisterResult;
 import com.ligitabl.app.usecase.auth.register.RegisterUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterOnSignIn;
 import com.ligitabl.model.domain.identity.Email;
 import com.ligitabl.model.domain.identity.Password;
 
@@ -32,6 +33,7 @@ import lombok.extern.slf4j.Slf4j;
 public class RegisterController {
 
     private final RegisterUseCase registerUserUseCase;
+    private final RegisterOnSignIn registerOnSignIn;
     private final TurnstileClient turnstileClient;
 
     @PostMapping("/register")
@@ -42,6 +44,7 @@ public class RegisterController {
         return verifyTurnstile(request, httpRequest)
                 .flatMap(verified -> toRegisterCommand(request))
                 .flatMap(registerUserUseCase::execute)
+                .peek(result -> registerOnSignIn.execute(result.userId()))
                 .map(result -> ResponseEntity.status(HttpStatus.CREATED).body(toRegisterResponse(result)))
                 .getOrElseThrow(error -> {
                     log.warn("Registration failed: {}", error.logMessage());

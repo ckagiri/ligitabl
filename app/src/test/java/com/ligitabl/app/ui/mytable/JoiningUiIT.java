@@ -2,8 +2,7 @@ package com.ligitabl.app.ui.mytable;
 
 import static com.ligitabl.app.ui.pages.components.BannerKey.CREATE_ENTRY;
 import static com.ligitabl.app.ui.pages.components.BannerKey.LOCKED;
-import static com.ligitabl.app.ui.pages.components.BannerKey.NEXT_SWAP;
-import static com.ligitabl.app.ui.pages.components.BannerKey.SWAP_AVAILABLE;
+import static com.ligitabl.app.ui.pages.components.BannerKey.OPENING_SWAP;
 import static com.ligitabl.app.ui.testdata.Teams.ARS;
 import static com.ligitabl.app.ui.testdata.Teams.AVL;
 import static com.ligitabl.app.ui.testdata.Teams.CHE;
@@ -27,13 +26,15 @@ import com.ligitabl.model.domain.league.Season;
 class JoiningUiIT extends AbstractUiIT {
 
     @Test
-    @DisplayName("open round, not joined: the baseline table is ready to submit as it is")
-    void readyToJoinAnOpenRound() {
-        a.season().withCurrentRound(5).build();
+    @DisplayName("open round: signing in enters them, with the baseline table ready to set up")
+    void signingInEntersAnOpenRound() {
+        Season season = a.season().withCurrentRound(5).build();
         User player = a.player().build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
+        assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
+        assertThat(the.predictionFor(player, season).isSetupAvailable()).isTrue();
         myTable.banners().assertShowing(CREATE_ENTRY);
         myTable.banners().assertText(CREATE_ENTRY, "Ready to Predict!");
         myTable.statusIndicator().assertHidden();
@@ -64,21 +65,22 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("joining without swaps keeps the first swap free")
-    void joinWithoutSwaps() {
+    @DisplayName("saving the table as it is uses the setup and starts the cooldown")
+    void saveWithoutSwaps() {
         Season season = a.season().withCurrentRound(5).build();
         User player = a.player().build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.actions().submitAndAwaitReload();
 
-        myTable.banners().assertShowing(NEXT_SWAP);
-        assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
+        myTable.banners().assertShowing();
+        myTable.statusIndicator().assertCooldown("24h");
+        assertThat(the.predictionFor(player, season).isSetupAvailable()).isFalse();
     }
 
     @Test
-    @DisplayName("joining with swaps starts the cooldown")
-    void joinWithSwaps() {
+    @DisplayName("saving the setup with swaps starts the cooldown")
+    void saveWithSwaps() {
         a.season().withCurrentRound(5).build();
         MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
 
@@ -91,7 +93,7 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("joining while the round is locked counts from the next round")
+    @DisplayName("signing in while the round is locked counts from the next round")
     void joinWhileLocked() {
         Season season =
                 a.season().withCurrentRound(a.round().setPosition(5).locked()).build();
@@ -109,7 +111,9 @@ class JoiningUiIT extends AbstractUiIT {
                         .initialPrediction(true));
         myTable.actions().submitAndAwaitReload();
 
-        myTable.banners().assertShowing(NEXT_SWAP);
+        myTable.banners().assertShowing(LOCKED);
+        myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
+        myTable.statusIndicator().assertCooldown("24h");
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(6);
     }
 
@@ -128,8 +132,24 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("registered in pre-season: confirming the table starts them in the current round")
-    void confirmPreSeasonRegistration() {
+    @DisplayName("locked round they are already playing: the setup waits for the next one")
+    void setupWaitsWhileLocked() {
+        Season season =
+                a.season().withCurrentRound(a.round().setPosition(5).locked()).build();
+        User player = a.player().build();
+        a.prediction().with(player).with(season).withSetupAvailable().build();
+
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+
+        myTable.banners().assertShowing(LOCKED);
+        myTable.banners().assertVariant(LOCKED, "locked");
+        myTable.actions().assertAbsent();
+        myTable.table().assertIgnoresSwap(ARS, LIV);
+    }
+
+    @Test
+    @DisplayName("registered in pre-season without a setup: saving it starts them in the current round")
+    void setupCarriedOverFromPreSeason() {
         Season season = a.season().withCurrentRound(1).build();
         User player = a.player().build();
         a.prediction()
@@ -140,19 +160,29 @@ class JoiningUiIT extends AbstractUiIT {
                 .build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        // Pins current code: "Swap Available" shows too, though five swaps are on offer.
-        myTable.banners().assertShowing(CREATE_ENTRY, SWAP_AVAILABLE);
-        myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("EDITABLE")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .preSeasonRegistration(true));
+        myTable.banners().assertShowing(CREATE_ENTRY);
+        myTable.table().assertOrder(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
+        myTable.table().swap(LIV, CHE);
         myTable.actions().submitAndAwaitReload();
 
-        myTable.banners().assertShowing(NEXT_SWAP);
+        myTable.statusIndicator().assertCooldown("24h");
         assertThat(the.predictionFor(player, season).getAtRoundNumber()).isEqualTo(1);
-        assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
+        assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, MCI, CHE, LIV, TOT, NEW, AVL, EVE);
+    }
+
+    @Test
+    @DisplayName("set up in pre-season: the first gameweek opens with opening swaps")
+    void setUpInPreSeasonGetsOpeningSwaps() {
+        Season season = a.season().withCurrentRound(1).build();
+        User player = a.player().build();
+        a.prediction().with(player).with(season).withPreSeasonSetup().build();
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+
+        myTable.banners().assertShowing(OPENING_SWAP);
+        myTable.table().swap(ARS, LIV).swap(CHE, NEW);
+        myTable.actions().submitAndAwaitReload();
+
+        myTable.statusIndicator().assertCooldown("24h");
+        assertThat(the.predictionFor(player, season).getAtRoundNumber()).isEqualTo(1);
     }
 }

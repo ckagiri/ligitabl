@@ -47,12 +47,13 @@ import com.ligitabl.app.usecase.auth.recordlogin.RecordLoginUseCase;
 import com.ligitabl.app.usecase.auth.register.RegisterCommand;
 import com.ligitabl.app.usecase.auth.register.RegisterResult;
 import com.ligitabl.app.usecase.auth.register.RegisterUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterOnSignIn;
 import com.ligitabl.model.domain.identity.Email;
 import com.ligitabl.model.domain.identity.Password;
 import com.ligitabl.model.domain.identity.Role;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.domain.league.Season;
-import com.ligitabl.model.repo.ContestRepo;
+import com.ligitabl.model.repo.SeasonPredictionRepo;
 import com.ligitabl.model.repo.SeasonRepo;
 import com.ligitabl.model.repo.UserRepo;
 import com.ligitabl.model.shared.InvalidValueException;
@@ -73,8 +74,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @Slf4j
 public class AuthController {
-    private final ContestRepo contestRepo;
+    private final SeasonPredictionRepo predictionRepo;
     private final RegisterUseCase registerUseCase;
+    private final RegisterOnSignIn registerOnSignIn;
     private final UserRepo userRepo;
     private final RecordLoginUseCase recordLoginUseCase;
     private final VerifyCredentialsUseCase verifyCredentialsUseCase;
@@ -165,6 +167,7 @@ public class AuthController {
                     result -> {
                         User user = userRepo.findByEmail(result.email())
                                 .orElseThrow(() -> new IllegalStateException("Registered user not found"));
+                        registerOnSignIn.execute(user.getId());
 
                         var authentication = authenticateUser(
                                 user.getId(),
@@ -262,6 +265,7 @@ public class AuthController {
             }
 
             recordLoginUseCase.execute(user.getId());
+            registerOnSignIn.execute(user.getId());
 
             var authentication = authenticateUser(
                     user.getId(),
@@ -274,11 +278,13 @@ public class AuthController {
             rememberMeServices.loginSuccess(request, response, authentication);
 
             boolean switchedUserInExistingSession = isDifferentAuthenticatedSessionUser(request, user);
-            UUID mainContestId = getActiveSeason().getMainContestId();
-            boolean hasContestEntry =
-                    mainContestId != null && contestRepo.existsByUserAndContest(user.getId(), mainContestId);
+            // While the setup is unused, the guest draft is what they'll save as it.
+            boolean setupUsed = predictionRepo
+                    .findByUserAndSeason(user.getId(), getActiveSeason().getId())
+                    .map(prediction -> !prediction.isSetupAvailable())
+                    .orElse(false);
 
-            if (switchedUserInExistingSession || hasContestEntry) {
+            if (switchedUserInExistingSession || setupUsed) {
                 redirectAttributes.addFlashAttribute("clearTablePrediction", true);
                 redirectAttributes.addFlashAttribute("clearPrefs", true);
 
@@ -287,8 +293,9 @@ public class AuthController {
                             "User {} logged in over an existing authenticated session, clearing localStorage",
                             user.getId());
                 }
-                if (hasContestEntry) {
-                    log.info("User {} has existing contest entry, will clear auth/guest localStorage", user.getId());
+                if (setupUsed) {
+                    log.info(
+                            "User {} has already set up their table, will clear auth/guest localStorage", user.getId());
                 }
             }
 

@@ -41,7 +41,7 @@ public record UserPredictionViewData(
         Integer sprintBestScore, // Best single-GW score in viewingRound's sprint up to viewingRound
         String sprintLabel, // e.g. "Sprint 5"
         boolean isGuest, // Set from UserContext.isGuest() — not derivable from accessMode alone
-        boolean hasPreSeasonRegistration // SeasonPrediction.isPreSeasonRegistration() for the owning prediction
+        boolean hasPreSeasonRegistration // Pre-season, with the one-time setup already used
         ) {
     public UserPredictionViewData {
         Objects.requireNonNull(rankings, "rankings are required");

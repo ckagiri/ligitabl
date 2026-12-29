@@ -39,13 +39,14 @@ class PreSeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("not registered: the baseline table is ready to submit")
-    void readyToRegister() {
-        a.season().preSeason(Duration.ofDays(12)).build();
+    @DisplayName("signing in registers them, with the baseline table ready to set up")
+    void signingInRegisters() {
+        Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
+        assertThat(the.entryFor(player, season).getJoinedAtRound()).isZero();
         myTable.banners().assertShowing(PRE_SEASON_CTA);
         myTable.roundState().assertHidden();
         myTable.editor()
@@ -59,8 +60,8 @@ class PreSeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("registering with swaps saves the table under round 0")
-    void registerWithSwaps() {
+    @DisplayName("saving the setup keeps the table under round 0")
+    void saveTheSetup() {
         Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
@@ -76,11 +77,11 @@ class PreSeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("registered: the table is fixed until predictions open")
-    void registered() {
+    @DisplayName("setup saved: the table is fixed until predictions open")
+    void setupSaved() {
         Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
-        a.prediction().with(player).with(season).withPreSeasonRegistration().build();
+        a.prediction().with(player).with(season).withPreSeasonSetup().build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
@@ -100,7 +101,7 @@ class PreSeasonUiIT extends AbstractUiIT {
     void startingSoon() {
         Season season = a.season().preSeason(Duration.ofHours(12)).build();
         User player = a.player().build();
-        a.prediction().with(player).with(season).withPreSeasonRegistration().build();
+        a.prediction().with(player).with(season).withPreSeasonSetup().build();
 
         GuestTablePage guestTable = app.guestTable().open();
         guestTable.banners().assertText(PRE_SEASON_CTA, "Competition is about to start");
