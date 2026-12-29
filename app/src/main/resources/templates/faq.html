@@ -1039,7 +1039,7 @@
                       Total Points
                     </h4>
                     <p class="text-xs text-gray-600 mt-0.5">
-                      Your cumulative score for the competition period &mdash; sprint, quarter, or full season. Highest wins.
+                      Your cumulative score for the competition period &mdash; sprint, quarter, half, or full season. Highest wins.
                     </p>
                   </div>
                 </div>
@@ -1173,7 +1173,7 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
-                <span>What are sprints and quarters?</span>
+                <span>What are sprints, quarters and halves?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
                   :class="open ? 'rotate-180' : ''"
@@ -1197,7 +1197,8 @@
               >
                 Shorter competition windows that run alongside the full season,
                 so you're never stuck waiting for a fresh start if you join
-                partway through the year.
+                partway through the year. Halves join the leaderboard once the
+                second half of the season begins.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">

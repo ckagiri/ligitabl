@@ -120,19 +120,39 @@ class PhasesUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("back to the first page of a visit: the URL changes but the board stays")
+    @DisplayName("back to the plain URL restores the board the visit opened on, even after a reload")
     void backToTheBareUrl() {
         LeaderboardPage leaderboard = app.leaderboard().open();
         leaderboard.phases().open(QUARTERS);
         assertChipShowing(leaderboard, "Q2", QUARTER_2);
 
         leaderboard.goBack();
+        assertOpeningBoardShowing(leaderboard);
 
-        // Pins current code: the bare URL names no board, so there is nothing to restore.
-        leaderboard.assertNoPhaseInUrl();
-        leaderboard.phases().assertOpen(QUARTERS);
-        leaderboard.phases().assertSelected("Q2");
-        leaderboard.table().assertRows(QUARTER_2);
+        leaderboard.goForward();
+        assertChipShowing(leaderboard, "Q2", QUARTER_2);
+        leaderboard.reload();
+        leaderboard.goBack();
+        assertOpeningBoardShowing(leaderboard);
+    }
+
+    @Test
+    @DisplayName("going back again while a board is still loading shows the one gone back to")
+    void backWhileLoading() {
+        LeaderboardPage leaderboard = app.leaderboard().open();
+        leaderboard.phases().pick("S1");
+        assertChipShowing(leaderboard, "S1", SPRINT_1);
+        leaderboard.phases().pick("S2");
+        assertChipShowing(leaderboard, "S2", SPRINT_2);
+        Runnable releaseSprint1 = leaderboard.holdBoard("S1");
+
+        leaderboard.goBack();
+        leaderboard.phases().assertSelected("S1");
+        leaderboard.goBack();
+        leaderboard.phases().assertSelected("S4");
+        releaseSprint1.run();
+
+        assertOpeningBoardShowing(leaderboard);
     }
 
     @Test
@@ -155,6 +175,13 @@ class PhasesUiIT extends AbstractUiIT {
         leaderboard.phases().assertSelected(code);
         leaderboard.table().assertRows(rows);
         leaderboard.assertPhaseInUrl(code);
+    }
+
+    private static void assertOpeningBoardShowing(LeaderboardPage leaderboard) {
+        leaderboard.assertNoPhaseInUrl();
+        leaderboard.phases().assertOpen(SPRINTS);
+        leaderboard.phases().assertSelected("S4");
+        leaderboard.table().assertRows(SPRINT_4);
     }
 
     private static void assertFullSeasonShowing(LeaderboardPage leaderboard) {

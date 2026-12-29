@@ -16,6 +16,20 @@ public final class PhaseRules {
         return phases.stream().filter(p -> p.getType() == PhaseType.QUARTER).toList();
     }
 
+    /**
+     * H1 and H2, each made of half the quarters. Empty unless there are at least four quarters and
+     * an even number of them.
+     */
+    public static List<RoundSpan> halvesOf(List<RoundSpan> phases) {
+        List<RoundSpan> quarters = quartersOf(phases);
+        int count = quarters.size();
+        if (count < 4 || count % 2 != 0) return List.of();
+
+        return List.of(
+                half(1, quarters.get(0), quarters.get(count / 2 - 1)),
+                half(2, quarters.get(count / 2), quarters.get(count - 1)));
+    }
+
     public static Optional<RoundSpan> findSprintByCode(List<RoundSpan> phases, String code) {
         return sprintsOf(phases).stream()
                 .filter(s -> s.getCode().equalsIgnoreCase(code))
@@ -139,12 +153,13 @@ public final class PhaseRules {
 
         if (startIdx == 0 && endIdx == quarters.size() - 1) return "FS";
 
-        int span = endIdx - startIdx + 1;
-        int halfSize = quarters.size() / 2;
-        if (quarters.size() % 2 == 0 && span == halfSize && startIdx % halfSize == 0) {
-            return "H" + (startIdx / halfSize + 1);
-        }
-        return "Q" + (startIdx + 1) + "-" + (endIdx + 1);
+        int windowFrom = quarters.get(startIdx).getFrom();
+        int windowTo = quarters.get(endIdx).getTo();
+        return halvesOf(phases).stream()
+                .filter(half -> half.getFrom() == windowFrom && half.getTo() == windowTo)
+                .map(RoundSpan::getCode)
+                .findFirst()
+                .orElse("Q" + (startIdx + 1) + "-" + (endIdx + 1));
     }
 
     /**
@@ -195,6 +210,16 @@ public final class PhaseRules {
                 .filter(p -> p.getType() == PhaseType.FULL_SEASON)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static RoundSpan half(int number, RoundSpan firstQuarter, RoundSpan lastQuarter) {
+        return RoundSpan.builder()
+                .code("H" + number)
+                .name("Half " + number)
+                .type(PhaseType.HALF)
+                .from(firstQuarter.getFrom())
+                .to(lastQuarter.getTo())
+                .build();
     }
 
     private static int indexOfQuarterContaining(List<RoundSpan> quarters, int roundPosition) {

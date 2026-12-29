@@ -1,0 +1,61 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <!--/*
+      The leaderboard's row of chips for one group (halves, quarters or sprints). Lives inside the
+      x-data of leaderboard.html.
+
+      group:    Alpine's activeGroup value for this row
+      type:     PhaseType name of its phases
+      current:  code of the current phase, scrolled into view
+      nextFrom: first round of the phase after it, or null; anything later is disabled
+
+      The inactive rows are hidden by a server-written inline style, not x-cloak, which would hide
+      every row until Alpine boots.
+    */-->
+    <div
+      th:fragment="chips(group, type, current, nextFrom)"
+      x-show="activeGroup === $el.dataset.group"
+      th:attr="data-group=${group}"
+      th:style="${'-ms-overflow-style: none; scrollbar-width: none;' + (currentPhaseType == type ? '' : ' display: none;')}"
+      x-init="$nextTick(() => {
+        const current = $el.querySelector('[data-current]');
+        if (current) current.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+      })"
+      class="overflow-x-auto pb-1"
+    >
+      <div class="flex gap-1.5 min-w-max">
+        <button
+          th:each="phase : ${phases}"
+          th:if="${phase.type != null and phase.type.name() == type}"
+          type="button"
+          data-testid="phase-chip"
+          th:attr="data-phase=${phase.code}"
+          th:attrappend="data-current=${phase.code == current ? true : null},data-is-next=${phase.from == nextFrom ? true : null}"
+          th:disabled="${nextFrom != null and phase.from > nextFrom}"
+          @click="!$el.disabled && select($el.dataset.phase)"
+          :class="{
+            'border border-indigo-500 bg-indigo-600 text-white': !$el.disabled && selectedPhase === $el.dataset.phase,
+            'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600': !$el.disabled && selectedPhase !== $el.dataset.phase && $el.dataset.isNext,
+            'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900': !$el.disabled && selectedPhase !== $el.dataset.phase && !$el.dataset.isNext
+          }"
+          th:classappend="${(nextFrom != null and phase.from > nextFrom)
+            ? 'border border-gray-100 bg-gray-50 text-gray-300 cursor-default pointer-events-none'
+            : (phase.code == currentPhase
+                ? 'border border-indigo-500 bg-indigo-600 text-white'
+                : (phase.from == nextFrom
+                    ? 'border border-dashed border-indigo-300 bg-white text-indigo-400 hover:border-indigo-400 hover:text-indigo-600'
+                    : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'))}"
+          class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap"
+        >
+          <span data-testid="phase-code" class="font-bold" th:text="${phase.code}">Q2</span>
+          <span
+            class="text-[10px] opacity-75"
+            th:text="'GW ' + ${phase.from} + '–' + ${phase.to}"
+            >GW 10–19</span
+          >
+        </button>
+      </div>
+    </div>
+  </body>
+</html>
