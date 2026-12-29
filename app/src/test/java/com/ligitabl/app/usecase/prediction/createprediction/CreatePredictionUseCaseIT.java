@@ -400,8 +400,8 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             assertThat(prediction.get().getInitialRankings())
                     .isNotNull()
                     .isEqualTo(prediction.get().getCurrentRankings());
-            assertThat(prediction.get().getSwaps()).hasSize(1);
-            assertThat(prediction.get().getSwaps().get(0).getRound()).isEqualTo(0);
+            assertThat(prediction.get().getSwaps()).isEmpty();
+            assertThat(prediction.get().getLastSwapAt()).isEqualTo(MID_SEASON);
 
             var entry = entryRepo.findByUserAndContest(userId, contestId);
             assertThat(entry).isPresent();
@@ -418,6 +418,18 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
             assertThat(prediction.get().getInitialRankings()).isEqualTo(INITIAL_RANKINGS);
             assertThat(prediction.get().getCurrentRankings()).isEqualTo(INITIAL_RANKINGS);
+        }
+
+        @Test
+        @DisplayName("should reject registering in the off-season, before pre-season opens")
+        void shouldRejectInTheOffSeason() {
+            setPreSeasonOpensAt(atNow().plusDays(1));
+
+            var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
+
+            assertThat(result.getLeft()).isInstanceOf(CreatePredictionError.SeasonNotOpen.class);
+            assertThat(countSeasonPredictionsForUser(userId)).isZero();
+            assertThat(countEntriesForUser(userId)).isZero();
         }
 
         @Test

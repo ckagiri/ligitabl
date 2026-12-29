@@ -196,6 +196,7 @@ public class AdminUserController {
         Map<UUID, Integer> totalSwaps = seasonPredictionRepo.sumSwapCountsByUserIds(userIds);
         Map<UUID, Integer> currentSeasonSwaps =
                 seasonPredictionRepo.sumSwapCountsByUserIdsAndSeason(userIds, currentSeasonId);
+        Set<UUID> currentSeasonActed = seasonPredictionRepo.findActedUserIds(userIds, currentSeasonId);
 
         Map<UUID, EngagementInfo> result = new LinkedHashMap<>();
         for (UUID id : userIds) {
@@ -205,7 +206,8 @@ public class AdminUserController {
                             totalPredictions.getOrDefault(id, 0),
                             currentSeasonSwaps.containsKey(id),
                             totalSwaps.getOrDefault(id, 0),
-                            currentSeasonSwaps.getOrDefault(id, 0)));
+                            currentSeasonSwaps.getOrDefault(id, 0),
+                            currentSeasonActed.contains(id)));
         }
         return result;
     }

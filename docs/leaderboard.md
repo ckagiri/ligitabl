@@ -89,7 +89,7 @@ Users with a scored round come before those without. `position()` holds this ord
 
 - It is a copy so that a later swap can't reorder a past round or phase. The "Last swap" column therefore lags a new swap until the next round is finalized.
 - Recomputing a round keeps the original value, because the user may have swapped since.
-- `latestSwapAt()` also reads the swap history: `lastSwapAt` stays null after pre-season swaps, to keep the first in-season swap free.
+- `latestSwapAt()` also reads the swap history, because older pre-season registrations recorded their swaps there and left `lastSwapAt` null.
 
 ## Pagination mechanics
 

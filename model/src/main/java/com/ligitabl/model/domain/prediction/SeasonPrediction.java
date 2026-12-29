@@ -35,9 +35,8 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     private UUID seasonId;
 
     /**
-     * Non-null only when this user pre-registered during the off-season window: the rankings
-     * snapshot (after their one-time 0-5 swaps) at the moment of pre-registration. Null means
-     * this prediction was created through the normal in-season join flow.
+     * The table this user built before normal in-season swaps, kept for display and never scored.
+     * Null unless one was saved, so readers want {@link #currentRankings}.
      */
     private List<TeamRank> initialRankings;
 
@@ -52,6 +51,9 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     private int openingCommittedRound;
 
     private int atRoundNumber;
+
+    /** True until this user submits their one-time setup. False on rows created before setups existed. */
+    private boolean setupAvailable;
 
     // Populated by the database (defaults/triggers)
     private OffsetDateTime createDate;
@@ -73,19 +75,15 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         roundSwap.getChanges().add(change);
     }
 
-    /**
-     * True for the one-time pre-season registration row (created via the off-season 0-5 swap
-     * window, before predictions officially open) — mirrors the atRoundNumber==0 convention used
-     * by CreatePredictionUseCase's pre-season registration flow.
-     */
+    /** True for a row registered in pre-season and not yet played from a round. */
     public boolean isPreSeasonRegistration() {
         return atRoundNumber == 0;
     }
 
     /**
      * When the user last swapped, or null if they never have. Breaks leaderboard ties. Not
-     * {@link #getLastSwapAt}, which is also null after pre-season swaps, to keep the first
-     * in-season swap free.
+     * {@link #getLastSwapAt}, which is null on older rows whose pre-season swaps are only in the
+     * history.
      */
     public Instant latestSwapAt() {
         return Stream.concat(
@@ -170,7 +168,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         if (!isPreSeasonRegistration()) {
             throw new IllegalStateException("Prediction " + getId() + " is not a pre-season registration");
         }
-        boolean hadSwaps = swaps.stream().anyMatch(s -> !s.getChanges().isEmpty());
+        boolean hadSwaps = latestSwapAt() != null;
         atRoundNumber = round;
         currentRankings = rankings;
         changes.forEach(change -> addSwap(round, change));

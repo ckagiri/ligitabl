@@ -9,6 +9,9 @@ public sealed interface CreatePredictionError {
 
     record SeasonInSetupMode() implements CreatePredictionError {}
 
+    /** Neither pre-season nor in play. */
+    record SeasonNotOpen() implements CreatePredictionError {}
+
     record AlreadyJoined(UUID existingPredictionId) implements CreatePredictionError {}
 
     record TooManySwaps(int provided, int max) implements CreatePredictionError {}

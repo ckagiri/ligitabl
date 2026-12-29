@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,6 +37,7 @@ import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.domain.league.SeasonState;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
@@ -476,9 +478,44 @@ class CreatePredictionUseCaseTest {
                 .save(argThat(p -> p.getAtRoundNumber() == 0
                         && p.getInitialRankings() != null
                         && p.getInitialRankings().equals(p.getCurrentRankings())
-                        && p.getSwaps().size() == 1
-                        && p.getSwaps().get(0).getRound() == 0
-                        && p.getSwaps().get(0).getChanges().size() == 1));
+                        && p.getSwaps().isEmpty()
+                        && now.equals(p.getLastSwapAt())));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = SeasonState.class,
+            names = {"OFF_SEASON", "INACTIVE"})
+    void shouldReject_whenSeasonIsNeitherPreSeasonNorInPlay(SeasonState state) {
+        // Predictions open later and pre-season never opened: before the start date that is the
+        // off-season, after it nothing applies.
+        season = season.toBuilder()
+                .predictionsOpenAt(atNow().plusDays(30))
+                .startDate(atNow().toLocalDate().plusDays(state == SeasonState.OFF_SEASON ? 1 : -1))
+                .build();
+        assertThat(season.getSeasonState(now)).isEqualTo(state);
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
+
+        var result = useCase.execute(userId, singleSwap("LIV", "ARS"));
+
+        assertThat(result.getLeft()).isInstanceOf(CreatePredictionError.SeasonNotOpen.class);
+        verify(predictionRepo, never()).save(any());
+        verify(entryRepo, never()).save(any());
+    }
+
+    @Test
+    void newJoin_withoutSwaps_recordsNoSwapHistory() {
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
+        when(predictionRepo.findByUserAndSeason(userId, season.getId())).thenReturn(Optional.empty());
+        when(roundRepo.findById(season.getCurrentRoundId())).thenReturn(Optional.of(round));
+        when(matchRepo.findByRoundId(round.getId())).thenReturn(List.of());
+        when(contestRepo.findById(season.getMainContestId())).thenReturn(Optional.of(defaultContest));
+        when(predictionRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(entryRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        useCase.execute(userId, multiSwap(List.of()));
+
+        verify(predictionRepo).save(argThat(p -> p.getSwaps().isEmpty() && p.getLastSwapAt() == null));
     }
 
     @Test
@@ -842,9 +879,7 @@ class CreatePredictionUseCaseTest {
         assertThat(saved.getLastSwapAt())
                 .as("no swaps used, so the first-swap bonus survives")
                 .isNull();
-        assertThat(saved.getSwaps()).hasSize(1);
-        assertThat(saved.getSwaps().get(0).getRound()).isZero();
-        assertThat(saved.getSwaps().get(0).getChanges()).isEmpty();
+        assertThat(saved.getSwaps()).isEmpty();
 
         ArgumentCaptor<Entry> entryCaptor = ArgumentCaptor.forClass(Entry.class);
         verify(entryRepo).save(entryCaptor.capture());

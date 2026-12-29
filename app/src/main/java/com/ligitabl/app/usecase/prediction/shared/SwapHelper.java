@@ -113,11 +113,13 @@ public class SwapHelper {
     }
 
     public Set<String> resolveValidCodes(Season season, SeasonPrediction prediction) {
-        List<TeamRank> initialRankings =
-                season.getInitialRankings() != null ? season.getInitialRankings() : prediction.getInitialRankings();
-        return initialRankings == null
+        List<TeamRank> rankings = season.getInitialRankings();
+        if (rankings == null && prediction != null) {
+            rankings = prediction.getCurrentRankings();
+        }
+        return rankings == null
                 ? Set.of()
-                : initialRankings.stream().map(TeamRank::getCode).collect(Collectors.toSet());
+                : rankings.stream().map(TeamRank::getCode).collect(Collectors.toSet());
     }
 
     /** Checks the codes are two different teams in the season and the prediction. Swaps only permute positions, so a batch can check every pair up front. */

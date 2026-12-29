@@ -100,13 +100,13 @@ A debug panel dumping all flags is available via `?debug=1`.
 The pre-season "easter egg": during `PRE_SEASON`, a user with no prediction can register their table early.
 
 - `CreatePredictionUseCase` resolves one of three join plans: `NewJoin` (in-play), `NewPreSeasonRegistration` (pre-season, no existing prediction), `MergePreSeasonRegistration` (in-play, round-0 row exists).
-- A registration is a `SeasonPrediction` with **`atRoundNumber == 0`** (`isPreSeasonRegistration()`) plus a contest `Entry` with `joinedAtRound = 0`. `initialRankings` is set as the permanent pre-registered marker. Confirmation: "You're registered! Your table is set for when predictions open."
+- A registration is a `SeasonPrediction` with **`atRoundNumber == 0`** (`isPreSeasonRegistration()`) plus a contest `Entry` with `joinedAtRound = 0`. `initialRankings` is set as the permanent pre-registered marker, but the page, the public view and the share text all read `currentRankings`. Confirmation: "You're registered! Your table is set for when predictions open."
 - Up to **5 swaps** at registration; `lastSwapAt` stays null iff zero swaps were used.
-- Registration/join is rejected when the season is completed or in setup mode.
+- Registration/join is rejected when the season is completed, in setup mode, or neither in pre-season nor in play (`SeasonNotOpen`).
 
 **Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `atRoundNumber` forward), so a registration — merged or not — is snapshotted (`currentRankings`) and fully scored from the first finalized round. If the user never returns, their pre-season table simply plays as-is.
 
-**The easter egg is the swap cost.** Registration swaps are stored as a `RoundSwap` with `round = 0`; `FinalizeRoundUseCase.countSwapsInRound` only counts swaps whose `round == roundPosition` (always ≥ 1), so round-0 swaps never enter any `RoundResult.swapCount` — and the leaderboard tiebreaks on total swaps ascending. Net effect: up to 5 swaps to author your *own* starting table (instead of the season's default initial rankings), never counted against you.
+**The easter egg is the swap cost.** Registration swaps aren't recorded in the swap history, so they never enter any `RoundResult.swapCount`. They do set `lastSwapAt`, which spends the free first swap at merge and ranks the user as having swapped in a leaderboard tie. Older registrations recorded these swaps under `round = 0` and left `lastSwapAt` null; `SeasonPrediction.latestSwapAt()` reads both. Net effect: up to 5 swaps to author your *own* starting table instead of the season's default initial rankings.
 
 **Merge**: once `isInPlay`, the user's next submit finds the round-0 row and merges it in place — real `atRoundNumber` set, `openingCommittedRound = atRoundNumber`, additional swaps applied on top of the registration snapshot, and `lastSwapAt = now` iff registration had swaps or swaps were used at merge (which is what spends the next-swap bonus).
 

@@ -166,7 +166,7 @@ class GetPublicPredictionUseCaseTest {
     }
 
     @Test
-    void preSeasonRegistration_rendersInitialRankingsAgainstBaseline_withZeroDelta() {
+    void preSeasonRegistration_rendersCurrentRankingsAgainstBaseline_withZeroDelta() {
         Season season = createSeason(20);
         Round round = createRound(1, false);
         SeasonPrediction prediction = SeasonPrediction.builder()
@@ -174,7 +174,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .initialRankings(baselineRankings)
+                .initialRankings(null)
                 .atRoundNumber(0)
                 .build();
 
