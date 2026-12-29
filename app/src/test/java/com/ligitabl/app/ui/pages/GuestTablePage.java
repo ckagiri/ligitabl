@@ -13,7 +13,7 @@ import com.microsoft.playwright.assertions.LocatorAssertions.ContainsTextOptions
 public class GuestTablePage extends BasePage {
 
     GuestTablePage(Page page) {
-        super(page);
+        super(page, "#prediction-page");
     }
 
     public GuestTablePage open() {

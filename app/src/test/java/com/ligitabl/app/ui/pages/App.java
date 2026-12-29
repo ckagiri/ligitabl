@@ -30,4 +30,8 @@ public class App {
     public GuestTablePage guestTable() {
         return new GuestTablePage(page);
     }
+
+    public LeaderboardPage leaderboard() {
+        return new LeaderboardPage(page);
+    }
 }
