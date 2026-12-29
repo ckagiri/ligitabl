@@ -47,13 +47,13 @@ class SegmentMenuUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("one sprint: the menu only names it, and there are no shortcuts")
+    @DisplayName("one sprint: its name as text, with no menu or shortcuts")
     void oneSprint() {
         ContestPage contest = open(contestOfBoth().withWindow("S4").build());
 
         contest.assertShowing("Sprint 4", SPRINT_4);
         contest.shortcuts().assertNone();
-        contest.menu().open().assertItems("Sprint 4");
+        contest.menu().assertNoButton();
     }
 
     @Test

@@ -72,6 +72,18 @@ class ContestRenewalCalculatorTest {
     }
 
     @Test
+    void defaultTo_s2ToS4_threeSprints_roundsUpToS8() {
+        assertThat(ContestRenewalCalculator.resolveDefaultTo(s("S2"), s("S4"), s("S5"), phases))
+                .isEqualTo(s("S8"));
+    }
+
+    @Test
+    void defaultTo_singleSprint_s1ToS1_givesS2() {
+        assertThat(ContestRenewalCalculator.resolveDefaultTo(s("S1"), s("S1"), s("S2"), phases))
+                .isEqualTo(s("S2"));
+    }
+
+    @Test
     void defaultTo_singleSprint_s4ToS4_givesS5() {
         RoundSpan from =
                 ContestRenewalCalculator.resolveRenewalFrom(s("S4"), phases).orElseThrow();
@@ -104,6 +116,12 @@ class ContestRenewalCalculatorTest {
     }
 
     // ---- Valid TO options ----
+
+    @Test
+    void validToOptions_fromS2_areS2S4S6S8() {
+        assertThat(ContestRenewalCalculator.resolveValidToOptions(s("S2"), phases))
+                .containsExactly(s("S2"), s("S4"), s("S6"), s("S8"));
+    }
 
     @Test
     void validToOptions_fromS3_areS3S4S6S8() {

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.mockito.quality.Strictness;
 
 import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.league.Competition;
+import com.ligitabl.model.domain.league.CompetitionPhaseFixtures;
 import com.ligitabl.model.domain.league.CompetitionSlug;
 import com.ligitabl.model.domain.league.PhaseType;
 import com.ligitabl.model.domain.league.RoundSpan;
@@ -173,6 +175,17 @@ class SegmentTreeBuilderTest {
         assertThat(q2.children()).hasSize(2);
     }
 
+    @Test
+    void startsPartwayThroughAQuarter_sprintSitsUnderOverall() {
+        competition = competition.toBuilder()
+                .phases(CompetitionPhaseFixtures.phases())
+                .build();
+        stubNoRanks();
+
+        assertThat(outline(contest(5, 38))).containsExactly("overall", "S2", "Q2[S3, S4]", "Q3[S5, S6]", "Q4[S7, S8]");
+        assertThat(outline(contest(5, 19))).containsExactly("overall", "S2", "Q2[S3, S4]");
+    }
+
     // ─── Status derivation ────────────────────────────────────────────────────
 
     @Test
@@ -259,6 +272,17 @@ class SegmentTreeBuilderTest {
     }
 
     @Test
+    void startsPartwayThroughAQuarter_atMostThreeRankCalls() {
+        Contest contest = contest(6, 20); // S2, then Q2
+        stubRank(7);
+
+        builder.build(contest, competition, userId, 12); // Overall, Q2 and S3 are LIVE
+
+        verify(leaderboardRepo, times(3))
+                .computeLeaderboard(any(), any(), anyInt(), anyInt(), any(), anyInt(), anyInt(), anyBoolean());
+    }
+
+    @Test
     void rankBelowOrEqualTen_isTopTenTrue() {
         Contest contest = contest(16, 20);
         stubRank(10);
@@ -325,6 +349,20 @@ class SegmentTreeBuilderTest {
                 .fromRoundPosition(from)
                 .toRoundPosition(to)
                 .build();
+    }
+
+    /** The root's id, then each child with its own children: {@code "Q2[S3, S4]"}. */
+    private List<String> outline(Contest contest) {
+        SegmentNodeDto root = builder.build(contest, competition, userId, contest.getFromRoundPosition())
+                .get(0);
+        Stream<String> children = root.children().stream()
+                .map(child -> child.children().isEmpty()
+                        ? child.id()
+                        : child.id()
+                                + child.children().stream()
+                                        .map(SegmentNodeDto::id)
+                                        .toList());
+        return Stream.concat(Stream.of(root.id()), children).toList();
     }
 
     private void stubNoRanks() {

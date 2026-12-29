@@ -170,8 +170,7 @@ public class GetPrivateContestUseCase {
     // The preferred level's current segment; a level this contest lacks falls back to the current sprint.
     private RoundSpan defaultSegment(
             Contest contest, Competition competition, SegmentLevel preferredLevel, int effectivePosition) {
-        // Matches SegmentTreeBuilder: only a contest spanning several quarters has an Overall node.
-        if (preferredLevel == SegmentLevel.OVERALL && quartersInWindow(contest, competition) > 1) {
+        if (preferredLevel == SegmentLevel.OVERALL && hasOverall(contest, competition)) {
             return overallSpan(contest);
         }
         if (preferredLevel == SegmentLevel.QUARTER) {
@@ -181,13 +180,12 @@ public class GetPrivateContestUseCase {
         return contestSupport.findCurrentSprint(contest, competition, effectivePosition);
     }
 
-    private static long quartersInWindow(Contest contest, Competition competition) {
+    /** Matches SegmentTreeBuilder: a contest of exactly one sprint or quarter has no Overall node. */
+    private static boolean hasOverall(Contest contest, Competition competition) {
         List<RoundSpan> phases =
                 competition != null && competition.getPhases() != null ? competition.getPhases() : List.of();
-        return phases.stream()
-                .filter(p -> p.getType() == PhaseType.QUARTER)
-                .filter(p -> p.getFrom() >= contest.getFromRoundPosition() && p.getTo() <= contest.getToRoundPosition())
-                .count();
+        return PhaseRules.sprintOrQuarterSpanning(phases, contest.getFromRoundPosition(), contest.getToRoundPosition())
+                .isEmpty();
     }
 
     private static RoundSpan overallSpan(Contest contest) {
