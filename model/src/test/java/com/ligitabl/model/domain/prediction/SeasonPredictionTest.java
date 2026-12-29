@@ -52,7 +52,7 @@ class SeasonPredictionTest {
     }
 
     @Test
-    void latestSwapCountsPreSeasonSwaps() {
+    void latestSwapCountsPreSeasonSwapsKeptOnlyInTheHistory() {
         SeasonPrediction neverSwapped = prediction(0, 0, null);
         SeasonPrediction swappedInPreSeason = prediction(0, 0, null);
         swappedInPreSeason.addSwap(0, new SwapChange(NOW, "AAA:1→2", "BBB:2→1"));
@@ -171,6 +171,16 @@ class SeasonPredictionTest {
 
     @Test
     void mergeSpendsTheFirstSwapWhenThePreSeasonRowHadSwaps() {
+        SeasonPrediction prediction = prediction(0, 0, NOW.minus(Duration.ofDays(30)));
+
+        prediction.mergePreSeason(N, rankings(), List.of(), NOW);
+
+        assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
+        assertThat(prediction.getSwaps()).isEmpty();
+    }
+
+    @Test
+    void mergeSpendsTheFirstSwapWhenPreSeasonSwapsAreOnlyInTheHistory() {
         SeasonPrediction prediction = prediction(0, 0, null);
         prediction.addSwap(0, new SwapChange(NOW.minus(Duration.ofDays(30)), "ARS:1→2", "LIV:2→1"));
 

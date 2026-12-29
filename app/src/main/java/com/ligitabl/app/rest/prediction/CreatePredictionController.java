@@ -72,6 +72,11 @@ public class CreatePredictionController {
                             "error", "SEASON_IN_SETUP_MODE",
                             "message", "Season is being reconfigured. Please try again shortly."));
 
+            case CreatePredictionError.SeasonNotOpen __ -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", "SEASON_NOT_OPEN",
+                            "message", "Predictions aren't open yet"));
+
             case CreatePredictionError.AlreadyJoined e -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "error", "ALREADY_JOINED",

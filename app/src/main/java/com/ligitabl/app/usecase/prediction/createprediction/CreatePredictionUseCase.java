@@ -20,9 +20,9 @@ import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.domain.league.SeasonState;
 import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
-import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.SwapChange;
 import com.ligitabl.model.repo.*;
@@ -106,7 +106,7 @@ public class CreatePredictionUseCase {
                         () -> determineAtRoundNumber(ctx.season())));
     }
 
-    // Rejects unless the active season is joinable: not completed, not in setup mode.
+    // Rejects unless the active season is joinable: pre-season or in play, and not in setup mode.
     private Either<CreatePredictionError, Season> getCurrentSeason() {
         return seasonRepo
                 .findActiveSeason(competitionDefaults.defaultCompetitionSlug())
@@ -118,6 +118,10 @@ public class CreatePredictionUseCase {
                     }
                     if (season.isInSetupMode()) {
                         return Either.left(new CreatePredictionError.SeasonInSetupMode());
+                    }
+                    SeasonState state = season.getSeasonState(clock.instant());
+                    if (state != SeasonState.PRE_SEASON && state != SeasonState.IN_PLAY) {
+                        return Either.left(new CreatePredictionError.SeasonNotOpen());
                     }
                     return Either.right(season);
                 });
@@ -143,10 +147,7 @@ public class CreatePredictionUseCase {
 
     private Either<CreatePredictionError, JoinPlan> resolveExistingPrediction(
             Season season, SeasonPrediction existing) {
-        boolean isPreSeasonRegistrationRow = existing.getAtRoundNumber() == ROUND_ZERO;
-        boolean predictionsNowOpen = season.isInPlay(clock.instant());
-
-        if (isPreSeasonRegistrationRow && predictionsNowOpen) {
+        if (existing.isPreSeasonRegistration() && season.isInPlay(clock.instant())) {
             return Either.right(new JoinPlan.MergePreSeasonRegistration(existing));
         }
         return Either.left(new CreatePredictionError.AlreadyJoined(existing.getId()));
@@ -288,7 +289,6 @@ public class CreatePredictionUseCase {
                 .userId(userId)
                 .seasonId(season.getId())
                 .currentRankings(swapResult.rankings())
-                .swaps(new ArrayList<>(List.of(new RoundSwap(atRoundNumber, swapResult.changes()))))
                 .lastSwapAt(request.swaps().isEmpty() ? null : now) // bonus only if no swaps used at signup
                 .atRoundNumber(atRoundNumber)
                 // The commitment belongs to the round the user starts playing. Joining a locked
@@ -296,6 +296,7 @@ public class CreatePredictionUseCase {
                 // cooldown there, not an opening swap.
                 .openingCommittedRound(atRoundNumber)
                 .build();
+        swapResult.changes().forEach(change -> prediction.addSwap(atRoundNumber, change));
 
         SeasonPrediction savedPrediction = predictionRepo.save(prediction);
         log.info("Created prediction {} for user {} at round {}", savedPrediction.getId(), userId, atRoundNumber);
@@ -318,8 +319,8 @@ public class CreatePredictionUseCase {
     }
 
     // The one-time 0-5 swap shot, stored at atRoundNumber=0. The prediction is scored once rounds
-    // finalize, but its swaps are recorded under round 0, which countSwapsInRound (round >= 1)
-    // never counts into a RoundResult.swapCount.
+    // finalize. Its swaps aren't recorded in the history, so they never count in a round;
+    // lastSwapAt is what remembers them, for the free first swap and for leaderboard ties.
     private Either<CreatePredictionError, CreatePredictionResult> registerPreSeason(
             UUID userId, Season season, Contest mainContest, CreatePredictionCommand request) {
         Instant now = clock.instant();
@@ -330,8 +331,7 @@ public class CreatePredictionUseCase {
                 .seasonId(season.getId())
                 .initialRankings(swapResult.rankings()) // permanent marker: this user pre-registered
                 .currentRankings(swapResult.rankings())
-                .swaps(new ArrayList<>(List.of(new RoundSwap(ROUND_ZERO, swapResult.changes()))))
-                .lastSwapAt(null)
+                .lastSwapAt(request.swaps().isEmpty() ? null : now)
                 .atRoundNumber(ROUND_ZERO)
                 .openingCommittedRound(ROUND_ZERO)
                 .build();

@@ -208,10 +208,7 @@
                   <td class="px-2 sm:px-6 py-3 text-sm">
                     <form th:if="${eng.eligibleForDelete()}" method="post"
                           th:action="@{/admin/users/{id}/delete(id=${u.id})}"
-                          th:attr="data-swaps=${eng.currentSeasonSwaps()}"
-                          onsubmit="return confirm(this.dataset.swaps > 0
-                            ? ('This user has ' + this.dataset.swaps + ' swap(s) in the current season but no history from prior seasons — delete?')
-                            : 'Delete this user? This cannot be undone.')">
+                          onsubmit="return confirm('Delete this user? This cannot be undone.')">
                       <input type="hidden" name="page" th:value="${currentPage}" />
                       <input type="hidden" name="size" th:value="${pageSize}" />
                       <button type="submit" title="Delete"

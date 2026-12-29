@@ -3,7 +3,6 @@ package com.ligitabl.app.ui.testdata;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -13,7 +12,6 @@ import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.TeamRank;
-import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -107,7 +105,6 @@ public class PredictionBuilder {
                 .seasonId(season.getId())
                 .initialRankings(preSeasonRegistration ? currentRankings : null)
                 .currentRankings(currentRankings)
-                .swaps(new ArrayList<>(List.of(new RoundSwap(atRound, new ArrayList<>()))))
                 .atRoundNumber(atRound)
                 .openingCommittedRound(openingCommittedRound != null ? openingCommittedRound : lastActiveRound)
                 .lastSwapAt(swappedAt)

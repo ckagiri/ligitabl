@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
@@ -29,6 +30,12 @@ public interface SeasonPredictionRepo {
 
     /** All-time total swap count per user, across every season. */
     Map<UUID, Integer> sumSwapCountsByUserIds(Collection<UUID> userIds);
+
+    /**
+     * Users who changed their table this season, including changes that record no swap. Misses
+     * older rows whose pre-season swaps are only in the history: check the swap count too.
+     */
+    Set<UUID> findActedUserIds(Collection<UUID> userIds, UUID seasonId);
 
     void deleteByUserId(UUID userId);
 }
