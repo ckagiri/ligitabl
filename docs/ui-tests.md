@@ -1,6 +1,6 @@
 # Browser Tests
 
-Playwright tests that drive `/my-table` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
+Playwright tests that drive `/my-table`, `/leaderboard`, `/rounds/{round}/matches`, `/contests/create` and `/contests/{id}` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
 
 ## Running them
 
@@ -28,7 +28,7 @@ Everything is in `app/src/test/java/com/ligitabl/app/ui/`.
 - `support/`: the `@UiTest` annotation, the browser lifecycle and the movable clock.
 - `testdata/`: builders that write test data through the app's own repos.
 - `pages/`: page objects, with the parts of a page in `components/`.
-- `mytable/`: the tests.
+- `mytable/`, `leaderboard/`, `matches/`, `contests/`: the tests, one package per area.
 
 ## Writing a test
 
@@ -45,8 +45,12 @@ myTable.banners().assertShowing(LOCKED);
 ```
 
 - `setXxx` sets one field and always wins. `withXxx` records an intent, and `build()` derives the fields it implies.
+- `a.roundResult()` scores a round from the player's table. `setTotalScore` sets the points instead, for a test that needs a particular leader.
+- `a.contest()` makes a private contest. `withWindow("S1", "S4")` takes sprint codes, and `withMember(player, 15)` sets the round they joined.
 - `clock.advance(...)` moves the app's time. A round locks at its first kickoff, so keep the open round's kickoffs later than the time you move to (`withFirstKickOffIn`).
 - `seasonProgress.advanceToNextRound(season)` moves on a season that already exists. `the.savedOrderFor(...)` reads back what was saved.
+
+A new page object passes `BasePage` a selector for its page's own content, which is what it waits on for Alpine to start.
 
 ## Rules
 

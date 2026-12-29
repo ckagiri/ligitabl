@@ -9,6 +9,9 @@ abstract class BasePage {
 
     protected final Page page;
 
+    /** Selector for the element that holds the page's own content, without the navbar. */
+    private final String root;
+
     protected void goTo(String path) {
         page.navigate(path);
         awaitAlpine();
@@ -21,7 +24,9 @@ abstract class BasePage {
 
     /** {@code x-cloak} hides content until Alpine starts, so without this "not shown" passes on a blank page. */
     protected void awaitAlpine() {
-        page.waitForFunction("() => window.Alpine && document.querySelector('#prediction-page')"
-                + " && !document.querySelector('#prediction-page [x-cloak]')");
+        page.waitForFunction(
+                "root => window.Alpine && document.querySelector(root)"
+                        + " && !document.querySelector(root + ' [x-cloak]')",
+                root);
     }
 }

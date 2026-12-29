@@ -89,7 +89,8 @@ public class CreateContestController {
             case CreatePrivateContestError.InvalidFromSprint e -> "The selected start sprint (" + e.sprintCode()
                     + ") has already ended or is locked.";
             case CreatePrivateContestError.InvalidToCombination e -> "Invalid contest window: " + e.fromCode() + " → "
-                    + e.toCode() + ". The end sprint must be in the same or a following quarter.";
+                    + e.toCode()
+                    + ". End it on the start sprint, or on the last sprint of that quarter or a later one.";
             case CreatePrivateContestError.MaxContestsReached e -> "You've reached the limit of " + e.max()
                     + " private contests.";
         };

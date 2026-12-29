@@ -45,6 +45,54 @@ class PhaseRulesTest {
         assertThat(PhaseRules.periodLabel(s("S1"), s("S8"), phases)).isEqualTo("FS");
     }
 
+    @Test
+    void periodLabel_startsPartwayThroughAQuarter_givesSprintRange() {
+        assertThat(PhaseRules.periodLabel(s("S2"), s("S8"), phases)).isEqualTo("S2-8");
+        assertThat(PhaseRules.periodLabel(s("S2"), s("S4"), phases)).isEqualTo("S2-4");
+        assertThat(PhaseRules.periodLabel(s("S6"), s("S8"), phases)).isEqualTo("S6-8");
+    }
+
+    // ---- isValidSprintWindow ----
+
+    @Test
+    void isValidSprintWindow_anySprintToALaterQuarterEnd() {
+        assertThat(endsFrom("S1")).containsExactly("S1", "S2", "S4", "S6", "S8");
+        assertThat(endsFrom("S2")).containsExactly("S2", "S4", "S6", "S8");
+        assertThat(endsFrom("S4")).containsExactly("S4", "S6", "S8");
+        assertThat(endsFrom("S6")).containsExactly("S6", "S8");
+        assertThat(endsFrom("S8")).containsExactly("S8");
+    }
+
+    // ---- sprintOrQuarterSpanning ----
+
+    @Test
+    void sprintOrQuarterSpanning_onlyAnExactMatch() {
+        assertThat(PhaseRules.sprintOrQuarterSpanning(phases, 5, 9)).contains(s("S2"));
+        assertThat(PhaseRules.sprintOrQuarterSpanning(phases, 10, 19)).contains(s("Q2"));
+        assertThat(PhaseRules.sprintOrQuarterSpanning(phases, 5, 19)).isEmpty();
+        assertThat(PhaseRules.sprintOrQuarterSpanning(phases, 1, 38)).isEmpty();
+    }
+
+    // ---- halvesOf ----
+
+    @Test
+    void halvesOf_fourQuarters_givesTwoQuartersEach() {
+        assertThat(PhaseRules.halvesOf(phases))
+                .containsExactly(half("H1", "Half 1", 1, 19), half("H2", "Half 2", 20, 38));
+    }
+
+    @Test
+    void halvesOf_twoQuarters_isEmpty() {
+        assertThat(PhaseRules.halvesOf(List.of(s("Q1"), s("Q2")))).isEmpty();
+    }
+
+    @Test
+    void halvesOf_oddNumberOfQuarters_isEmpty() {
+        assertThat(PhaseRules.halvesOf(
+                        List.of(s("Q1"), s("Q2"), s("Q3"), s("Q4"), span("Q5", PhaseType.QUARTER, 39, 46))))
+                .isEmpty();
+    }
+
     // ---- deriveWindowStatus ----
 
     @Test
@@ -160,6 +208,24 @@ class PhaseRulesTest {
                 List.of(span("Q1", PhaseType.QUARTER, 1, 9), span("FS", PhaseType.FULL_SEASON, 1, 38));
         assertThat(PhaseRules.resolvePhase(quarterOnly, null, 5)).isEqualTo(span("Q1", PhaseType.QUARTER, 1, 9));
         assertThat(PhaseRules.resolvePhase(quarterOnly, null, 20)).isEqualTo(span("FS", PhaseType.FULL_SEASON, 1, 38));
+    }
+
+    /** Every sprint that a contest starting at {@code from} may end on. */
+    private List<String> endsFrom(String from) {
+        return PhaseRules.sprintsOf(phases).stream()
+                .filter(to -> PhaseRules.isValidSprintWindow(s(from), to, phases))
+                .map(RoundSpan::getCode)
+                .toList();
+    }
+
+    private static RoundSpan half(String code, String name, int from, int to) {
+        return RoundSpan.builder()
+                .code(code)
+                .name(name)
+                .type(PhaseType.HALF)
+                .from(from)
+                .to(to)
+                .build();
     }
 
     private static RoundSpan span(String code, PhaseType type, int from, int to) {

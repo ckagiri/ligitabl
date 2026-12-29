@@ -9,9 +9,9 @@ import com.ligitabl.model.domain.league.RoundSpan;
 /**
  * Pure calculation of contest renewal windows: a renewed contest always starts the sprint
  * immediately after the original ends (no overlap), defaults to the same duration as the
- * original where it fits in the season (otherwise falls back to the end of FROM's quarter), and
- * exposes only quarter-aligned TO options. Takes a competition's phases and an original contest's
- * window; has no repo dependencies.
+ * original, rounded up to a quarter's end, where it fits in the season (otherwise falls back to
+ * the end of FROM's quarter), and exposes only quarter-aligned TO options. Takes a competition's
+ * phases and an original contest's window; has no repo dependencies.
  */
 public final class ContestRenewalCalculator {
 
@@ -89,18 +89,21 @@ public final class ContestRenewalCalculator {
     }
 
     /**
-     * Default TO — combined rule. Same duration as original if it fits within the season;
+     * Default TO — combined rule. A single sprint renews into a single sprint. Anything longer
+     * keeps its duration, rounded up to the end of a quarter, if that fits within the season;
      * otherwise falls back to the end of FROM's own quarter.
      */
     public static RoundSpan resolveDefaultTo(
             RoundSpan originalFrom, RoundSpan originalTo, RoundSpan from, List<RoundSpan> phases) {
+        if (isSingleSprint(originalFrom, originalTo)) return from;
+
         List<RoundSpan> sprints = PhaseRules.sprintsOf(phases);
         int duration = sprints.indexOf(originalTo) - sprints.indexOf(originalFrom) + 1;
         int fromIndex = sprints.indexOf(from);
         int sameDurationToIndex = fromIndex + duration - 1;
 
         if (sameDurationToIndex < sprints.size()) {
-            return sprints.get(sameDurationToIndex);
+            return PhaseRules.endOfQuarterContaining(sprints.get(sameDurationToIndex), phases);
         }
         return PhaseRules.endOfQuarterContaining(from, phases);
     }

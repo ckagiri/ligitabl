@@ -19,6 +19,12 @@ public class App {
         return this;
     }
 
+    /** A narrow phone. Call it before opening a page. */
+    public App onPhone() {
+        page.setViewportSize(360, 740);
+        return this;
+    }
+
     public Session session() {
         return session;
     }
@@ -27,7 +33,23 @@ public class App {
         return new MyTablePage(page);
     }
 
+    public MatchesPage matches() {
+        return new MatchesPage(page);
+    }
+
     public GuestTablePage guestTable() {
         return new GuestTablePage(page);
+    }
+
+    public LeaderboardPage leaderboard() {
+        return new LeaderboardPage(page);
+    }
+
+    public CreateContestPage createContest() {
+        return new CreateContestPage(page);
+    }
+
+    public ContestPage contest() {
+        return new ContestPage(page);
     }
 }

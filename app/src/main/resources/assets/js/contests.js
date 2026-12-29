@@ -17,32 +17,42 @@ function renderStructureHierarchy(sprints, quarters, from, to, abbreviate) {
     return sprintLine(from, abbreviate);
   }
 
-  const quarterCodes = [...new Set(inRange.map(s => s.quarterCode))];
+  // Quarters wholly in range group their sprints; a sprint outside them stands on its own.
+  const isWhole = code => sprints.every(s => s.quarterCode !== code || inRange.includes(s));
+  const groups = [];
+  inRange.forEach(sprint => {
+    const code = isWhole(sprint.quarterCode) ? sprint.quarterCode : null;
+    const last = groups[groups.length - 1];
+    if (code && last && last.quarterCode === code) last.sprints.push(sprint);
+    else groups.push({ quarterCode: code, sprints: [sprint] });
+  });
+  const quarterName = code => (quarters.find(q => q.code === code) || {}).name || code;
+  const branch = (items, pad) => items.map((item, i) => pad + (i < items.length - 1 ? '├── ' : '└── ') + item);
+  const sprintLines = group => group.sprints.map(s => sprintLine(s, abbreviate));
 
-  if (quarterCodes.length === 1) {
-    const qLabel = (quarters.find(q => q.code === quarterCodes[0]) || {}).name || quarterCodes[0];
-    const lines  = [qLabel];
-    inRange.forEach((sprint, i) => {
-      lines.push((i < inRange.length - 1 ? '├── ' : '└── ') + sprintLine(sprint, abbreviate));
-    });
-    return lines.join('\n');
+  if (groups.length === 1) {
+    return [quarterName(groups[0].quarterCode), ...branch(sprintLines(groups[0]), '')].join('\n');
   }
 
   const lines = ['Overall'];
-  quarterCodes.forEach((qCode, qIdx) => {
-    const isLastQ    = qIdx === quarterCodes.length - 1;
-    const qConnector = isLastQ ? '└── ' : '├── ';
-    const childPad   = isLastQ ? '    ' : '│   ';
-    const qLabel     = (quarters.find(q => q.code === qCode) || {}).name || qCode;
-    const qSprints   = inRange.filter(s => s.quarterCode === qCode);
-    lines.push(qConnector + qLabel);
-    qSprints.forEach((sprint, sIdx) => {
-      const isLastS    = sIdx === qSprints.length - 1;
-      const sConnector = isLastS ? '└── ' : '├── ';
-      lines.push(childPad + sConnector + sprintLine(sprint, abbreviate));
-    });
+  groups.forEach((group, i) => {
+    const isLast = i === groups.length - 1;
+    const connector = isLast ? '└── ' : '├── ';
+    if (!group.quarterCode) {
+      lines.push(connector + sprintLine(group.sprints[0], abbreviate));
+      return;
+    }
+    lines.push(connector + quarterName(group.quarterCode));
+    lines.push(...branch(sprintLines(group), isLast ? '    ' : '│   '));
   });
   return lines.join('\n');
+}
+
+function statusIcon(status) {
+  if (status === 'LIVE')     return '🟢';
+  if (status === 'FINISHED') return '🏁';
+  if (status === 'NEXT')     return '🎯';
+  return '⏳';
 }
 
 window.contestCreator = function () {
@@ -127,10 +137,7 @@ window.contestCreator = function () {
     isValidTo(sprint) {
       if (!this.selectedFrom) return false;
       if (sprint.code === this.selectedFrom.code) return true;
-      if (sprint.num <= this.selectedFrom.num) return false;
-      if (!this.selectedFrom.isQuarterStart) return false;
-      if (!sprint.isQuarterEnd) return false;
-      return true;
+      return sprint.num > this.selectedFrom.num && sprint.isQuarterEnd;
     },
 
     hasValidToInQuarter(quarterCode) {
@@ -140,6 +147,7 @@ window.contestCreator = function () {
     toSubLabel(sprint) {
       if (!this.selectedFrom) return '';
       if (sprint.code === this.selectedFrom.code) return 'Single sprint';
+      if (sprint === this.sprints[this.sprints.length - 1]) return 'Rest of the season';
       const q = this.quarters.find(q => q.code === sprint.quarterCode);
       return 'End of ' + (q ? q.name : '');
     },
@@ -324,11 +332,7 @@ window.contestDetail = function () {
 
     get currentIcon() {
       const node = this.currentNode;
-      if (!node) return '';
-      if (node.status === 'LIVE')     return '🟢';
-      if (node.status === 'FINISHED') return '🏁';
-      if (node.status === 'NEXT')     return '🎯';
-      return '⏳';
+      return node ? statusIcon(node.status) : '';
     },
 
     shortcuts() {
@@ -352,9 +356,10 @@ window.contestDetail = function () {
         ];
       }
 
-      // OVERALL
-      const q = preferredNode(root.children || []);
-      const s = q ? preferredNode(q.children || []) : null;
+      // OVERALL, whose current child is a quarter or a sprint on its own
+      const child = preferredNode(root.children || []);
+      const q = child && child.nodeType === 'QUARTER' ? child : null;
+      const s = q ? preferredNode(q.children || []) : child;
       return [
         { key: 'O', node: root },
         ...(q ? [{ key: 'Q', node: q }] : []),
@@ -391,15 +396,35 @@ window.contestDetail = function () {
         const highlight  = node.status === 'LIVE' ? 'border-l-4 border-green-500 bg-green-50' : '';
         const statusText = this.getStatusText(node);
         html += `
-          <div class="px-4 py-3 cursor-pointer hover:bg-gray-50 ${highlight}"
+          <div data-testid="segment-pick" data-segment="${node.id}"
+               class="px-4 py-3 cursor-pointer hover:bg-gray-50 ${highlight}"
                onclick="window.leagueApp.selectSegment('${node.id}')">
             <div class="flex items-center gap-2 mb-0.5">
               <span class="text-base">🏆</span>
-              <span class="text-sm font-medium text-gray-900">${node.label}</span>
+              <span data-testid="segment-label" class="text-sm font-medium text-gray-900">${node.label}</span>
               ${isSelected ? '<span class="text-indigo-600 ml-auto text-sm">✓</span>' : ''}
             </div>
             <div class="text-xs text-gray-500">${node.gwLabel}${node.dateLabel ? ' · ' + node.dateLabel : ''}</div>
             ${statusText ? `<div class="text-xs mt-0.5 text-green-700 font-medium">${statusText}</div>` : ''}
+          </div>`;
+      };
+
+      // A sprint directly under Overall: nothing to expand, so the whole row opens its board.
+      const renderLooseSprint = (node) => {
+        const isSelected = node.id === this.activeSegment;
+        const isLive     = node.status === 'LIVE';
+        const statusText = this.getStatusText(node);
+        html += `
+          <div data-testid="segment-pick" data-segment="${node.id}"
+               class="px-4 py-3 cursor-pointer hover:bg-gray-50 ${isLive ? 'border-l-4 border-green-500 bg-green-50' : ''}"
+               onclick="window.leagueApp.selectSegment('${node.id}')">
+            <div class="flex items-center gap-2 mb-0.5">
+              <span class="text-base">${statusIcon(node.status)}</span>
+              <span data-testid="segment-label" class="text-sm font-medium text-gray-900">${node.label}</span>
+              ${isSelected ? '<span class="text-indigo-600 ml-auto text-sm">✓</span>' : ''}
+            </div>
+            <div class="text-xs text-gray-500">${node.gwLabel}${node.dateLabel ? ' · ' + node.dateLabel : ''}</div>
+            ${statusText ? `<div class="text-xs mt-0.5 ${isLive ? 'text-green-700 font-medium' : 'text-gray-400'}">${statusText}</div>` : ''}
           </div>`;
       };
 
@@ -409,7 +434,7 @@ window.contestDetail = function () {
         const highlight   = node.status === 'LIVE' ? 'border-l-4 border-green-500 bg-green-50' : '';
         const statusText  = this.getStatusText(node);
         const isSelected  = node.id === this.activeSegment;
-        const icon        = node.status === 'LIVE' ? '🟢' : node.status === 'FINISHED' ? '🏁' : node.status === 'NEXT' ? '🎯' : '⏳';
+        const icon        = statusIcon(node.status);
         const sprintCount = hasChildren ? node.children.length : 0;
         const sprintHint  = (!isExpanded && hasChildren)
           ? `<span class="ml-auto text-xs text-gray-400 font-normal">${sprintCount} sprint${sprintCount !== 1 ? 's' : ''}</span>` : '';
@@ -437,11 +462,12 @@ window.contestDetail = function () {
             const sprintStatus    = this.getStatusText(sprint);
             const sprintIcon      = sprint.status === 'LIVE' ? '🟢' : sprint.status === 'NEXT' ? '🎯' : '🏁';
             sprintsHtml += `
-              <div class="border-l-2 border-gray-200 ml-4 pl-3 py-1.5 rounded ${sprintHighlight} ${clickable ? 'cursor-pointer hover:bg-gray-50' : 'opacity-50'}"
+              <div data-testid="segment-pick" data-segment="${sprint.id}"
+                   class="border-l-2 border-gray-200 ml-4 pl-3 py-1.5 rounded ${sprintHighlight} ${clickable ? 'cursor-pointer hover:bg-gray-50' : 'opacity-50'}"
                    ${clickable ? `onclick="event.stopPropagation(); window.leagueApp.selectSegment('${sprint.id}')"` : ''}>
                 <div class="flex items-center gap-1.5 mb-0.5">
                   <span class="text-sm">${sprintIcon}</span>
-                  <span class="text-sm font-medium text-gray-800">${sprint.label}</span>
+                  <span data-testid="segment-label" class="text-sm font-medium text-gray-800">${sprint.label}</span>
                   ${sprintSelected ? '<span class="text-indigo-600 ml-auto text-sm">✓</span>' : ''}
                 </div>
                 <div class="text-xs text-gray-400">${sprint.gwLabel}${sprint.dateLabel ? ' · ' + sprint.dateLabel : ''}</div>
@@ -454,15 +480,17 @@ window.contestDetail = function () {
         html += `
           <div class="${highlight}">
             <div class="px-4 pt-3 ${isExpanded ? 'pb-2' : 'pb-0'}">
-              <div class="flex items-center gap-2 mb-0.5 cursor-pointer select-none"
+              <div data-testid="segment-toggle" data-segment="${node.id}"
+                   class="flex items-center gap-2 mb-0.5 cursor-pointer select-none"
                    onclick="event.stopPropagation(); window.leagueApp.toggleQuarter('${node.id}')">
                 ${chevron}
                 <span class="text-base">${icon}</span>
-                <span class="text-sm font-medium text-gray-900">${node.label}</span>
+                <span data-testid="segment-label" class="text-sm font-medium text-gray-900">${node.label}</span>
                 ${isSelected && !sprintHint ? '<span class="text-indigo-600 ml-auto text-sm">✓</span>' : ''}
                 ${sprintHint}
               </div>
-              <div class="pb-2.5 cursor-pointer rounded hover:bg-gray-50"
+              <div data-testid="segment-pick" data-segment="${node.id}"
+                   class="pb-2.5 cursor-pointer rounded hover:bg-gray-50"
                    onclick="window.leagueApp.selectSegment('${node.id}')">
                 <div class="text-xs text-gray-500">${node.gwLabel}${node.dateLabel ? ' · ' + node.dateLabel : ''}</div>
                 ${statusText ? `<div class="text-xs mt-0.5 ${node.status === 'LIVE' ? 'text-green-700 font-medium' : 'text-gray-400'}">${statusText}</div>` : ''}
@@ -472,24 +500,23 @@ window.contestDetail = function () {
           </div>`;
       };
 
-      if (root.nodeType === 'SPRINT') {
-        // Single sprint — nothing to navigate, dropdown is empty
-        html += `<div class="px-3 py-2 text-xs text-gray-500">${root.label}</div>`;
-      } else if (root.nodeType === 'QUARTER') {
+      const renderChild = (node) => node.nodeType === 'QUARTER' ? renderQuarter(node) : renderLooseSprint(node);
+
+      if (root.nodeType === 'QUARTER') {
         renderQuarter(root);
       } else {
         // OVERALL
         renderSeason(root);
         if (root.children && root.children.length > 0) {
-          const active   = root.children.filter(q => q.status === 'LIVE' || q.status === 'NEXT');
-          const upcoming = root.children.filter(q => q.status === 'FUTURE');
-          const past     = root.children.filter(q => q.status === 'FINISHED').reverse();
-          [...active, ...upcoming].forEach(q => renderQuarter(q));
+          const active   = root.children.filter(n => n.status === 'LIVE' || n.status === 'NEXT');
+          const upcoming = root.children.filter(n => n.status === 'FUTURE');
+          const past     = root.children.filter(n => n.status === 'FINISHED').reverse();
+          [...active, ...upcoming].forEach(renderChild);
           if (past.length > 0) {
             html += `<div class="px-4 py-2 bg-gray-50 border-t border-gray-200">
               <span class="text-xs font-semibold text-gray-400 uppercase tracking-wide">Past</span>
             </div>`;
-            past.forEach(q => renderQuarter(q));
+            past.forEach(renderChild);
           }
         }
       }

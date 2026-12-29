@@ -3,11 +3,12 @@ package com.ligitabl.app.usecase.contest.shared;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -33,11 +34,12 @@ public class SegmentTreeBuilder {
     /**
      * Builds a segment tree for the contest's round window.
      *
-     * Single-sprint  → root IS the sprint (no children).
-     * Single-quarter → root IS the quarter; sprints are direct children.
-     * Multi-quarter  → root "Overall" → quarters → sprints.
+     * Exactly one sprint  → root IS the sprint (no children).
+     * Exactly one quarter → root IS the quarter; sprints are direct children.
+     * Anything else       → root "Overall" → quarters → sprints. A sprint whose quarter isn't
+     *                       wholly in the window sits directly under "Overall".
      *
-     * Rank is computed for at most 3 nodes: root, current quarter, current sprint.
+     * Only live nodes are ranked, so at most 3: root, current quarter, current sprint.
      */
     public List<SegmentNodeDto> build(Contest contest, Competition competition, UUID userId, int currentPosition) {
 
@@ -49,109 +51,48 @@ public class SegmentTreeBuilder {
         int from = contest.getFromRoundPosition();
         int to = contest.getToRoundPosition();
 
-        List<RoundSpan> sprints = phases.stream()
-                .filter(p -> p.getType() == PhaseType.SPRINT)
-                .filter(p -> p.getFrom() >= from && p.getTo() <= to)
-                .sorted(Comparator.comparingInt(RoundSpan::getFrom))
-                .toList();
-
+        List<RoundSpan> sprints = within(from, to, PhaseRules.sprintsOf(phases));
         if (sprints.isEmpty()) return List.of();
 
-        if (sprints.size() == 1) {
-            RoundSpan sprint = sprints.get(0);
-            Integer rank = isLive(sprint, currentPosition)
-                    ? computeRank(contest, sprint.getFrom(), sprint.getTo(), userId)
-                    : null;
-            return List.of(buildNode(
-                    sprint.getCode(), sprint.getName(), sprint, currentPosition, dateRanges, rank, List.of()));
+        Function<RoundSpan, SegmentNodeDto> sprintNode =
+                sprint -> buildNode(contest, sprint, userId, currentPosition, dateRanges, List.of());
+        Function<RoundSpan, SegmentNodeDto> quarterNode = quarter -> buildNode(
+                contest,
+                quarter,
+                userId,
+                currentPosition,
+                dateRanges,
+                within(quarter.getFrom(), quarter.getTo(), sprints).stream()
+                        .map(sprintNode)
+                        .toList());
+
+        RoundSpan only = PhaseRules.sprintOrQuarterSpanning(phases, from, to).orElse(null);
+        if (only != null) {
+            return List.of((only.getType() == PhaseType.SPRINT ? sprintNode : quarterNode).apply(only));
         }
 
-        // QUARTER phases whose full range lies within the contest window
-        List<RoundSpan> quarters = phases.stream()
-                .filter(p -> p.getType() == PhaseType.QUARTER)
-                .filter(p -> p.getFrom() >= from && p.getTo() <= to)
+        List<RoundSpan> quarters = within(from, to, PhaseRules.quartersOf(phases));
+        Stream<RoundSpan> looseSprints = sprints.stream()
+                .filter(s -> quarters.stream().noneMatch(q -> q.getFrom() <= s.getFrom() && s.getTo() <= q.getTo()));
+        List<SegmentNodeDto> children = Stream.concat(quarters.stream(), looseSprints)
                 .sorted(Comparator.comparingInt(RoundSpan::getFrom))
+                .map(p -> (p.getType() == PhaseType.SPRINT ? sprintNode : quarterNode).apply(p))
                 .toList();
 
-        // Compute current-sprint rank (used by both single-quarter and multi-quarter paths)
-        RoundSpan currentSprintPhase = PhaseRules.phaseOfTypeContaining(phases, PhaseType.SPRINT, currentPosition)
-                .orElse(null);
-        Map<String, Integer> sprintRanks = new HashMap<>();
-        if (currentSprintPhase != null && currentSprintPhase.getFrom() >= from && currentSprintPhase.getTo() <= to) {
-            Integer rank = computeRank(contest, currentSprintPhase.getFrom(), currentSprintPhase.getTo(), userId);
-            sprintRanks.put(currentSprintPhase.getCode(), rank);
-        }
-
-        if (quarters.size() == 1) {
-            // Single-quarter: root IS the quarter; sprints are direct children (at most 2 rank calls)
-            RoundSpan quarter = quarters.get(0);
-            Integer quarterRank = isLive(quarter, currentPosition)
-                    ? computeRank(contest, quarter.getFrom(), quarter.getTo(), userId)
-                    : null;
-            List<SegmentNodeDto> sprintNodes = sprints.stream()
-                    .map(s -> buildNode(
-                            s.getCode(),
-                            s.getName(),
-                            s,
-                            currentPosition,
-                            dateRanges,
-                            sprintRanks.get(s.getCode()),
-                            List.of()))
-                    .toList();
-            return List.of(buildNode(
-                    quarter.getCode(),
-                    quarter.getName(),
-                    quarter,
-                    currentPosition,
-                    dateRanges,
-                    quarterRank,
-                    sprintNodes));
-        }
-
-        // Multi-quarter: root "Overall" + at most 2 more rank calls
         RoundSpan contestWindow = RoundSpan.builder()
                 .code("overall")
                 .name("Overall")
                 .from(from)
                 .to(to)
                 .build();
-        Integer rootRank = isLive(contestWindow, currentPosition) ? computeRank(contest, from, to, userId) : null;
+        return List.of(buildNode(contest, contestWindow, userId, currentPosition, dateRanges, children));
+    }
 
-        RoundSpan currentQuarterPhase = PhaseRules.phaseOfTypeContaining(phases, PhaseType.QUARTER, currentPosition)
-                .orElse(null);
-        Map<String, Integer> quarterRanks = new HashMap<>();
-        if (currentQuarterPhase != null && currentQuarterPhase.getFrom() >= from && currentQuarterPhase.getTo() <= to) {
-            Integer rank = computeRank(contest, currentQuarterPhase.getFrom(), currentQuarterPhase.getTo(), userId);
-            quarterRanks.put(currentQuarterPhase.getCode(), rank);
-        }
-
-        List<SegmentNodeDto> quarterNodes = quarters.stream()
-                .map(q -> {
-                    List<SegmentNodeDto> sprintNodes = sprints.stream()
-                            .filter(s -> s.getFrom() >= q.getFrom() && s.getTo() <= q.getTo())
-                            .map(s -> buildNode(
-                                    s.getCode(),
-                                    s.getName(),
-                                    s,
-                                    currentPosition,
-                                    dateRanges,
-                                    sprintRanks.get(s.getCode()),
-                                    List.of()))
-                            .toList();
-                    return buildNode(
-                            q.getCode(),
-                            q.getName(),
-                            q,
-                            currentPosition,
-                            dateRanges,
-                            quarterRanks.get(q.getCode()),
-                            sprintNodes);
-                })
+    private static List<RoundSpan> within(int from, int to, List<RoundSpan> phases) {
+        return phases.stream()
+                .filter(p -> p.getFrom() >= from && p.getTo() <= to)
+                .sorted(Comparator.comparingInt(RoundSpan::getFrom))
                 .toList();
-
-        SegmentNodeDto root =
-                buildNode("overall", "Overall", contestWindow, currentPosition, dateRanges, rootRank, quarterNodes);
-        return List.of(root);
     }
 
     public String contestDateLabel(UUID seasonId, int from, int to) {
@@ -163,17 +104,19 @@ public class SegmentTreeBuilder {
     }
 
     private SegmentNodeDto buildNode(
-            String id,
-            String label,
+            Contest contest,
             RoundSpan span,
+            UUID userId,
             int currentPosition,
             Map<Integer, RoundDateRange> dateRanges,
-            Integer rank,
             List<SegmentNodeDto> children) {
+        String id = span.getCode();
         String nodeType = children.isEmpty() ? "SPRINT" : (id.equals("overall") ? "OVERALL" : "QUARTER");
+        Integer rank =
+                isLive(span, currentPosition) ? computeRank(contest, span.getFrom(), span.getTo(), userId) : null;
         return SegmentNodeDto.builder()
                 .id(id)
-                .label(label)
+                .label(span.getName())
                 .gwLabel(gwLabel(span))
                 .dateLabel(dateLabel(span, dateRanges))
                 .status(deriveStatus(span, currentPosition))
