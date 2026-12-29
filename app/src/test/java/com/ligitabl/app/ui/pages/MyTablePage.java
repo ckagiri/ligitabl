@@ -19,7 +19,7 @@ import com.microsoft.playwright.Page;
 public class MyTablePage extends BasePage {
 
     MyTablePage(Page page) {
-        super(page);
+        super(page, "#prediction-page");
     }
 
     public MyTablePage open() {

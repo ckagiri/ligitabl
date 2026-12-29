@@ -27,6 +27,10 @@ public class App {
         return new MyTablePage(page);
     }
 
+    public MatchesPage matches() {
+        return new MatchesPage(page);
+    }
+
     public GuestTablePage guestTable() {
         return new GuestTablePage(page);
     }
