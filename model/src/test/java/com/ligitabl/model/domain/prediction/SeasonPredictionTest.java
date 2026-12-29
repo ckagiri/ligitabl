@@ -52,6 +52,18 @@ class SeasonPredictionTest {
     }
 
     @Test
+    void latestSwapCountsPreSeasonSwaps() {
+        SeasonPrediction neverSwapped = prediction(0, 0, null);
+        SeasonPrediction swappedInPreSeason = prediction(0, 0, null);
+        swappedInPreSeason.addSwap(0, new SwapChange(NOW, "AAA:1→2", "BBB:2→1"));
+
+        assertThat(neverSwapped.latestSwapAt()).isNull();
+        assertThat(swappedInPreSeason.getLastSwapAt()).isNull();
+        assertThat(swappedInPreSeason.latestSwapAt()).isEqualTo(NOW);
+        assertThat(prediction(N, N, NOW).latestSwapAt()).isEqualTo(NOW);
+    }
+
+    @Test
     void roundNotOpenComesFirst() {
         SeasonPrediction preSeason = prediction(0, 0, null);
 

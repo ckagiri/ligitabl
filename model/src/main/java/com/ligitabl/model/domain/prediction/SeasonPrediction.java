@@ -4,8 +4,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.ligitabl.model.domain.AbstractModel;
 import com.ligitabl.model.domain.league.RoundStatus;
@@ -77,6 +80,22 @@ public class SeasonPrediction extends AbstractModel<UUID> {
      */
     public boolean isPreSeasonRegistration() {
         return atRoundNumber == 0;
+    }
+
+    /**
+     * When the user last swapped, or null if they never have. Breaks leaderboard ties. Not
+     * {@link #getLastSwapAt}, which is also null after pre-season swaps, to keep the first
+     * in-season swap free.
+     */
+    public Instant latestSwapAt() {
+        return Stream.concat(
+                        Stream.ofNullable(lastSwapAt),
+                        swaps.stream()
+                                .flatMap(roundSwap -> roundSwap.getChanges().stream())
+                                .map(SwapChange::timestamp))
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
     }
 
     /** The round a swap made now applies to: the next one if this user joined it while the current was locked. */

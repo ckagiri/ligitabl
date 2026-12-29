@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <!--/*
+      The time a leaderboard breaks ties on, for the main game and the final table.
+      Parameters:
+        - at: Instant, or null for a dash
+        - asOfRound: the gameweek it was recorded at, for the tooltip; null to leave that out
+
+      #temporals can't format an Instant without a zone. systemDefault() is right here: the tiebreak
+      orders rows, so every row must be read on one clock. Date and time are both visible because a
+      tooltip would hide the part that separates same-day players.
+    */-->
+    <th:block
+      th:fragment="stackedTime(at, asOfRound)"
+      th:with="local=${at != null ? at.atZone(T(java.time.ZoneId).systemDefault()) : null}"
+    >
+      <span th:if="${local == null}" class="text-gray-400">—</span>
+      <span
+        th:if="${local != null}"
+        data-testid="stacked-time"
+        class="tabular-nums"
+        th:title="${#temporals.format(local, 'd MMM yyyy, HH:mm') + (asOfRound != null ? ', as of GW' + asOfRound : '')}"
+      >
+        <span th:text="${#temporals.format(local, 'd MMM')}">12 Aug</span>
+        <span
+          class="block text-xs text-gray-400"
+          th:text="${#temporals.format(local, 'HH:mm')}"
+          >14:32</span
+        >
+      </span>
+    </th:block>
+  </body>
+</html>
