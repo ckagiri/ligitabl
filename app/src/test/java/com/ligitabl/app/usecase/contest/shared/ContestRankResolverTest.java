@@ -43,7 +43,7 @@ class ContestRankResolverTest {
     }
 
     private LeaderboardEntry entry(int position, int movement, boolean scored) {
-        return new LeaderboardEntry(position, "abc123", "User", 0, 0, 0, 0, 0, 1, movement, scored, false);
+        return new LeaderboardEntry(position, "abc123", "User", 0, 0, 0, 0, 0, null, 1, movement, scored, false);
     }
 
     @Test

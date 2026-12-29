@@ -118,8 +118,8 @@
                     Exact
                   </th>
                   <!--/*
-                    Settled, not swaps: swap count isn't a tiebreak here, and beside a rank it reads
-                    as "fewest is best", the main game's rule. Settled time is the third tiebreak.
+                    Settled, not swaps: swap count isn't a tiebreak, and beside a rank it reads as
+                    "fewest is best". Settled time is the third tiebreak.
                   */-->
                   <th
                     scope="col"
@@ -167,30 +167,10 @@
                   >
                     0
                   </td>
-                  <!--/*
-                    #temporals can't format an Instant without a zone. systemDefault() is right
-                    here: the tiebreak orders rows, so every row must be read on the server clock.
-                    The share card shows one timestamp, so it localises.
-                  */-->
-                  <td
-                    th:with="settled=${entry.settledAt != null
-                      ? entry.settledAt.atZone(T(java.time.ZoneId).systemDefault()) : null}"
-                    class="px-3 py-2 text-right text-sm tabular-nums text-gray-500"
-                    th:title="${settled != null ? #temporals.format(settled, 'd MMM yyyy, HH:mm') : null}"
-                  >
-                    <th:block th:if="${settled == null}">—</th:block>
-                    <!--/*
-                      Date and time both visible, stacked to keep the column narrow: this is the
-                      tiebreak, and a tooltip would hide the part that separates same-day players.
-                    */-->
-                    <th:block th:if="${settled != null}">
-                      <span th:text="${#temporals.format(settled, 'd MMM')}">12 Aug</span>
-                      <span
-                        class="block text-xs text-gray-400"
-                        th:text="${#temporals.format(settled, 'HH:mm')}"
-                        >14:32</span
-                      >
-                    </th:block>
+                  <td class="px-3 py-2 text-right text-sm text-gray-500">
+                    <th:block
+                      th:replace="~{fragments/stacked-time :: stackedTime(${entry.settledAt}, null)}"
+                    ></th:block>
                   </td>
                 </tr>
               </tbody>

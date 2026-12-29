@@ -248,7 +248,19 @@ class EnqueueRoundResultsEmailsUseCaseTest {
 
     private LeaderboardEntry entry(int position, TestUser user, int maxScore, int movement) {
         return new LeaderboardEntry(
-                position, user.publicId, user.user.getDisplayName(), 0, 0, maxScore, 0, 0, 1, movement, true, false);
+                position,
+                user.publicId,
+                user.user.getDisplayName(),
+                0,
+                0,
+                maxScore,
+                0,
+                0,
+                null,
+                1,
+                movement,
+                true,
+                false);
     }
 
     private void stubBoard(int fromRound, int totalParticipants, LeaderboardEntry... entries) {

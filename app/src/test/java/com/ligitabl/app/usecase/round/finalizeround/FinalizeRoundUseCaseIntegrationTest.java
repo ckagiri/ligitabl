@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -35,6 +36,7 @@ import com.ligitabl.model.domain.league.Standings;
 import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.league.TeamSlug;
+import com.ligitabl.model.domain.prediction.RoundResult;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.TeamSwap;
 import com.ligitabl.model.repo.MatchRepo;
@@ -663,6 +665,36 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
         var after = roundResultRepo.findByRoundSubmissionId(submission.getId()).orElseThrow();
         assertThat(after.getTotalScore()).isEqualTo(before.getTotalScore() - 2);
         assertThat(after.getSwapCount()).isZero();
+        assertThat(after.getLastSwapAt()).isEqualTo(before.getLastSwapAt());
+    }
+
+    @Test
+    @DisplayName("A result records the last swap, or nothing for a user who never swapped")
+    void shouldRecordLastSwap() throws Exception {
+        insertSeason(2, 4);
+        Round round1 = createRound(1, false);
+        createRound(2, false);
+        setCurrentRound(round1.getId());
+        createFinishedMatch(round1, arsenal, chelsea, 2, 0);
+        createFinishedMatch(round1, liverpool, manCity, 1, 0);
+        createPrediction(aliceId, 1);
+        createPrediction(bobId, 1);
+        Instant swappedAt = Instant.now().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+        var alice = seasonPredictionRepo.findByUserAndSeason(aliceId, seasonId).orElseThrow();
+        alice.swap(new TeamSwap("ARS", "CHE"), 1, RoundStatus.OPEN, swappedAt);
+        seasonPredictionRepo.save(alice);
+
+        assertThat(finalizeRoundUseCase.execute(seasonId).isRight()).isTrue();
+
+        assertThat(resultInRound1(aliceId).getLastSwapAt()).isEqualTo(swappedAt);
+        assertThat(resultInRound1(bobId).getLastSwapAt()).isNull();
+    }
+
+    private RoundResult resultInRound1(UUID userId) {
+        var submission = roundSubmissionRepo
+                .findByUserAndSeasonAndRound(userId, seasonId, 1)
+                .orElseThrow();
+        return roundResultRepo.findByRoundSubmissionId(submission.getId()).orElseThrow();
     }
 
     @Test
