@@ -7,6 +7,7 @@
   <body>
     <div layout:fragment="content">
       <div
+        data-testid="contest"
         class="max-w-4xl mx-auto px-4 py-6 pb-64"
         x-data="contestDetail()"
         x-init="init()"
@@ -109,7 +110,7 @@
           <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
             <div>
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-1">
-                <h1 class="text-xl font-bold text-gray-900" th:text="${contest.name}">Contest Name</h1>
+                <h1 data-testid="contest-name" class="text-xl font-bold text-gray-900" th:text="${contest.name}">Contest Name</h1>
                 <span
                   th:if="${isOpenForJoining}"
                   class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-700"
@@ -133,7 +134,7 @@
                 </th:block>
               </div>
               <p class="text-sm text-gray-500">
-                <span th:text="'GW ' + ${contest.fromRoundPosition} + '–' + ${contest.toRoundPosition}">GW 1–10</span>
+                <span data-testid="contest-window" th:text="'GW ' + ${contest.fromRoundPosition} + '–' + ${contest.toRoundPosition}">GW 1–10</span>
                 <th:block th:if="${contestDateLabel != null and not #strings.isEmpty(contestDateLabel)}">
                   <span class="mx-1.5 text-gray-300">·</span>
                   <span th:text="${contestDateLabel}">Aug 16 – May 25</span>
@@ -256,10 +257,11 @@
           <div class="px-4 py-3 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center gap-2">
             <div class="relative">
               <button type="button"
+                      data-testid="segment-button"
                       @click="openMenu()"
                       class="flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 whitespace-nowrap">
                 <span x-text="currentIcon"></span>
-                <span class="font-medium text-gray-900" x-text="currentLabel"></span>
+                <span data-testid="segment-current" class="font-medium text-gray-900" x-text="currentLabel"></span>
                 <svg class="w-4 h-4 text-gray-400 shrink-0 transition-transform" :class="dropdownOpen ? 'rotate-180' : ''"
                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
@@ -276,7 +278,7 @@
               </div>
             </div>
 
-            <div class="flex gap-1.5 flex-wrap">
+            <div data-testid="segment-shortcuts" class="flex gap-1.5 flex-wrap">
               <template x-for="s in shortcuts()" :key="s.key">
                 <button
                   type="button"
@@ -296,6 +298,7 @@
             <th:block th:if="${renewal.visible == true}">
               <button
                 type="button"
+                data-testid="renew-button"
                 @click="$dispatch('open-renew-modal')"
                 th:disabled="${renewal.enabled == false}"
                 class="sm:ml-auto px-2.5 py-1.5 text-xs font-medium border rounded-md transition disabled:opacity-40 disabled:cursor-not-allowed border-indigo-300 bg-indigo-50 text-indigo-700 hover:border-indigo-400 disabled:hover:border-indigo-300"
@@ -370,7 +373,7 @@
             <!--/* Segment sub-header */-->
             <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
               <div>
-                <p class="text-sm font-medium text-gray-700" th:text="${selectedSegment.name}">Sprint 1</p>
+                <p data-testid="segment-name" class="text-sm font-medium text-gray-700" th:text="${selectedSegment.name}">Sprint 1</p>
                 <p class="text-xs text-gray-500"
                    th:text="'GW ' + ${selectedSegment.from} + '–' + ${selectedSegment.to}">GW 1–5</p>
               </div>
@@ -448,6 +451,7 @@
                           <!--/* Late joiners stay clickable; the modal clamps to their joinedAtGw. */-->
                           <th:block th:if="${entry.isFormerMember == true}">
                             <span
+                              data-testid="player-name"
                               class="block max-w-[8.5rem] max-[340px]:max-w-[7rem] sm:max-w-full min-w-0 truncate sm:whitespace-normal sm:overflow-visible sm:text-clip sm:line-clamp-2 text-sm font-medium text-left"
                               th:title="${entry.displayName}"
                               th:classappend="${userPosition != null and entry.publicId == userPosition.publicId ? 'text-indigo-900' : 'text-gray-500'}"
@@ -468,7 +472,7 @@
                               th:title="${entry.displayName}"
                               th:classappend="${userPosition != null and entry.publicId == userPosition.publicId ? 'text-indigo-900' : 'text-gray-900'}"
                             >
-                              <span class="min-w-0 truncate sm:whitespace-normal sm:overflow-visible sm:text-clip sm:line-clamp-2" th:text="${entry.displayName}">Alice</span>
+                              <span data-testid="player-name" class="min-w-0 truncate sm:whitespace-normal sm:overflow-visible sm:text-clip sm:line-clamp-2" th:text="${entry.displayName}">Alice</span>
                               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
                                    class="h-3 w-3 shrink-0 opacity-40 group-hover:opacity-100 transition-opacity">
                                 <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clip-rule="evenodd"/>
@@ -489,7 +493,7 @@
                       </td>
 
                       <!--/* Points */-->
-                      <td class="px-3 py-4 whitespace-nowrap text-right text-sm font-bold text-indigo-600">
+                      <td data-testid="player-points" class="px-3 py-4 whitespace-nowrap text-right text-sm font-bold text-indigo-600">
                         <span th:if="${entry.scored}" th:text="${entry.totalScore}">42</span>
                         <span th:if="${!entry.scored}" class="text-gray-400 font-normal">—</span>
                       </td>

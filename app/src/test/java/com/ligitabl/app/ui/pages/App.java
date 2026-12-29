@@ -44,4 +44,12 @@ public class App {
     public LeaderboardPage leaderboard() {
         return new LeaderboardPage(page);
     }
+
+    public CreateContestPage createContest() {
+        return new CreateContestPage(page);
+    }
+
+    public ContestPage contest() {
+        return new ContestPage(page);
+    }
 }

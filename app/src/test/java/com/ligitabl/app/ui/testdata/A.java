@@ -17,6 +17,7 @@ public class A {
     private final ObjectProvider<UserBuilder> userBuilders;
     private final ObjectProvider<PredictionBuilder> predictionBuilders;
     private final ObjectProvider<RoundResultBuilder> roundResultBuilders;
+    private final ObjectProvider<ContestBuilder> contestBuilders;
 
     /** The active season with its teams, main contest and rounds. */
     public SeasonBuilder season() {
@@ -40,5 +41,10 @@ public class A {
     /** A scored past round for a player who has a table. */
     public RoundResultBuilder roundResult() {
         return roundResultBuilders.getObject();
+    }
+
+    /** A private contest with its owner and members. */
+    public ContestBuilder contest() {
+        return contestBuilders.getObject();
     }
 }

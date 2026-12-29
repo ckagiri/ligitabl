@@ -9,6 +9,7 @@
     */-->
     <div
       th:fragment="modal(contestId, contestName)"
+      data-testid="renew-modal"
       x-show="open"
       x-cloak
       @click.stop="open = false"

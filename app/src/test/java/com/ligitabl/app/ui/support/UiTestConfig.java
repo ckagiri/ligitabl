@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 
 import com.ligitabl.app.ui.testdata.A;
+import com.ligitabl.app.ui.testdata.ContestBuilder;
 import com.ligitabl.app.ui.testdata.Lookup;
 import com.ligitabl.app.ui.testdata.PredictionBuilder;
 import com.ligitabl.app.ui.testdata.RoundBuilder;
@@ -26,7 +27,8 @@ import com.ligitabl.app.ui.testdata.UserBuilder;
     RoundBuilder.class,
     UserBuilder.class,
     PredictionBuilder.class,
-    RoundResultBuilder.class
+    RoundResultBuilder.class,
+    ContestBuilder.class
 })
 public class UiTestConfig {
 
