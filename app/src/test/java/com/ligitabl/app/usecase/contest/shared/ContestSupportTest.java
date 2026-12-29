@@ -46,11 +46,11 @@ class ContestSupportTest {
     }
 
     @Test
-    void sprintBeforeTheFirstWholeQuarter_empty() {
+    void beginsWithASprintOutsideItsQuarters_emptyUntilTheFirstQuarter() {
         Contest fromSprint2 = window(5, 38);
 
+        assertThat(currentQuarter(fromSprint2, 3)).isEmpty();
         assertThat(currentQuarter(fromSprint2, 7)).isEmpty();
-        assertThat(currentQuarter(fromSprint2, 3)).contains("Q2");
         assertThat(currentQuarter(fromSprint2, 10)).contains("Q2");
     }
 

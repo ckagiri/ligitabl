@@ -102,6 +102,21 @@ class MidQuarterStartUiIT extends AbstractUiIT {
         contest.assertShowing("Sprint 2", row("Ada", 30), row("Ben", 10));
     }
 
+    /** GW 5 isn't finalized, so the page still counts the contest as not started. */
+    @Test
+    @DisplayName("in its opening round: a remembered quarter reopens on the first sprint")
+    void rememberedQuarterInTheOpeningRound() {
+        inRound(5);
+        Contest restOfTheSeason = contestOfBoth().withWindow("S2", "S8").build();
+        ContestPage contest = app.loginAs(ada).contest().open(restOfTheSeason);
+
+        contest.menu().open().pick("Q2");
+        contest.menu().assertCurrent("Quarter 2");
+        contest.open(restOfTheSeason);
+
+        contest.menu().assertCurrent("Sprint 2");
+    }
+
     private void assertFirstSprintUnderOverall() {
         inRound(7);
         score(3, 10, 50);

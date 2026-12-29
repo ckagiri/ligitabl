@@ -97,9 +97,10 @@ public class ContestSupport {
     }
 
     /**
-     * The contest's current phase of {@code type}: the one containing {@code currentPos}, the first
-     * before the contest starts, or the last after it ends. Empty when no phase of that type lies
-     * wholly inside the contest window, or while the contest is in a sprint outside its quarters.
+     * The contest's current phase of {@code type}: the one containing {@code currentPos}, the one the
+     * contest begins with before it starts, or the last after it ends. Empty when no phase of that
+     * type lies wholly inside the contest window, or until the first one starts if the contest begins
+     * with a sprint outside its quarters.
      */
     public Optional<RoundSpan> findCurrentPhase(
             Contest contest, Competition competition, PhaseType type, int currentPos) {
@@ -114,7 +115,10 @@ public class ContestSupport {
                         .toList();
         if (contestPhases.isEmpty()) return Optional.empty();
 
-        if (currentPos < contest.getFromRoundPosition()) return Optional.of(contestPhases.getFirst());
+        if (currentPos < contest.getFromRoundPosition()) {
+            return Optional.of(contestPhases.getFirst())
+                    .filter(first -> first.getFrom() == contest.getFromRoundPosition());
+        }
         if (currentPos > contest.getToRoundPosition()) return Optional.of(contestPhases.getLast());
         return contestPhases.stream()
                 .filter(p -> currentPos >= p.getFrom() && currentPos <= p.getTo())
