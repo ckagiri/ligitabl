@@ -55,14 +55,14 @@ import com.ligitabl.model.repo.StandingsRepo;
 /**
  * The four places that ask "can this user swap?" all answer from {@code SeasonPrediction}'s
  * eligibility. This pins them to one another for the same prediction state: REST {@code can_swap}
- * matches {@code /swap}, and the page is editable exactly when one of the two swaps would succeed.
+ * matches {@code /swap}, and the page is EDITABLE exactly when one of the two swaps would succeed.
  *
  * <p>Columns: {@code MakeSwapUseCase}, {@code RoundOpeningSwapUseCase}, the prediction page's
  * access mode ({@code GetUserPredictionUseCase}) and REST {@code can_swap}
  * ({@code GetPredictionUseCase}). A rejection is the {@code SwapError} or blocked reason.
  *
- * <p>An unmerged pre-season row is EDITABLE on the page whatever the round's state: it is edited
- * through the merge, not a swap, and the controller still gates that on the round being open.
+ * <p>While the setup is unused neither swap is allowed, and the page offers the setup instead
+ * (CAN_CREATE_ENTRY) if the round the user plays next is open.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -167,10 +167,13 @@ class SwapEligibilityConsistencyTest {
      *
      * <pre>
      * path            at   opening  how it arises
-     * pre-season      0    0        registered off-season, not merged yet
+     * setup unused    0    0        registered in pre-season, setup not saved yet
+     * setup unused    N    N        registered at N, setup not saved yet
+     * setup unused    N+1  N+1      registered while N was locked
+     * pre-season      0    0        saved their setup in pre-season, nothing since
      * legacy          N-1  0        row predating openingCommittedRound, backfilled to 0
-     * joined N-1      N-1  N-1      joined, merged or opening-swapped at N-1, nothing since
-     * joined N        N    N        joined, merged or opening-swapped at N
+     * joined N-1      N-1  N-1      joined, set up or opening-swapped at N-1, nothing since
+     * joined N        N    N        joined, set up or opening-swapped at N
      * free swap N     N    N-1      joined at N-1 with no swaps, then the free swap at N
      * joined N+1      N+1  N+1      joined while N was locked; only reachable with N not open
      * </pre>
@@ -178,8 +181,13 @@ class SwapEligibilityConsistencyTest {
     @ParameterizedTest(name = "{0} lastSwap={3} {4} -> {5}")
     @CsvSource({
         // path,         at, opening, lastSwap, round,  make | opening | page | rest
-        "pre-season,      0,  0,      none,     OPEN,   'PreSeasonMergeRequired | PreSeasonMergeRequired | EDITABLE | PRE_SEASON_MERGE_REQUIRED'",
-        "pre-season,      0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | EDITABLE | ROUND_NOT_OPEN'",
+        "setup unused,    0,  0,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
+        "setup unused,    0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
+        "setup unused,   10, 10,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
+        "setup unused,   10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
+        "setup unused,   11, 11,      none,     LOCKED, 'UseSetupFirst | RoundNotOpen | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
+        "pre-season,      0,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
+        "pre-season,      0,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
         "legacy,          9,  0,      none,     OPEN,   'OK | OK | EDITABLE | true'",
         "legacy,          9,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
         "legacy,          9,  0,      25h,      OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
@@ -205,7 +213,7 @@ class SwapEligibilityConsistencyTest {
         "joined N+1,     11, 11,      none,     LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
         "joined N+1,     11, 11,      1h,       LOCKED, 'CooldownActive | RoundNotOpen | READONLY | COOLDOWN_ACTIVE'",
         "joined N+1,     11, 11,      25h,      LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
-        "pre-season,      0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | EDITABLE | ROUND_NOT_OPEN'",
+        "setup unused,    0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
         "legacy,          9,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
         "joined N-1,      9,  9,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
         "joined N,       10, 10,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
@@ -220,7 +228,9 @@ class SwapEligibilityConsistencyTest {
                     default -> throw new IllegalArgumentException(lastSwap);
                 };
         when(predictionRepo.findByUserAndSeason(userId, seasonId))
-                .thenAnswer(i -> Optional.of(prediction(at, opening, lastSwapAt)));
+                .thenAnswer(i -> Optional.of(prediction(at, opening, lastSwapAt).toBuilder()
+                        .setupAvailable(path.equals("setup unused"))
+                        .build()));
         stubRoundStatus(roundStatus);
 
         String actual = String.join(" | ", makeSwap(), openingSwap(), page(), rest());

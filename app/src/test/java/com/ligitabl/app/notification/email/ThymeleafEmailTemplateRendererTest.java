@@ -213,9 +213,7 @@ class ThymeleafEmailTemplateRendererTest {
         EmailContent content = result.get();
 
         assertThat(content.subject()).isEqualTo("The season's underway — you have 5 swaps");
-        assertThat(content.htmlBody())
-                .as("the allowance, matching CreatePredictionUseCase.MAX_INITIAL_SWAPS")
-                .contains("5 swaps");
+        assertThat(content.htmlBody()).as("the same allowance as the subject").contains("5 swaps");
         assertThat(content.htmlBody())
                 .as("names the deadline concretely; EnqueueSeasonInPlayUseCase guarantees round 1 is open")
                 .contains("Gameweek 1 is still open")

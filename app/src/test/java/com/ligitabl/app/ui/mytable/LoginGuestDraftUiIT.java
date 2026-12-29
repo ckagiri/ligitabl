@@ -15,15 +15,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.ligitabl.app.ui.pages.GuestTablePage;
 import com.ligitabl.app.ui.pages.MyTablePage;
 import com.ligitabl.app.ui.support.AbstractUiIT;
+import com.ligitabl.model.domain.identity.Email;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.repo.UserRepo;
 
 @DisplayName("My Table: a guest's draft after login")
 class LoginGuestDraftUiIT extends AbstractUiIT {
+
+    @Autowired
+    private UserRepo userRepo;
 
     @Test
     @DisplayName("a player who hasn't joined keeps the draft and can submit it")
@@ -47,6 +53,24 @@ class LoginGuestDraftUiIT extends AbstractUiIT {
         myTable.table().assertOrder(ARS, MCI, LIV, NEW, TOT, CHE, AVL, EVE);
         assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, MCI, LIV, NEW, TOT, CHE, AVL, EVE);
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("a new player keeps the draft through sign-up and is entered straight away")
+    void draftSurvivesSignUp() {
+        Season season = a.season().withCurrentRound(5).build();
+        draftAsGuest();
+
+        app.session().signUp("new-player@example.com");
+        MyTablePage myTable = app.myTable().open();
+
+        User player =
+                userRepo.findByEmail(Email.create("new-player@example.com")).orElseThrow();
+        assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
+        assertThat(the.predictionFor(player, season).isSetupAvailable()).isTrue();
+        myTable.banners().assertText(CREATE_ENTRY, "Your Guest Prediction Imported!");
+        myTable.table().assertOrder(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
+        myTable.actions().assertSubmitEnabled("Submit Prediction to Join (1)");
     }
 
     @Test

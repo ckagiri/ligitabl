@@ -127,7 +127,7 @@ public class GetPredictionUseCase {
                     cooldown.nextSwapAt(),
                     Duration.between(now, cooldown.nextSwapAt()).toMinutes() / 60.0);
             case SwapEligibility.RoundNotOpen r -> SwapStatus.blocked("ROUND_NOT_OPEN");
-            case SwapEligibility.PreSeasonMergeRequired p -> SwapStatus.blocked("PRE_SEASON_MERGE_REQUIRED");
+            case SwapEligibility.UseSetupFirst s -> SwapStatus.blocked("USE_SETUP_FIRST");
             case SwapEligibility.UseOpeningWindowFirst u -> SwapStatus.blocked("USE_OPENING_WINDOW_FIRST");
             case SwapEligibility.OpeningAlreadyUsed o -> SwapStatus.blocked("OPENING_ALREADY_USED");
         };

@@ -103,7 +103,7 @@ public class SwapHelper {
             case SwapEligibility.Allowed allowed -> Either.right(null);
             case SwapEligibility.RoundNotOpen notOpen -> Either.left(
                     new SwapError.RoundNotOpen(notOpen.status().name()));
-            case SwapEligibility.PreSeasonMergeRequired p -> Either.left(new SwapError.PreSeasonMergeRequired(round));
+            case SwapEligibility.UseSetupFirst s -> Either.left(new SwapError.UseSetupFirst());
             case SwapEligibility.UseOpeningWindowFirst u -> Either.left(new SwapError.UseOpeningWindowFirst(round));
             case SwapEligibility.OpeningAlreadyUsed o -> Either.left(new SwapError.OpeningAlreadyUsed(round));
             case SwapEligibility.CooldownActive cooldown -> Either.left(new SwapError.CooldownActive(

@@ -34,6 +34,22 @@ public class Session {
         }
     }
 
+    /** Posts the real sign-up form, which leaves the new player signed in. */
+    public void signUp(String email) {
+        APIResponse response = request.post(
+                "/auth/register",
+                RequestOptions.create()
+                        .setForm(FormData.create()
+                                .set("email", email)
+                                .set("displayName", "New Player")
+                                .set("password", UserBuilder.PASSWORD)
+                                .set("confirmPassword", UserBuilder.PASSWORD))
+                        .setMaxRedirects(0));
+        if (response.status() != 302) {
+            throw new AssertionError("Sign-up failed with status " + response.status());
+        }
+    }
+
     /** A swap sent past the page, to check that the server refuses it too. */
     public APIResponse postSwap(String teamA, String teamB) {
         return request.post(

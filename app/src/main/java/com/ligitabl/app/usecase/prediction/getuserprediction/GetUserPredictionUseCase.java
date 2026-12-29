@@ -75,7 +75,8 @@ public class GetUserPredictionUseCase {
             boolean seasonCompleted,
             RoundStatus currentRoundStatus,
             Map<String, List<Match>> currentRoundMatches,
-            UUID mainContestId) {}
+            UUID mainContestId,
+            boolean preSeason) {}
 
     private Either<UseCaseError, UserPredictionViewData> buildViewData(GetUserPredictionQuery query, Season season) {
         UserContext ctx = query.userContext();
@@ -104,7 +105,8 @@ public class GetUserPredictionUseCase {
                 seasonCompleted,
                 currentRoundStatus,
                 currentRoundMatches,
-                season.getMainContestId());
+                season.getMainContestId(),
+                season.isPreSeason(clock.instant()));
 
         return switch (ctx.userType()) {
             case GUEST -> Either.right(buildGuestView(query, rc));
@@ -174,9 +176,13 @@ public class GetUserPredictionUseCase {
         boolean showAsHistorical = !rc.isCurrentRound()
                 || (rc.currentRound() == rc.lastRound() && rc.currentRoundStatus() == RoundStatus.ADVANCED);
 
-        return showAsHistorical
-                ? buildHistoricalResultView(qry, rc, ctx, seasonPrediction, joinedAtRound)
-                : Either.right(buildCurrentEditableView(qry, rc, seasonPrediction, joinedAtRound));
+        if (showAsHistorical) {
+            return buildHistoricalResultView(qry, rc, ctx, seasonPrediction, joinedAtRound);
+        }
+        return Either.right(
+                seasonPrediction.isSetupAvailable()
+                        ? buildSetupView(qry, rc, seasonPrediction, joinedAtRound)
+                        : buildCurrentEditableView(qry, rc, seasonPrediction, joinedAtRound));
     }
 
     /**
@@ -248,15 +254,14 @@ public class GetUserPredictionUseCase {
 
     private UserPredictionViewData buildCurrentEditableView(
             GetUserPredictionQuery qry, RequestContext rc, SeasonPrediction seasonPrediction, Integer joinedAtRound) {
-        // An unmerged pre-season registration (atRoundNumber == 0) behaves like a brand-new
-        // predictor: swaps made then don't count toward the opening-round or first-swap bonus.
         // One clock read, handed downstream: the controller derives the cooldown banner from this
         // SwapCooldown, so a second read could disagree with the access mode across the boundary.
         Instant evaluatedAt = clock.instant();
         SwapCooldown swapCooldown;
         PredictionAccessMode accessMode;
-        if (seasonPrediction.isPreSeasonRegistration()) {
-            // Edited through the merge flow, not a swap.
+        boolean registeredInPreSeason = rc.preSeason() && seasonPrediction.isPreSeasonRegistration();
+        if (registeredInPreSeason) {
+            // Set up already: nothing to swap until predictions open.
             swapCooldown = SwapCooldown.initial();
             accessMode = PredictionAccessMode.EDITABLE;
         } else {
@@ -297,7 +302,37 @@ public class GetUserPredictionUseCase {
                 .roundState(rc.roundState())
                 .roundSwapHistory(swapsForRound(seasonPrediction, rc.viewingRound()))
                 .isGuest(false)
-                .hasPreSeasonRegistration(seasonPrediction.isPreSeasonRegistration())
+                .hasPreSeasonRegistration(registeredInPreSeason)
+                .build();
+    }
+
+    /**
+     * The one-time setup, on the user's own table. A user already playing the current round waits
+     * for the next one to open; one who joined after the lock is playing the next one already.
+     */
+    private UserPredictionViewData buildSetupView(
+            GetUserPredictionQuery qry, RequestContext rc, SeasonPrediction seasonPrediction, Integer joinedAtRound) {
+        int target = seasonPrediction.swapTargetRound(rc.currentRound());
+        boolean targetOpen = target != rc.currentRound() || rc.currentRoundStatus() == RoundStatus.OPEN;
+        StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), rc.currentRound());
+
+        return UserPredictionViewData.builder()
+                .rankings(seasonPrediction.getCurrentRankings())
+                .source(RankingSource.USER_PREDICTION)
+                .accessMode(targetOpen ? PredictionAccessMode.CAN_CREATE_ENTRY : PredictionAccessMode.READONLY)
+                .matches(rc.currentRoundMatches())
+                .standingsMap(standingsMaps.positions())
+                .pointsMap(standingsMaps.points())
+                .goalDifferenceMap(standingsMaps.goalDifference())
+                .currentRound(rc.currentRound())
+                .lastRound(rc.lastRound())
+                .viewingRound(rc.viewingRound())
+                .atRoundNumber(target)
+                .joinedAtRound(joinedAtRound)
+                .seasonCompleted(rc.seasonCompleted())
+                .roundState(rc.roundState())
+                .roundSwapHistory(swapsForRound(seasonPrediction, rc.viewingRound()))
+                .isGuest(false)
                 .build();
     }
 
@@ -309,7 +344,7 @@ public class GetUserPredictionUseCase {
         int standingsRound = rc.isCurrentRound() ? rc.currentRound() : rc.viewingRound();
         StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), standingsRound);
 
-        // Same logic as CreatePredictionUseCase.determineAtRoundNumber
+        // Same round as EnsureRegisteredUseCase would start them in
         PredictionAccessMode accessMode;
         Integer atRoundNumber = null;
 

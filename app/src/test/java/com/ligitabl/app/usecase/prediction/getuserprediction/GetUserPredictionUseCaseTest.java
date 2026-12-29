@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -13,6 +14,8 @@ import org.jooq.exception.DataAccessException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -194,11 +197,60 @@ class GetUserPredictionUseCaseTest {
         verify(matchRepo, never()).findByRoundId(any());
     }
 
+    // ── One-time setup ───────────────────────────────────────────────────────
+
+    @ParameterizedTest(name = "at round {0}, current round locked={1}")
+    @CsvSource({
+        "0, false, CAN_CREATE_ENTRY, 5",
+        "3, false, CAN_CREATE_ENTRY, 5",
+        "5, false, CAN_CREATE_ENTRY, 5",
+        "0, true, READONLY, 5",
+        "5, true, READONLY, 5",
+        "6, true, CAN_CREATE_ENTRY, 6",
+    })
+    void unusedSetup_isOfferedOnTheUsersOwnTable(
+            int atRound, boolean locked, PredictionAccessMode expectedMode, int expectedRound) {
+        Season season = createSeason(20);
+        Match match = Match.builder()
+                .id(UUID.randomUUID())
+                .status(locked ? MatchStatus.LIVE : MatchStatus.SCHEDULED)
+                .build();
+        List<TeamRank> ownTable = List.of(TeamRank.of("LIV", 1), TeamRank.of("ARS", 2));
+        SeasonPrediction prediction = SeasonPrediction.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .seasonId(seasonId)
+                .currentRankings(ownTable)
+                .atRoundNumber(atRound)
+                .setupAvailable(true)
+                .build();
+
+        stubActiveSeason(season);
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(createRound(5, false, false)));
+        when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of("ARS", List.of(match)));
+        when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
+        when(standingsRepo.findBySeasonAndRoundPosition(seasonId, 5)).thenReturn(Optional.empty());
+
+        UserPredictionViewData data = useCase.execute(
+                        GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null))
+                .get();
+
+        assertEquals(expectedMode, data.accessMode());
+        assertEquals(expectedRound, data.atRoundNumber());
+        assertEquals(ownTable, data.rankings());
+        assertFalse(data.hasPreSeasonRegistration());
+    }
+
     // ── hasPreSeasonRegistration wiring ──────────────────────────────────────
 
     @Test
-    void authenticatedCurrentRound_hasPreSeasonRegistration_trueWhenAtRoundNumberZero() {
-        Season season = createSeason(20);
+    void authenticatedCurrentRound_hasPreSeasonRegistration_trueWhenSetUpInPreSeason() {
+        OffsetDateTime atNow = OffsetDateTime.now(TestClock.FIXED);
+        Season season = createSeason(20).toBuilder()
+                .startDate(atNow.toLocalDate().plusDays(1))
+                .preSeasonOpensAt(atNow.minusDays(1))
+                .predictionsOpenAt(atNow.plusDays(30))
+                .build();
         Round round = createRound(5, false, false);
         SeasonPrediction prediction = SeasonPrediction.builder()
                 .id(UUID.randomUUID())
@@ -222,7 +274,7 @@ class GetUserPredictionUseCaseTest {
     }
 
     @Test
-    void authenticatedCurrentRound_hasPreSeasonRegistration_falseWhenAtRoundNumberNonZero() {
+    void authenticatedCurrentRound_hasPreSeasonRegistration_falseOnceInPlay() {
         Season season = createSeason(20);
         Round round = createRound(5, false, false);
         SeasonPrediction prediction = SeasonPrediction.builder()
@@ -230,7 +282,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(3)
+                .atRoundNumber(0)
                 .build();
 
         stubActiveSeason(season);

@@ -88,14 +88,13 @@ public class CreatePredictionController {
             case CreatePredictionError.SeasonInSetupMode __ -> 409;
             case CreatePredictionError.SeasonNotOpen __ -> 409;
             case CreatePredictionError.AlreadyJoined __ -> 409;
-            case CreatePredictionError.TooManySwaps __ -> 400;
             case CreatePredictionError.MissingTeamCode __ -> 400;
             case CreatePredictionError.SameTeam __ -> 400;
             case CreatePredictionError.InvalidTeamCode __ -> 400;
             case CreatePredictionError.Ended __ -> 409;
+            case CreatePredictionError.RoundNotOpen __ -> 409;
             case CreatePredictionError.CurrentRoundNotFound __ -> 404;
             case CreatePredictionError.MainContestNotFound __ -> 404;
-            case CreatePredictionError.CorruptPreSeasonRegistration __ -> 500;
         };
     }
 
@@ -106,17 +105,15 @@ public class CreatePredictionController {
             case CreatePredictionError.SeasonInSetupMode __ -> "Season is being reconfigured. Please try again "
                     + "shortly.";
             case CreatePredictionError.SeasonNotOpen __ -> "Predictions aren't open yet";
-            case CreatePredictionError.AlreadyJoined __ -> "You have already joined this season";
-            case CreatePredictionError.TooManySwaps e -> "Too many swaps: provided " + e.provided() + ", maximum is "
-                    + e.max();
+            case CreatePredictionError.AlreadyJoined __ -> "You've already used your one-time setup";
             case CreatePredictionError.MissingTeamCode __ -> "Choose two teams to swap";
             case CreatePredictionError.SameTeam __ -> "You must swap two different teams";
             case CreatePredictionError.InvalidTeamCode e -> "Team code not valid for this season: " + e.code();
             case CreatePredictionError.Ended __ -> "Cannot join - season has ended";
+            case CreatePredictionError.RoundNotOpen __ -> "Matches are in progress. You can save your setup when the "
+                    + "next gameweek opens.";
             case CreatePredictionError.CurrentRoundNotFound __ -> "Current round not found";
             case CreatePredictionError.MainContestNotFound __ -> "Default contest not found";
-            case CreatePredictionError.CorruptPreSeasonRegistration __ -> "Your pre-season registration is in an "
-                    + "invalid state. Please contact support.";
         };
     }
 }

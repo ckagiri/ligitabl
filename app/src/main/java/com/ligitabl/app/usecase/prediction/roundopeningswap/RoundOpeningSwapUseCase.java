@@ -37,10 +37,10 @@ public class RoundOpeningSwapUseCase {
     /**
      * <pre>
      * path                        atRoundNumber  openingCommittedRound  at round N
-     * pre-season register         0              0                      merge first
-     * merged at N                 N              N                      already reshuffled
-     * new join at N               N              N                      already reshuffled
-     * joined/merged at N-1        N-1            N-1                    allowed — this is it
+     * setup unused                any            any                    setup first
+     * set up in pre-season        0              0                      allowed
+     * set up at N                 N              N                      already reshuffled
+     * set up at N-1               N-1            N-1                    allowed — this is it
      * free swap at N after N-1    N              N-1                    allowed
      * </pre>
      *

@@ -8,9 +8,9 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ligitabl.app.usecase.prediction.createprediction.CreatePredictionUseCase;
-import com.ligitabl.app.usecase.prediction.createprediction.JoinLockedRoundCommand;
-import com.ligitabl.app.usecase.prediction.createprediction.RegisterDefaultTableCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterDefaultTableCommand;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
@@ -50,14 +50,14 @@ public class AutoJoinUseCase {
     private final UserRepo userRepo;
     private final ContestRepo contestRepo;
     private final RoundRepo roundRepo;
-    private final CreatePredictionUseCase createPredictionUseCase;
+    private final EnsureRegisteredUseCase ensureRegisteredUseCase;
     private final OutboxRepo outboxRepo;
     private final ObjectMapper objectMapper;
     private final UserJoinSavepoint userJoinSavepoint;
 
     /**
      * Joins users who registered after the pre-season window opened into the round that locked,
-     * as if they had submitted while it was open.
+     * as if they had signed in while it was open.
      */
     public void execute(RoundLockedPayload event) {
         Season season = findSeason(event.seasonId());
@@ -74,9 +74,7 @@ public class AutoJoinUseCase {
 
         for (UUID userId : unjoinedUserIds) {
             try {
-                userJoinSavepoint
-                        .call(() -> createPredictionUseCase.execute(userId, command.get()))
-                        .peekLeft(error -> log.warn("[ROUND_LOCKED] Auto-join skipped for user {}: {}", userId, error));
+                userJoinSavepoint.call(() -> ensureRegisteredUseCase.execute(userId, command.get()));
             } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
                 throw e;
             } catch (Exception e) {
@@ -113,10 +111,9 @@ public class AutoJoinUseCase {
     }
 
     /**
-     * Gives a round-0 pre-season registration to everyone who was around during pre-season and
-     * never submitted, then chains the welcome fan-out. Uses {@link RegisterDefaultTableCommand},
-     * not the mid-season {@code NewJoin} shape, which would cost them the guest-prediction import
-     * and most of their swap allowance.
+     * Gives a round-0 pre-season registration to everyone who was around during pre-season and has
+     * none, then chains the welcome fan-out. Uses {@link RegisterDefaultTableCommand}, so they are
+     * scored from the first round.
      */
     public void execute(SeasonInPlayPayload event) throws JsonProcessingException {
         Season season = findSeason(event.seasonId());
@@ -160,13 +157,8 @@ public class AutoJoinUseCase {
         int joined = 0;
         for (UUID userId : eligibleUserIds) {
             try {
-                if (userJoinSavepoint
-                        .call(() -> createPredictionUseCase.execute(userId, command))
-                        .peekLeft(
-                                error -> log.warn("[SEASON_IN_PLAY] Auto-join skipped for user {}: {}", userId, error))
-                        .isRight()) {
-                    joined++;
-                }
+                userJoinSavepoint.call(() -> ensureRegisteredUseCase.execute(userId, command));
+                joined++;
             } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
                 throw e;
             } catch (Exception e) {

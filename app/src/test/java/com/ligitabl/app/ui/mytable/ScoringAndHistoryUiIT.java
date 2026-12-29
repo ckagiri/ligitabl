@@ -99,18 +99,12 @@ class ScoringAndHistoryUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("past round, not joined: the baseline table with no score")
-    void pastRoundNotJoined() {
+    @DisplayName("past round from before the player signed up: not found")
+    void pastRoundBeforeSigningUp() {
         a.season().withCurrentRound(5).build();
         User player = a.player().build();
 
-        MyTablePage myTable = app.loginAs(player).myTable().open(2);
-
-        // Pins current code: the results are never coming, since this player wasn't in the round.
-        myTable.banners().assertShowing(HISTORICAL);
-        myTable.banners().assertText(HISTORICAL, "Gameweek 2 — Results pending.");
-        myTable.historicalTable().assertNotScored();
-        myTable.historicalTable().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
+        app.loginAs(player).myTable().openRefused(2).assertShowing(404, "You have no result for round 2");
     }
 
     @Test

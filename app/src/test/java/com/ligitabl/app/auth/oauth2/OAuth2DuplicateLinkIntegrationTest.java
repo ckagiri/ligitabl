@@ -25,6 +25,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import com.ligitabl.app.testsupport.TestClock;
 import com.ligitabl.app.usecase.account.googlelink.LinkGoogleUseCase;
 import com.ligitabl.app.usecase.auth.recordlogin.RecordLoginUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterOnSignIn;
 import com.ligitabl.model.domain.identity.Email;
 import com.ligitabl.model.domain.identity.PublicId;
 import com.ligitabl.model.domain.identity.Role;
@@ -40,10 +41,12 @@ class OAuth2DuplicateLinkIntegrationTest {
     private final UserRepo userRepo = Mockito.mock(UserRepo.class);
     private final CustomOAuth2UserService customOAuth2UserService = Mockito.mock(CustomOAuth2UserService.class);
     private final RememberMeServices rememberMeServices = Mockito.mock(RememberMeServices.class);
+    private final RegisterOnSignIn registerOnSignIn = Mockito.mock(RegisterOnSignIn.class);
     private final OAuth2AuthenticationSuccessHandler handler = new OAuth2AuthenticationSuccessHandler(
             userRepo,
             new LinkGoogleUseCase(userRepo, TestClock.FIXED),
             Mockito.mock(RecordLoginUseCase.class),
+            registerOnSignIn,
             customOAuth2UserService,
             rememberMeServices);
 
@@ -118,6 +121,20 @@ class OAuth2DuplicateLinkIntegrationTest {
         handler.onAuthenticationSuccess(request, response, makeOAuth2Token(GOOGLE_SUBJECT, "eve@gmail.com"));
 
         Mockito.verify(userRepo, Mockito.never()).linkGoogle(Mockito.any(), Mockito.any(), Mockito.any());
+    }
+
+    @Test
+    @DisplayName("Google sign-in, new account or old, registers the user for the season")
+    void normalLogin_registersTheUser() throws Exception {
+        User user = makeUser(CURRENT_USER_ID, "alice@example.com", "Alice", GOOGLE_SUBJECT);
+        when(customOAuth2UserService.findOrCreateUser(Mockito.any())).thenReturn(user);
+
+        handler.onAuthenticationSuccess(
+                new MockHttpServletRequest(),
+                new MockHttpServletResponse(),
+                makeOAuth2Token(GOOGLE_SUBJECT, "alice@example.com"));
+
+        Mockito.verify(registerOnSignIn).execute(CURRENT_USER_ID);
     }
 
     // ---- helpers ----

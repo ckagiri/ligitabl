@@ -10,7 +10,7 @@ The browser tests in `app/src/test/java/com/ligitabl/app/ui/mytable/` pin the be
 
 - [Game Mechanics Overview](#game-mechanics-overview)
 - [Season Phases & Setup Mode](#season-phases--setup-mode)
-- [Pre-Season Registration](#pre-season-registration)
+- [Registration](#registration)
 - [Round States](#round-states)
 - [Season Completion](#season-completion)
 - [User Access Modes](#user-access-modes)
@@ -39,20 +39,31 @@ The browser tests in `app/src/test/java/com/ligitabl/app/ui/mytable/` pin the be
 
 | Context                              | Swaps allowed | Counts toward cooldown?                    |
 | ------------------------------------ | ------------- | ------------------------------------------ |
-| Initial prediction (joining)         | up to 5       | No — but using any spends the next-swap bonus |
-| Pre-season registration              | up to 5       | No — never counted anywhere (the easter egg) |
+| One-time setup, in play              | any number (the page stops at 5) | Never counted as swaps, but saving starts the cooldown |
+| One-time setup, pre-season           | any number (the page stops at 5) | Never counted as swaps, but saving starts the cooldown |
 | Opening-round window (each new round)| up to 2       | Yes — cooldown starts after                |
 | Regular swap                         | 1             | Yes — 24h cooldown                         |
+
+### One-Time Setup
+
+Signing up or in registers the player (see [Registration](#registration)). Their table then has `SeasonPrediction.setupAvailable = true` until they save it once.
+
+- `POST /seasonprediction` (`CreatePredictionUseCase`) saves the setup. It takes any number of swaps, including none, and records none of them in the swap history.
+- Saving sets `lastSwapAt = now`, even with no swaps, so the 24h cooldown starts.
+- It also makes the saved table the player's `initialRankings`, sets `atRoundNumber` and `openingCommittedRound` to the round it is first scored in (0 in pre-season), and clears `setupAvailable`.
+- That round must still be open. A player already in the current round can't save once it locks (`RoundNotOpen`) and waits for the next one. A player who registered after the lock is in the next round already, so they can save straight away.
+- Until it is saved, opening and regular swaps are refused with `UseSetupFirst`.
+- An untouched setup doesn't stop the table playing: it is scored as it stands.
 
 ### Next Swap Bonus
 
 **Condition:** `swapStatus.firstSwapBonus` = `initialPredictionMade && lastSwapAt == null`
 
-`lastSwapAt` is only set at join/merge time **if any swaps were used then** (`CreatePredictionUseCase`: `lastSwapAt = swaps.isEmpty() ? null : now`). So the "✨ Next Swap Available!" banner appears **only when the user made zero swaps during registration or joining** — they accepted the baseline table as-is, and their first real swap is free (no 24h wait). After it's used, the cooldown applies.
+Saving the setup always sets `lastSwapAt`, so the "✨ Next Swap Available!" banner only reaches players who joined with no swaps before the setup existed. Their first real swap is free (no 24h wait). After it's used, the cooldown applies.
 
 ### Opening-Round Swap
 
-After the next-swap bonus is spent, each new round grants a one-time opening window:
+Once the setup (or an older player's next-swap bonus) is spent, each new round grants a one-time opening window:
 
 **Condition:** the user has swapped before, the **target round** is `OPEN`, and `openingCommittedRound < targetRound` (`SeasonPrediction.openingSwapEligibility`, called from `GetUserPredictionUseCase.buildCurrentEditableView`).
 
@@ -61,7 +72,7 @@ After the next-swap bonus is spent, each new round grants a one-time opening win
 - The window ignores a 24h cooldown still running from the round before.
 
 - Allows **1 or 2 swaps** in a single Update; cooldown starts after.
-- `SeasonPrediction.swapEligibility` enforces ordering: once the bonus is spent, the opening window must be used before cooldown swaps (`UseOpeningWindowFirst`), otherwise the 24h `CooldownActive` check applies.
+- `SeasonPrediction.swapEligibility` enforces ordering: after the setup and any bonus, the opening window must be used before cooldown swaps (`UseOpeningWindowFirst`), otherwise the 24h `CooldownActive` check applies.
 - Submitting commits `openingCommittedRound` to the target round, closing its window.
 
 ### Swap Cooldown
@@ -95,26 +106,33 @@ The season has a derived 4-value phase, `SeasonState` (`Season.getSeasonState()`
 
 A debug panel dumping all flags is available via `?debug=1`.
 
-## Pre-Season Registration
+## Registration
 
-The pre-season "easter egg": during `PRE_SEASON`, a user with no prediction can register their table early.
+`EnsureRegisteredUseCase` is the only code that creates a player's `SeasonPrediction` and main-contest `Entry`. A player who already has a table keeps it.
 
-- `CreatePredictionUseCase` resolves one of three join plans: `NewJoin` (in-play), `NewPreSeasonRegistration` (pre-season, no existing prediction), `MergePreSeasonRegistration` (in-play, round-0 row exists).
-- A registration is a `SeasonPrediction` with **`atRoundNumber == 0`** (`isPreSeasonRegistration()`) plus a contest `Entry` with `joinedAtRound = 0`. `initialRankings` is set as the permanent pre-registered marker, but the page, the public view and the share text all read `currentRankings`. Confirmation: "You're registered! Your table is set for when predictions open."
-- Up to **5 swaps** at registration; `lastSwapAt` stays null iff zero swaps were used.
-- Registration/join is rejected when the season is completed, in setup mode, or neither in pre-season nor in play (`SeasonNotOpen`).
+**What calls it**
 
-**Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `atRoundNumber` forward), so a registration — merged or not — is snapshotted (`currentRankings`) and fully scored from the first finalized round. If the user never returns, their pre-season table simply plays as-is.
+- `RegisterOnSignIn`, after signup, form login, Google sign-in and a remember-me login. It is best effort: a failure is logged and the sign-in goes ahead. REST login doesn't register the player, and neither does an admin impersonating them.
+- `CreatePredictionUseCase`, for a player whose sign-in didn't register them. If the setup is then refused, they stay registered with it unused.
+- Auto-join, for users who haven't come back.
 
-**The easter egg is the swap cost.** Registration swaps aren't recorded in the swap history, so they never enter any `RoundResult.swapCount`. They do set `lastSwapAt`, which spends the free first swap at merge and ranks the user as having swapped in a leaderboard tie. Older registrations recorded these swaps under `round = 0` and left `lastSwapAt` null; `SeasonPrediction.latestSwapAt()` reads both. Net effect: up to 5 swaps to author your *own* starting table instead of the season's default initial rankings.
+**Where the player starts**
 
-**Merge**: once `isInPlay`, the user's next submit finds the round-0 row and merges it in place — real `atRoundNumber` set, `openingCommittedRound = atRoundNumber`, additional swaps applied on top of the registration snapshot, and `lastSwapAt = now` iff registration had swaps or swaps were used at merge (which is what spends the next-swap bonus).
+| Season | `atRoundNumber` and `Entry.joinedAtRound` | Starting table |
+| ------ | ----------------------------------------- | -------------- |
+| Pre-season | 0 | The season's initial rankings |
+| In play, current round open | The current round | Standings from two rounds back (the initial rankings before round 3) |
+| In play, current round locked or later | The next round | Same |
 
-**Rendering an unmerged registration**: template flag `isPreSeasonRegistration`. `GetUserPredictionUseCase.buildCurrentEditableView` forces `SwapCooldown.initial()` (`initialPredictionMade = false`) so the user presents as a brand-new predictor: 5-swap allowance, no cooldown or bonus indicators, and the opening-round calculation (whose inputs only become meaningful at merge) is skipped. The access mode is unchanged; in the editor's limits, submit route and footer, the registration behaves like an initial prediction.
+Nobody is registered when the season is completed, in setup mode, or neither in pre-season nor in play (`SeasonNotOpen`), or when the last round has locked (`Ended`).
 
-`data-is-initial-prediction` itself stays `false`, so a guest draft is never imported over a registered table. The user has an entry and may swap, so **"✅ Swap Available" shows beside "Ready to Predict!"** until they confirm.
+**Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `atRoundNumber` forward), so a pre-season table is fully scored from the first finalized round. If the player never returns, it plays as it is.
 
-During `PRE_SEASON` itself a registered table is fixed: no footer, and taps do nothing.
+**The setup on the page.** `GetUserPredictionUseCase.buildSetupView` shows the player's own table. The access mode is `CAN_CREATE_ENTRY` when the setup can be saved now and `READONLY` when its round has locked. So `canCreateEntry` means "the setup can be saved", not "has no entry". A guest draft is offered for import only in that state, and login clears it once the setup is used.
+
+**After a pre-season setup.** The template flag `isPreSeasonRegistration` means pre-season with the setup already used. The table is then fixed until predictions open: no footer, and taps do nothing. When round 1 opens, the player has the opening-round window like everyone else. A pre-season player who hasn't saved keeps the setup into round 1.
+
+**Older rows.** Pre-season registrations once recorded their swaps under `round = 0` and left `lastSwapAt` null. `SeasonPrediction.latestSwapAt()` reads both.
 
 ## Round States
 
@@ -125,7 +143,7 @@ An open round locks at its first kickoff, even while the feed still reports the 
 | State       | Description                          | User Actions                                              |
 | ----------- | ------------------------------------ | --------------------------------------------------------- |
 | `open`      | Round open for predictions           | Create prediction, swap (subject to cooldown/windows)     |
-| `locked`    | First match has kicked off           | Create initial prediction only; future-round swaps allowed. Others can rearrange the table but not submit |
+| `locked`    | First match has kicked off           | Setup and swaps only for players in the next round. Others can rearrange the table but not submit, except a player with an unused setup, whose table is read-only |
 | `completed` | Matches finished, scoring pending    | Same as locked                                            |
 | `finalized` | Results scored, pointer not yet moved | Same as locked; brief transitional state                  |
 | `advanced`  | Pointer moved on (mid-season) or season complete (last round) | Read-only                        |
@@ -158,11 +176,11 @@ boolean seasonCompleted = currentRoundStatus == RoundStatus.ADVANCED && currentR
 
 | Access Mode        | Description                                       |
 | ------------------ | ------------------------------------------------- |
-| `EDITABLE`         | Current round, target round open, and a swap or the opening window is allowed; also an unmerged pre-season registration |
+| `EDITABLE`         | Current round, target round open, and a swap or the opening window is allowed; also a pre-season table whose setup is used (the season gate keeps it fixed) |
 | `READONLY`         | Cooldown active, target round not open, historical round, last round closed to joiners, or guest view |
-| `CAN_CREATE_ENTRY` | Authenticated, no main-contest entry, viewing a current round that can still be joined |
+| `CAN_CREATE_ENTRY` | The one-time setup can be saved now. Also a signed-in user with no entry, viewing a current round that can still be joined |
 
-Determined in `GetUserPredictionUseCase` (`buildCurrentEditableView`, `buildNoPredictionFallbackView`). `READONLY` is about submitting: the table itself can still be rearranged while `canInteractEffective` holds. Historical views are always `READONLY`. The access mode is the *user permission* layer; the template applies round-state and season-state gates on top (next section).
+Determined in `GetUserPredictionUseCase` (`buildSetupView`, `buildCurrentEditableView`, `buildNoPredictionFallbackView`). `READONLY` is about submitting: the table itself can still be rearranged while `canInteractEffective` holds. Historical views are always `READONLY`. The access mode is the *user permission* layer; the template applies round-state and season-state gates on top (next section).
 
 ## Derived Editing Gates
 
@@ -216,13 +234,13 @@ All access banners live in `fragments/access-banners.html` and render only when 
 
 ### 2. Can Create Entry Banner (green)
 
-**Condition:** `(canCreateEntry || isPreSeasonRegistration) && roundState != 'locked' && seasonEditingAllowed`
+**Condition** (`canCreateEntry` means the one-time setup can be saved): `(canCreateEntry || isPreSeasonRegistration) && roundState != 'locked' && seasonEditingAllowed`
 
 - With imported guest prediction (localStorage `ligitabl.guestPrediction`): "Your Guest Prediction Imported! We've loaded your prediction - review it and submit…"
-- Otherwise (`isPreSeasonRegistration`): "Ready to Predict! Your table's saved — make up to 5 swaps if you want to change it. It carries forward each gameweek."
+- `isPreSeasonRegistration`: "Ready to Predict! Your table's saved — make up to 5 swaps if you want to change it. It carries forward each gameweek."
 - Otherwise: "Ready to Predict! Your table's ready — submit as-is to join, or make up to 5 swaps. It carries forward each gameweek."
 
-This copy lives in `fragments/predict-cta.html` as `copy(isPreSeasonRegistration)`, shared with the pre-season banner in `predictions.html` — the two banners are mutually exclusive by season phase (`isPreSeason` vs `isInPlay || isOffSeason`, all derived from one `SeasonState`), and the identical sentence had previously drifted between them. The `!imported` variants are a `th:if`/`th:unless` split on `isPreSeasonRegistration` rather than one sentence with an interpolated verb: a pre-season registrant already has a saved entry, so "submit as-is to join" would be wrong for them (they're already in, and their button reads "Confirm Prediction" / "Update Prediction (n)"). The fragment expects an Alpine `imported` boolean in scope; both callers declare it with the same `x-data`/`x-init`.
+This copy lives in `fragments/predict-cta.html` as `copy(isPreSeasonRegistration)`, shared with the pre-season banner in `predictions.html` — the two banners are mutually exclusive by season phase (`isPreSeason` vs `isInPlay || isOffSeason`, all derived from one `SeasonState`), and the identical sentence had previously drifted between them. The `!imported` variants are a `th:if`/`th:unless` split on `isPreSeasonRegistration`. The fragment expects an Alpine `imported` boolean in scope; both callers declare it with the same `x-data`/`x-init`.
 
 **Submit button labels** (`fragments/prediction-actions.html`, shared `submit-button` fragment) key off `isInitialPrediction` / `isPreSeasonRegistration` / `getSwapCount()`:
 
@@ -232,7 +250,7 @@ This copy lives in `fragments/predict-cta.html` as `copy(isPreSeasonRegistration
 | `isPreSeasonRegistration` | "Confirm Prediction" | "Update Prediction (n)" |
 | otherwise | "Update Prediction" (disabled) | "Update Prediction (n)" |
 
-Only the pre-season row is enabled at 0 swaps: `canUpdate()` folds `isPreSeasonRegistration` into `treatAsInitial`, and the backend allows an empty swap list (`validateSwapTeams`, "0-5 pairs allowed"). A zero-swap submit is a genuine action — it merges the round-0 row into the live season by setting `atRoundNumber`, and keeps the first-swap bonus (`lastSwapAt` stays null). Hence "Confirm", not "Update".
+The first two rows are enabled at 0 swaps, because the setup can be saved as it stands. `isPreSeasonRegistration` tables have no footer, so its row never shows.
 
 ### 3. Next Swap Bonus Banner (green)
 
@@ -303,7 +321,7 @@ Season in setup mode or inactive? (non-guest)
 ├─ YES → 🛠️ Setup/Inactive banner; swaps and joins paused (seasonEditingAllowed = false)
 │
 Season phase?
-├─ PRE_SEASON → 🚀 Pre-Season CTA (guest / no entry) or ✅ You're Registered (registered)
+├─ PRE_SEASON → 🚀 Pre-Season CTA (guest / setup not used) or ✅ You're Registered (setup used)
 ├─ OFF_SEASON → 🌙 Off-Season banner (+ access banners below)
 └─ IN_PLAY / OFF_SEASON → access banners:
     │
@@ -311,10 +329,10 @@ Season phase?
     ├─ YES → Guest Banner (message varies by round state / last round / season completed)
     │
     └─ NO (authenticated)
-        ├─ Can create entry (or unmerged pre-season registration) + round not locked?
+        ├─ Setup can be saved + round not locked?
         │  └─ YES → "Ready to Predict!" banner (green)
         │
-        ├─ Next swap bonus (no swaps used at join/registration)?
+        ├─ Next swap bonus (older player who has never swapped)?
         │  └─ YES → "✨ Next Swap Available!" banner (green)
         │
         ├─ Opening-round window available?
@@ -360,31 +378,31 @@ Checked in this order against the target round:
 
 ```
 target round not OPEN                     → RoundNotOpen
-atRoundNumber == 0                        → PreSeasonMergeRequired (confirm the registration first)
-lastSwapAt == null                        → FirstSwapFree
+setupAvailable                            → UseSetupFirst (save the one-time setup first)
+lastSwapAt == null                        → FirstSwapFree (older rows only)
 opening window unused for the round       → UseOpeningWindowFirst
 lastSwapAt + 24h > now                    → CooldownActive
 otherwise                                 → CooldownElapsed (swap allowed)
 ```
 
-### Scenario Trace: Joined With No Swaps, Round Open
+### Scenario Trace: Setup Saved, Round Open
 
 | Step                        | canSwap | firstSwapBonus | openingRoundAvailable | Banner / indicator          |
 | --------------------------- | ------- | -------------- | --------------------- | --------------------------- |
-| Just joined (0 swaps used)  | true    | true           | false                 | ✨ Next Swap Available       |
-| After bonus swap (cooldown) | false   | false          | false                 | 🟡 Cooldown active           |
+| Setup not saved yet         | true    | false          | false                 | "Ready to Predict!"         |
+| Setup saved (any swaps or none) | false | false        | false                 | 🟡 Cooldown active           |
 | New round opens             | true    | false          | true                  | ⚡ Opening Swap Available    |
 | After opening swaps         | false   | false          | false                 | 🟡 Cooldown active           |
 | Cooldown expires            | true    | false          | false                 | ✅ Swap Available            |
 
 ### Scenario Trace: Joined During Locked Round (Future-Round Prediction)
 
-User predicted for GW 23 during locked GW 22 (`atRoundNumber = 23`, `currentRound = 22`, `roundState = 'locked'`):
+User registered for GW 23 during locked GW 22 (`atRoundNumber = 23`, `currentRound = 22`, `roundState = 'locked'`):
 
 | Step                        | canSwap | firstSwapBonus | Can submit? | Banner                        |
 | --------------------------- | ------- | -------------- | ----------- | ----------------------------- |
-| Joined with no swaps        | true    | true           | Yes         | ✨ Next Swap Available (locked-variant copy) |
-| After bonus swap (cooldown) | false   | false          | No          | 👋 Matches In Progress + 🟡 Cooldown |
+| Setup not saved yet         | true    | false          | Yes         | 👋 Matches In Progress (initial-prediction copy) |
+| Setup saved (cooldown)      | false   | false          | No          | 👋 Matches In Progress + 🟡 Cooldown |
 | Cooldown expires            | true    | false          | Yes         | 👋 Matches In Progress + ✅ Swap Available |
 
 The table can be rearranged at every step.
@@ -402,16 +420,15 @@ Round navigation (Previous/Next + dropdown, `fragments/round-navigation.html`) i
 ### MinRound
 
 ```html
-minRoundForNav = ${canCreateEntry ? currentRound
-    : (joinedAtRound != null && joinedAtRound <= currentRound
-        ? joinedAtRound : currentRound)}
+minRoundForNav = ${joinedAtRound != null && joinedAtRound <= currentRound
+    ? joinedAtRound : currentRound}
 ```
 
 `joinedAtRound` is the main-contest `Entry.joinedAtRound` — the round the user joined at, clamped to ≥ 1 in `GetUserPredictionUseCase`. It is **not** `SeasonPrediction.atRoundNumber`: since swaps update `atRoundNumber` (it marks the round `currentRankings` belong to), `atRoundNumber` is no longer a stable join marker and must not drive navigation.
 
-1. **No prediction yet** (`canCreateEntry`) → only the current round.
+1. **No entry** (`joinedAtRound` is null) → only the current round.
 2. **Has a prediction** → can page back to `joinedAtRound`, capped at `currentRound`.
-3. Pre-season registrations carry `Entry.joinedAtRound = 0` permanently (the merge flow never updates it), but round-0 rows are scored from round 1 — the clamp maps 0 → 1.
+3. Pre-season registrations carry `Entry.joinedAtRound = 0` permanently (saving the setup doesn't change it), but round-0 rows are scored from round 1 — the clamp maps 0 → 1.
 4. The `<= currentRound` cap means future join rounds (prediction made during a locked round for the next round) never appear.
 
 ### MaxRound
@@ -439,25 +456,25 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 `isGuest`, `roundState = 'open'` → Guest Banner ("up to 5 swaps… Sign up"), interactive localStorage-backed table, comparison options, Sign Up CTA footer. No round navigation.
 
-### 2. Pre-Season, Not Registered
+### 2. Pre-Season, Setup Not Used
 
-`isPreSeason`, `canCreateEntry` (or guest) → 🚀 Pre-Season CTA with countdown, interactive table, 5-swap allowance, submit registers (round 0). No access banners (not in play).
+`isPreSeason`, `canCreateEntry` (or guest) → 🚀 Pre-Season CTA with countdown, interactive table, submit saves the one-time setup (round 0). A player who has signed in is already registered. No access banners (not in play).
 
-### 3. Pre-Season, Registered
+### 3. Pre-Season, Setup Used
 
-`isPreSeason`, `!canCreateEntry` → ✅ You're Registered banner with predictions-open date and countdown. `seasonAllowsUpdate = false` (registration exists), so the table is fixed and there is no footer.
+`isPreSeason`, `!canCreateEntry` → ✅ You're Registered banner with predictions-open date and countdown. `seasonAllowsUpdate = false`, so the table is fixed and there is no footer.
 
-### 4. New Authenticated User, Round Open
+### 4. New Player, Round Open
 
-`canCreateEntry`, `roundState = 'open'` → "Ready to Predict!" banner, interactive table, submit joins the competition (up to 5 swaps).
+`canCreateEntry`, `roundState = 'open'` → "Ready to Predict!" banner, interactive table, submit saves the one-time setup.
 
-### 5. New User During Locked Round
+### 5. New Player During Locked Round
 
 `canCreateEntry`, `roundState = 'locked'` → blue "👋 Matches In Progress" locked-banner variant (`initialPrediction`); user can still submit; prediction activates next round.
 
-### 6. Just Joined With Zero Swaps
+### 6. Older Player Who Has Never Swapped
 
-`firstSwapBonus = true` → "✨ Next Swap Available!" banner; one free swap, then 24h cooldown. (A user who used swaps at join skips straight to cooldown.)
+`firstSwapBonus = true` → "✨ Next Swap Available!" banner; one free swap, then 24h cooldown.
 
 ### 7. New Round Opens, Bonus Already Spent
 
@@ -500,8 +517,9 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 **Controllers / Use Cases**
 
 - `app/.../web/predictions/userpredictions/UserPredictionsController.java` — builds every template flag (`handleSuccess`), `SwapStatusDTO`
-- `app/.../usecase/prediction/getuserprediction/GetUserPredictionUseCase.java` — access mode, `seasonCompleted` derivation, `showAsHistorical`, opening-window computation, pre-season-registration cooldown override
-- `app/.../usecase/prediction/createprediction/CreatePredictionUseCase.java` — join plans, pre-season registration & merge, initial-swap allowance
+- `app/.../usecase/prediction/getuserprediction/GetUserPredictionUseCase.java` — access mode, `seasonCompleted` derivation, `showAsHistorical`, opening-window computation, the setup view
+- `app/.../usecase/prediction/createprediction/CreatePredictionUseCase.java` — saves the one-time setup
+- `app/.../usecase/prediction/ensureregistered/EnsureRegisteredUseCase.java`, `RegisterOnSignIn.java` — create the table and entry
 - `app/.../usecase/prediction/makeswap/MakeSwapUseCase.java`, `.../roundopeningswap/RoundOpeningSwapUseCase.java` — single and opening-window swaps
 - `app/.../usecase/round/finalizeround/FinalizeRoundUseCase.java` — round submissions/results, `countSwapsInRound`
 
@@ -515,12 +533,11 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 - Banner copy and emojis in this doc are illustrative; conditions are authoritative.
 - Usually one banner shows at a time. These show together:
-  - "Ready to Predict!" and "⏳ Scoring": not joined, matches finished.
-  - "Ready to Predict!" and "✅ Swap Available": pre-season registration not yet confirmed.
+  - "Ready to Predict!" and "⏳ Scoring": setup not saved, matches finished, playing from the next round.
   - "👋 Matches In Progress" and "✅ Swap Available": next-round player, cooldown over.
   - "Gameweek N" and "🌙 Off-Season": last round over and the season closed.
 - Guests never see round navigation, the status indicator, or the actions footer.
 - The code flag for the "Next Swap Available" banner is still named `firstSwapBonus`.
 - `seasonCompleted` = last round is current and `ADVANCED`; `season.completed` itself is an explicit admin action the UI doesn't read.
-- `seasonEditingAllowed` (`!setupMode && (inPlay || (preSeason && !registered))`) gates every editing affordance and most banners.
+- `seasonEditingAllowed` (`!setupMode && (inPlay || (preSeason && !setupUsed))`) gates every editing affordance and most banners.
 - Thymeleaf best practices (explicit boolean comparisons, `th:block` around `th:if` + `th:replace`) are documented in `docs/backend-dev.md`.
