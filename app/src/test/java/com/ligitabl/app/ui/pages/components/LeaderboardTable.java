@@ -9,7 +9,7 @@ import com.microsoft.playwright.Locator;
 
 import lombok.RequiredArgsConstructor;
 
-/** The ranked players of the board that is showing. */
+/** The ranked players of the board that is showing, on the leaderboard or a contest page. */
 @RequiredArgsConstructor
 public class LeaderboardTable {
 
