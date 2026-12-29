@@ -100,29 +100,12 @@ public class GetLeaderboardController {
         model.addAttribute("currentPhase", result.phase().getCode());
         model.addAttribute("currentPhaseType", result.phase().getType().name());
         model.addAttribute("currentPhaseFrom", result.phase().getFrom());
-        RoundSpan currentSprint = result.currentSprint();
-        RoundSpan currentQuarter = result.currentQuarter();
-
-        RoundSpan nextSprint = result.phases().stream()
-                .filter(p -> p.getType() == PhaseType.SPRINT)
-                .filter(p -> currentSprint != null && p.getFrom() == currentSprint.getTo() + 1)
-                .findFirst()
-                .orElse(null);
-
-        RoundSpan nextQuarter = result.phases().stream()
-                .filter(p -> p.getType() == PhaseType.QUARTER)
-                .filter(p -> currentQuarter != null && p.getFrom() == currentQuarter.getTo() + 1)
-                .findFirst()
-                .orElse(null);
-
-        model.addAttribute("currentSprint", currentSprint != null ? currentSprint.getCode() : null);
-        model.addAttribute("currentQuarter", currentQuarter != null ? currentQuarter.getCode() : null);
-        model.addAttribute("currentSprintFrom", currentSprint != null ? currentSprint.getFrom() : 0);
-        model.addAttribute("currentQuarterFrom", currentQuarter != null ? currentQuarter.getFrom() : 0);
-        model.addAttribute("nextSprintFrom", nextSprint != null ? nextSprint.getFrom() : null);
-        model.addAttribute("nextQuarterFrom", nextQuarter != null ? nextQuarter.getFrom() : null);
-        model.addAttribute("isLastSprint", nextSprint == null && currentSprint != null);
-        model.addAttribute("isLastQuarter", nextQuarter == null && currentQuarter != null);
+        model.addAttribute("currentSprint", codeOf(result.currentSprint()));
+        model.addAttribute("currentQuarter", codeOf(result.currentQuarter()));
+        model.addAttribute("currentHalf", codeOf(result.currentHalf()));
+        model.addAttribute("nextSprintFrom", nextFrom(result.phases(), result.currentSprint()));
+        model.addAttribute("nextQuarterFrom", nextFrom(result.phases(), result.currentQuarter()));
+        model.addAttribute("nextHalfFrom", nextFrom(result.phases(), result.currentHalf()));
         model.addAttribute("effectiveToRound", result.effectiveToRound());
         model.addAttribute("userPosition", userPosition);
         model.addAttribute("userInCurrentPage", userInCurrentPage);
@@ -166,6 +149,20 @@ public class GetLeaderboardController {
     }
 
     private record ErrorResponse(int status, String message) {}
+
+    private static String codeOf(RoundSpan phase) {
+        return phase != null ? phase.getCode() : null;
+    }
+
+    /** The first round of the phase after {@code current} of the same type, or null if there is none. */
+    private static Integer nextFrom(List<RoundSpan> phases, RoundSpan current) {
+        if (current == null) return null;
+        return phases.stream()
+                .filter(p -> p.getType() == current.getType() && p.getFrom() == current.getTo() + 1)
+                .map(RoundSpan::getFrom)
+                .findFirst()
+                .orElse(null);
+    }
 
     // A stale or hand-edited cookie falls back to the default view rather than failing the page.
     private static PhaseType parsePhaseType(String value) {

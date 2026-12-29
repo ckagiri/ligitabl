@@ -14,6 +14,8 @@ public record GetLeaderboardResult(
         RoundSpan phase,
         RoundSpan currentSprint,
         RoundSpan currentQuarter,
+        /** Null until halves are shown. */
+        RoundSpan currentHalf,
         Integer effectiveToRound,
         List<LeaderboardEntry> rankings,
         List<RoundSpan> phases,

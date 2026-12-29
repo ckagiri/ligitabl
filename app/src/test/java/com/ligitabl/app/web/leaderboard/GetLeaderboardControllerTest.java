@@ -8,6 +8,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,8 @@ import com.ligitabl.app.usecase.leaderboard.getleaderboard.GetLeaderboardQuery;
 import com.ligitabl.app.usecase.leaderboard.getleaderboard.GetLeaderboardResult;
 import com.ligitabl.app.usecase.leaderboard.getleaderboard.GetLeaderboardUseCase;
 import com.ligitabl.model.domain.identity.Role;
+import com.ligitabl.model.domain.league.CompetitionPhaseFixtures;
+import com.ligitabl.model.domain.league.PhaseRules;
 import com.ligitabl.model.domain.league.PhaseType;
 import com.ligitabl.model.domain.league.RoundSpan;
 import com.ligitabl.model.query.LeaderboardEntry;
@@ -143,6 +146,52 @@ class GetLeaderboardControllerTest {
         assertNull(capturedQuery().preferredType());
     }
 
+    @Test
+    @DisplayName("the HALF cookie becomes the query's preferred type")
+    void passesPreferredHalfFromCookie() {
+        stubUseCase();
+
+        controller.getLeaderboard(null, 1, "HALF", null, model, response, null);
+
+        assertEquals(PhaseType.HALF, capturedQuery().preferredType());
+    }
+
+    @Test
+    @DisplayName("the model names each group's current phase and where the next one starts")
+    void modelHasCurrentAndNextPhases() {
+        List<RoundSpan> quartersAndSprints = CompetitionPhaseFixtures.phases();
+        List<RoundSpan> halves = PhaseRules.halvesOf(quartersAndSprints);
+        stubUseCase(emptyResult()
+                .phases(Stream.concat(quartersAndSprints.stream(), halves.stream())
+                        .toList())
+                .currentSprint(CompetitionPhaseFixtures.s("S4"))
+                .currentQuarter(CompetitionPhaseFixtures.s("Q2"))
+                .currentHalf(halves.get(0)));
+
+        controller.getLeaderboard(null, 1, null, null, model, response, null);
+
+        assertEquals("S4", model.getAttribute("currentSprint"));
+        assertEquals("Q2", model.getAttribute("currentQuarter"));
+        assertEquals("H1", model.getAttribute("currentHalf"));
+        assertEquals(20, model.getAttribute("nextSprintFrom"));
+        assertEquals(20, model.getAttribute("nextQuarterFrom"));
+        assertEquals(20, model.getAttribute("nextHalfFrom"));
+    }
+
+    @Test
+    @DisplayName("no current half and nothing after the last sprint: those attributes are null")
+    void modelWithoutHalvesOrNextSprint() {
+        stubUseCase(emptyResult()
+                .phases(CompetitionPhaseFixtures.phases())
+                .currentSprint(CompetitionPhaseFixtures.s("S8")));
+
+        controller.getLeaderboard(null, 1, null, null, model, response, null);
+
+        assertNull(model.getAttribute("currentHalf"));
+        assertNull(model.getAttribute("nextHalfFrom"));
+        assertNull(model.getAttribute("nextSprintFrom"));
+    }
+
     private GetLeaderboardQuery capturedQuery() {
         ArgumentCaptor<GetLeaderboardQuery> captor = ArgumentCaptor.forClass(GetLeaderboardQuery.class);
         verify(getLeaderboardUseCase).execute(captor.capture());
@@ -150,10 +199,14 @@ class GetLeaderboardControllerTest {
     }
 
     private void stubUseCase() {
-        when(getLeaderboardUseCase.execute(any())).thenReturn(Either.right(emptyResult()));
+        stubUseCase(emptyResult());
     }
 
-    private static GetLeaderboardResult emptyResult() {
+    private void stubUseCase(GetLeaderboardResult.GetLeaderboardResultBuilder result) {
+        when(getLeaderboardUseCase.execute(any())).thenReturn(Either.right(result.build()));
+    }
+
+    private static GetLeaderboardResult.GetLeaderboardResultBuilder emptyResult() {
         RoundSpan phase = RoundSpan.builder()
                 .code("overall")
                 .name("Overall")
@@ -176,8 +229,7 @@ class GetLeaderboardControllerTest {
                 .hasNext(false)
                 .hasPrevious(false)
                 .offset(0)
-                .limit(10)
-                .build();
+                .limit(10);
     }
 
     private void authenticateAs(UserSummary user) {

@@ -1,6 +1,7 @@
 package com.ligitabl.app.usecase.leaderboard.getleaderboard;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
@@ -20,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Leaderboard for the default competition's main contest, filtered by phase (Q1-Q4, FS).
+ * Leaderboard for the default competition's main contest, filtered by phase (S1-S8, Q1-Q4, H1-H2, FS).
  */
 @Service
 @RequiredArgsConstructor
@@ -60,24 +61,16 @@ public class GetLeaderboardUseCase {
                 : null;
         Integer effectivePosition = currentRound != null ? PhaseRules.effectivePosition(currentRound) : null;
 
-        RoundSpan phase = query.phase() == null
-                ? preferredPhase(competition.getPhases(), query.preferredType(), effectivePosition)
-                : null;
+        List<RoundSpan> phases = withVisibleHalves(competition.getPhases(), currentRound);
+
+        RoundSpan phase =
+                query.phase() == null ? preferredPhase(phases, query.preferredType(), effectivePosition) : null;
         if (phase == null) {
-            phase = PhaseRules.resolvePhase(competition.getPhases(), query.phase(), effectivePosition);
+            phase = PhaseRules.resolvePhase(phases, query.phase(), effectivePosition);
         }
         if (phase == null) {
             return Either.left(new GetLeaderboardError.InvalidPhase(query.phase()));
         }
-
-        var currentSprint = effectivePosition != null
-                ? PhaseRules.phaseOfTypeContaining(competition.getPhases(), PhaseType.SPRINT, effectivePosition)
-                        .orElse(null)
-                : null;
-        var currentQuarter = effectivePosition != null
-                ? PhaseRules.phaseOfTypeContaining(competition.getPhases(), PhaseType.QUARTER, effectivePosition)
-                        .orElse(null)
-                : null;
 
         int offset = query.offset() != null ? query.offset() : 0;
         int limit = query.limit() != null ? query.limit() : 100;
@@ -88,11 +81,12 @@ public class GetLeaderboardUseCase {
         return Either.right(GetLeaderboardResult.builder()
                 .contestId(contest.getId())
                 .phase(phase)
-                .currentSprint(currentSprint)
-                .currentQuarter(currentQuarter)
+                .currentSprint(currentPhase(phases, PhaseType.SPRINT, effectivePosition))
+                .currentQuarter(currentPhase(phases, PhaseType.QUARTER, effectivePosition))
+                .currentHalf(currentPhase(phases, PhaseType.HALF, effectivePosition))
                 .effectiveToRound(response.effectiveToRound())
                 .rankings(response.entries())
-                .phases(competition.getPhases())
+                .phases(phases)
                 .userEntry(response.userEntry())
                 .userInCurrentPage(response.userInCurrentPage())
                 .userPageOffset(response.userPageOffset())
@@ -105,7 +99,7 @@ public class GetLeaderboardUseCase {
     }
 
     // The current phase of the preferred type, or null to fall back to the default (no preference,
-    // or no current round to place a quarter or sprint).
+    // no current round, or halves aren't shown yet).
     private static RoundSpan preferredPhase(List<RoundSpan> phases, PhaseType type, Integer effectivePosition) {
         if (type == PhaseType.FULL_SEASON) {
             return phases.stream()
@@ -113,7 +107,23 @@ public class GetLeaderboardUseCase {
                     .findFirst()
                     .orElse(null);
         }
-        if (type == null || effectivePosition == null) return null;
+        return type != null ? currentPhase(phases, type, effectivePosition) : null;
+    }
+
+    private static RoundSpan currentPhase(List<RoundSpan> phases, PhaseType type, Integer effectivePosition) {
+        if (effectivePosition == null) return null;
         return PhaseRules.phaseOfTypeContaining(phases, type, effectivePosition).orElse(null);
+    }
+
+    // Halves join once the second half begins; before that, H1 would repeat the full season. This
+    // reads the round's own position: the effective one lags until that round is finalized.
+    private static List<RoundSpan> withVisibleHalves(List<RoundSpan> phases, Round currentRound) {
+        List<RoundSpan> halves = PhaseRules.halvesOf(phases);
+        if (halves.isEmpty()
+                || currentRound == null
+                || currentRound.getPosition() < halves.get(1).getFrom()) {
+            return phases;
+        }
+        return Stream.concat(phases.stream(), halves.stream()).toList();
     }
 }
