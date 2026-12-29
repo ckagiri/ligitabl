@@ -7,6 +7,7 @@
   <body>
     <div layout:fragment="content">
       <div
+        data-testid="leaderboard"
         class="bg-white rounded-lg shadow-sm"
         th:with="
           cs=${currentSprint},
@@ -72,6 +73,7 @@
             <div class="flex gap-1.5">
               <button
                 type="button"
+                data-testid="group-full-season"
                 @click="activeGroup = 'fullSeason'; select('FS')"
                 :class="{
                   'border-indigo-400 bg-indigo-50 text-indigo-700': activeGroup === 'fullSeason',
@@ -87,6 +89,7 @@
 
               <button
                 type="button"
+                data-testid="group-quarters"
                 @click="activeGroup = 'quarters'; select($el.closest('[data-current-quarter]').dataset.currentQuarter)"
                 :class="{
                   'border-indigo-400 bg-indigo-50 text-indigo-700': activeGroup === 'quarters',
@@ -102,6 +105,7 @@
 
               <button
                 type="button"
+                data-testid="group-sprints"
                 @click="activeGroup = 'sprints'; select($el.closest('[data-current-sprint]').dataset.currentSprint)"
                 :class="{
                   'border-indigo-400 bg-indigo-50 text-indigo-700': activeGroup === 'sprints',
@@ -130,6 +134,7 @@
                   th:each="phase : ${phases}"
                   th:if="${phase.type != null and phase.type.name() == 'QUARTER'}"
                   type="button"
+                  data-testid="phase-chip"
                   th:attr="data-phase=${phase.code}"
                   th:attrappend="data-is-next=${phase.from == nqFrom ? true : null}"
                   th:disabled="${nqFrom > 0 and phase.from > nqFrom}"
@@ -148,7 +153,7 @@
                             : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'))}"
                   class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap"
                 >
-                  <span class="font-bold" th:text="${phase.code}">Q2</span>
+                  <span data-testid="phase-code" class="font-bold" th:text="${phase.code}">Q2</span>
                   <span
                     class="text-[10px] opacity-75"
                     th:text="'GW ' + ${phase.from} + '–' + ${phase.to}"
@@ -175,6 +180,7 @@
                   th:each="phase : ${phases}"
                   th:if="${phase.type != null and phase.type.name() == 'SPRINT'}"
                   type="button"
+                  data-testid="phase-chip"
                   th:attr="data-phase=${phase.code}"
                   th:attrappend="data-active-sprint=${phase.code == cs ? true : null},data-is-next=${phase.from == nsFrom ? true : null}"
                   th:disabled="${nsFrom > 0 and phase.from > nsFrom}"
@@ -193,7 +199,7 @@
                             : 'border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'))}"
                   class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md transition whitespace-nowrap"
                 >
-                  <span class="font-bold" th:text="${phase.code}">S4</span>
+                  <span data-testid="phase-code" class="font-bold" th:text="${phase.code}">S4</span>
                   <span
                     class="text-[10px] opacity-75"
                     th:text="'GW ' + ${phase.from} + '–' + ${phase.to}"
@@ -376,7 +382,7 @@
                           th:title="${entry.displayName}"
                           th:classappend="${userPosition != null && entry.publicId == userPosition.publicId ? 'text-indigo-900' : 'text-gray-900'}"
                         >
-                          <span class="min-w-0 truncate sm:whitespace-normal sm:overflow-visible sm:text-clip sm:line-clamp-2" th:text="${entry.displayName}">Alice Wonder</span>
+                          <span data-testid="player-name" class="min-w-0 truncate sm:whitespace-normal sm:overflow-visible sm:text-clip sm:line-clamp-2" th:text="${entry.displayName}">Alice Wonder</span>
                           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
                                class="h-3 w-3 shrink-0 opacity-40 group-hover:opacity-100 transition-opacity">
                             <path fill-rule="evenodd" d="M4.25 5.5a.75.75 0 0 0-.75.75v8.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-4a.75.75 0 0 1 1.5 0v4A2.25 2.25 0 0 1 12.75 17h-8.5A2.25 2.25 0 0 1 2 14.75v-8.5A2.25 2.25 0 0 1 4.25 4h5a.75.75 0 0 1 0 1.5h-5Z" clip-rule="evenodd"/>
@@ -393,6 +399,7 @@
                     </td>
 
                     <td
+                      data-testid="player-points"
                       class="px-3 py-4 whitespace-nowrap text-right text-sm font-bold text-indigo-600"
                     >
                       <span

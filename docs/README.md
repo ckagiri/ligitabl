@@ -8,7 +8,7 @@
 - Final Table: [Share card and saved state](./final-table-share.md)
 - Leaderboard: [Leaderboard Persistence](./leaderboard.md)
 - Debugging guide: [Debugging Test Failures](./debugging-tests.md)
-- Browser tests: [Browser Tests](./ui-tests.md): Playwright suite for `/my-table`. Read before adding a `*UiIT`.
+- Browser tests: [Browser Tests](./ui-tests.md): Playwright suite for `/my-table` and `/leaderboard`. Read before adding a `*UiIT`.
 - Error handling: [Functional Either](./dev/functional-either.md)
 - Scheduled work: [Background Jobs](./background-jobs.md) — read before adding a `@Scheduled` method
 

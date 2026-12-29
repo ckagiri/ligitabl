@@ -19,6 +19,8 @@ import lombok.Setter;
 /**
  * A round scored for one player: their table against standings in baseline order. Written directly,
  * without finalizing the round, because scoring is not what these tests check.
+ * {@link #setTotalScore} replaces the score but not the table or the zeroes, so one player can lead
+ * one board and trail on another.
  */
 @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 @RequiredArgsConstructor
@@ -30,6 +32,7 @@ public class RoundResultBuilder {
 
     private SeasonPrediction prediction;
     private int round;
+    private Integer totalScore;
 
     public RoundResultBuilder with(SeasonPrediction owner) {
         return setPrediction(owner);
@@ -54,7 +57,7 @@ public class RoundResultBuilder {
         return resultRepo.save(RoundResult.builder()
                 .roundSubmissionId(submission.getId())
                 .rankings(ranks)
-                .totalScore(Teams.maxHitPoints() - hits)
+                .totalScore(totalScore != null ? totalScore : Teams.maxHitPoints() - hits)
                 .zeroesCount(
                         (int) ranks.stream().filter(rank -> rank.getHit() == 0).count())
                 .build());
