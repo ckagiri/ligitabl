@@ -27,10 +27,12 @@ import org.mockito.quality.Strictness;
 import org.springframework.dao.DuplicateKeyException;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
 import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
 import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterDefaultTableCommand;
 import com.ligitabl.app.usecase.prediction.ensureregistered.Registration;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
@@ -97,9 +99,9 @@ class AutoJoinUseCaseTest {
                 noSavepoint);
     }
 
-    private static Registration registered() {
-        return new Registration(
-                Season.builder().build(), SeasonPrediction.builder().build());
+    private static Either<RegistrationError, Registration> registered() {
+        return Either.right(new Registration(
+                Season.builder().build(), SeasonPrediction.builder().build()));
     }
 
     private Season season(OffsetDateTime preSeasonOpensAt) {
@@ -235,13 +237,18 @@ class AutoJoinUseCaseTest {
     }
 
     @Test
-    void roundLockedSkipsTheBatch_whenTheSeasonHasRunPastItsLastRound() {
-        givenLockedRound(MAX_ROUNDS + 1);
-        givenUnjoined(UUID.randomUUID());
+    void roundLockedRefusal_endsTheBatch() {
+        givenLockedRound(1);
+        UUID firstUser = UUID.randomUUID();
+        UUID laterUser = UUID.randomUUID();
+        givenUnjoined(firstUser, laterUser);
+        when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
+                .thenReturn(Either.left(new RegistrationError.Completed()));
 
         useCase.execute(roundLocked());
 
-        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase).execute(eq(firstUser), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(JoinLockedRoundCommand.class));
     }
 
     @Test
@@ -369,6 +376,21 @@ class AutoJoinUseCaseTest {
         useCase.execute(seasonInPlay());
 
         verify(ensureRegisteredUseCase).execute(eq(goodUser), any(RegisterDefaultTableCommand.class));
+        assertThat(savedEvents()).hasSize(1);
+    }
+
+    @Test
+    void seasonInPlayRefusal_endsTheBatchButStillWelcomes() throws Exception {
+        givenInPlaySeason();
+        UUID firstUser = UUID.randomUUID();
+        UUID laterUser = UUID.randomUUID();
+        givenEligible(firstUser, laterUser);
+        when(ensureRegisteredUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
+                .thenReturn(Either.left(new RegistrationError.SeasonInSetupMode()));
+
+        useCase.execute(seasonInPlay());
+
+        verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(RegisterDefaultTableCommand.class));
         assertThat(savedEvents()).hasSize(1);
     }
 

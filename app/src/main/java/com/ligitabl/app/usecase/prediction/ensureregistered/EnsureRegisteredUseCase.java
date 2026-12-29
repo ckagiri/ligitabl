@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,40 +60,49 @@ public class EnsureRegisteredUseCase {
 
     @Transactional
     public Either<RegistrationError, Registration> execute(UUID userId) {
-        return findOpenSeason().flatMap(season -> findExisting(userId, season)
-                .map(Either::<RegistrationError, Registration>right)
-                .orElseGet(() -> findMainContest(season).flatMap(contest -> startingPoint(season)
-                        .map(start -> register(userId, season, contest, start)))));
+        return findActiveSeason()
+                .flatMap(season ->
+                        ensureRegistered(userId, season, () -> findMainContest(season), () -> startingPoint(season)));
     }
 
     /**
      * The auto-join overloads below are not {@code @Transactional}: they run inside the outbox
-     * processor's per-event transaction (docs/architecture.md, rule 5). They return no error,
-     * because the caller has already found the season, contest and round for the whole batch.
+     * processor's per-event transaction (docs/architecture.md, rule 5).
      */
-    public Registration execute(UUID userId, JoinLockedRoundCommand command) {
+    public Either<RegistrationError, Registration> execute(UUID userId, JoinLockedRoundCommand command) {
         Season season = command.season();
         int round = command.roundPosition();
-        return findExisting(userId, season)
-                .orElseGet(() -> register(
-                        userId,
-                        season,
-                        command.mainContest(),
-                        new StartingPoint(round, previousRoundRankings(season, round))));
+        return ensureRegistered(
+                userId, season, () -> Either.right(command.mainContest()), () -> startInRound(season, round, round));
     }
 
-    public Registration execute(UUID userId, RegisterDefaultTableCommand command) {
+    public Either<RegistrationError, Registration> execute(UUID userId, RegisterDefaultTableCommand command) {
         Season season = command.season();
-        return findExisting(userId, season)
-                .orElseGet(() -> register(userId, season, command.mainContest(), preSeasonStart(season)));
+        return ensureRegistered(
+                userId, season, () -> Either.right(command.mainContest()), () -> Either.right(preSeasonStart(season)));
     }
 
-    private Either<RegistrationError, Season> findOpenSeason() {
-        Optional<Season> active = seasonRepo.findActiveSeason(competitionDefaults.defaultCompetitionSlug());
-        if (active.isEmpty()) {
-            return Either.left(new RegistrationError.SeasonNotFound());
-        }
-        Season season = active.get();
+    /** Every refusal comes before the first write, so a {@code Left} leaves nothing behind. */
+    private Either<RegistrationError, Registration> ensureRegistered(
+            UUID userId,
+            Season season,
+            Supplier<Either<RegistrationError, Contest>> mainContest,
+            Supplier<Either<RegistrationError, StartingPoint>> startingPoint) {
+        return requireOpen(season).flatMap(open -> findExisting(userId, open)
+                .map(Either::<RegistrationError, Registration>right)
+                .orElseGet(() -> mainContest
+                        .get()
+                        .flatMap(contest -> startingPoint.get().map(start -> register(userId, open, contest, start)))));
+    }
+
+    private Either<RegistrationError, Season> findActiveSeason() {
+        return seasonRepo
+                .findActiveSeason(competitionDefaults.defaultCompetitionSlug())
+                .map(Either::<RegistrationError, Season>right)
+                .orElseGet(() -> Either.left(new RegistrationError.SeasonNotFound()));
+    }
+
+    private Either<RegistrationError, Season> requireOpen(Season season) {
         if (season.isCompleted()) {
             return Either.left(new RegistrationError.Completed());
         }
@@ -135,7 +145,10 @@ public class EnsureRegisteredUseCase {
         }
         int current = found.get().getPosition();
         boolean open = roundSupport.resolveJoinEligibilityStatus(found.get()) == RoundStatus.OPEN;
-        int atRoundNumber = open ? current : current + 1;
+        return startInRound(season, current, open ? current : current + 1);
+    }
+
+    private Either<RegistrationError, StartingPoint> startInRound(Season season, int current, int atRoundNumber) {
         if (atRoundNumber > season.getMaxRounds()) {
             return Either.left(new RegistrationError.Ended(current, season.getMaxRounds()));
         }

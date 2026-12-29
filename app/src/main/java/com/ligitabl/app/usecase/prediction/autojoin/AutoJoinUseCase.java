@@ -3,14 +3,18 @@ package com.ligitabl.app.usecase.prediction.autojoin;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
 import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
 import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterDefaultTableCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.Registration;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
@@ -72,15 +76,39 @@ public class AutoJoinUseCase {
             return;
         }
 
-        for (UUID userId : unjoinedUserIds) {
+        joinAll(
+                "ROUND_LOCKED",
+                season,
+                unjoinedUserIds,
+                userId -> ensureRegisteredUseCase.execute(userId, command.get()));
+    }
+
+    /**
+     * A refusal is about the season, not the user, so the first one ends the batch.
+     *
+     * @return how many users were joined
+     */
+    private int joinAll(
+            String event,
+            Season season,
+            List<UUID> userIds,
+            Function<UUID, Either<RegistrationError, Registration>> join) {
+        int joined = 0;
+        for (UUID userId : userIds) {
             try {
-                userJoinSavepoint.call(() -> ensureRegisteredUseCase.execute(userId, command.get()));
+                var outcome = userJoinSavepoint.call(() -> join.apply(userId));
+                if (outcome.isLeft()) {
+                    log.warn("[{}] Auto-join refused for season {}: {}", event, season.getId(), outcome.getLeft());
+                    return joined;
+                }
+                joined++;
             } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
                 throw e;
             } catch (Exception e) {
-                log.error("[ROUND_LOCKED] Auto-join failed for user {}", userId, e);
+                log.error("[{}] Auto-join failed for user {}", event, userId, e);
             }
         }
+        return joined;
     }
 
     /**
@@ -98,16 +126,8 @@ public class AutoJoinUseCase {
             log.warn("[ROUND_LOCKED] Skipping auto-join batch for season {}: current round not found", season.getId());
             return Optional.empty();
         }
-        int position = currentRound.get().getPosition();
-        if (position > season.getMaxRounds()) {
-            log.warn(
-                    "[ROUND_LOCKED] Skipping auto-join batch for season {}: round {} is past the last round {}",
-                    season.getId(),
-                    position,
-                    season.getMaxRounds());
-            return Optional.empty();
-        }
-        return Optional.of(new JoinLockedRoundCommand(season, mainContest.get(), position));
+        return Optional.of(new JoinLockedRoundCommand(
+                season, mainContest.get(), currentRound.get().getPosition()));
     }
 
     /**
@@ -154,17 +174,8 @@ public class AutoJoinUseCase {
         }
         var command = new RegisterDefaultTableCommand(season, mainContest.get());
 
-        int joined = 0;
-        for (UUID userId : eligibleUserIds) {
-            try {
-                userJoinSavepoint.call(() -> ensureRegisteredUseCase.execute(userId, command));
-                joined++;
-            } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
-                throw e;
-            } catch (Exception e) {
-                log.error("[SEASON_IN_PLAY] Auto-join failed for user {}", userId, e);
-            }
-        }
+        int joined = joinAll(
+                "SEASON_IN_PLAY", season, eligibleUserIds, userId -> ensureRegisteredUseCase.execute(userId, command));
         log.info(
                 "[SEASON_IN_PLAY_AUTO_JOINED] seasonId={}, eligible={}, joined={}",
                 season.getId(),

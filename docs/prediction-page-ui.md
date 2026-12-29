@@ -124,7 +124,9 @@ A debug panel dumping all flags is available via `?debug=1`.
 | In play, current round open | The current round | Standings from two rounds back (the initial rankings before round 3) |
 | In play, current round locked or later | The next round | Same |
 
-Nobody is registered when the season is completed, in setup mode, or neither in pre-season nor in play (`SeasonNotOpen`), or when the last round has locked (`Ended`).
+Auto-join starts a player in the round that just locked, or at round 0 when the season has just opened.
+
+Nobody is registered, by any route, when the season is completed, in setup mode, or neither in pre-season nor in play (`SeasonNotOpen`). Signing in after the last round has locked is too late as well (`Ended`), though auto-join still places players in that round.
 
 **Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `atRoundNumber <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `atRoundNumber` forward), so a pre-season table is fully scored from the first finalized round. If the player never returns, it plays as it is.
 
