@@ -2,7 +2,7 @@ package com.ligitabl.app.ui.pages.components;
 
 public enum BannerKey {
     GUEST,
-    CREATE_ENTRY,
+    SETUP,
     NEXT_SWAP,
     OPENING_SWAP,
     SWAP_AVAILABLE,

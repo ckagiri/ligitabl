@@ -23,6 +23,13 @@ public class SeasonProgress {
     private final MatchRepo matchRepo;
     private final Clock clock;
 
+    /** Kicks off every match of the current round. */
+    public void lockCurrentRound(Season season) {
+        for (Match match : matchRepo.findByRoundId(season.getCurrentRoundId())) {
+            matchRepo.save(match.toBuilder().status(MatchStatus.LIVE).build());
+        }
+    }
+
     /** Finishes the current round and makes the next one current. Writes no scores. */
     public Season advanceToNextRound(Season season) {
         Round finished = roundRepo.findById(season.getCurrentRoundId()).orElseThrow();

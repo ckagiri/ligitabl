@@ -1,7 +1,9 @@
 package com.ligitabl.app.usecase.prediction.getuserprediction;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,7 +16,11 @@ import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.shared.errors.UseCaseError;
 import com.ligitabl.app.shared.errors.UseCaseErrors;
-import com.ligitabl.app.usecase.prediction.shared.PredictionAccessMode;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
+import com.ligitabl.app.usecase.prediction.shared.EditModeResolver;
+import com.ligitabl.app.usecase.prediction.shared.EditState;
+import com.ligitabl.app.usecase.prediction.shared.EditState.RegularSwapBlock;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.user.UserContext;
@@ -30,17 +36,14 @@ import com.ligitabl.model.domain.prediction.RoundResult;
 import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.SwapChange;
-import com.ligitabl.model.domain.prediction.SwapCooldown;
-import com.ligitabl.model.domain.prediction.SwapEligibility;
 import com.ligitabl.model.repo.*;
 
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Resolves the viewer's predictions and access mode: a guest gets fallback rankings READONLY; a
- * user with a prediction gets it EDITABLE or READONLY; a user without one gets the fallback as
- * CAN_CREATE_ENTRY.
+ * Resolves the table the viewer sees and what they can submit for it ({@link EditMode}). A user with
+ * a prediction gets their own table; guests and users without one get the fallback rankings.
  */
 @Service
 @AllArgsConstructor
@@ -75,8 +78,14 @@ public class GetUserPredictionUseCase {
             boolean seasonCompleted,
             RoundStatus currentRoundStatus,
             Map<String, List<Match>> currentRoundMatches,
-            UUID mainContestId,
-            boolean preSeason) {}
+            Season season,
+            // One clock read per request, so nothing on the page can straddle the 24-hour swap boundary.
+            Instant now) {
+
+        boolean lastRoundClosed() {
+            return currentRound == lastRound && currentRoundStatus != RoundStatus.OPEN;
+        }
+    }
 
     private Either<UseCaseError, UserPredictionViewData> buildViewData(GetUserPredictionQuery query, Season season) {
         UserContext ctx = query.userContext();
@@ -105,8 +114,8 @@ public class GetUserPredictionUseCase {
                 seasonCompleted,
                 currentRoundStatus,
                 currentRoundMatches,
-                season.getMainContestId(),
-                season.isPreSeason(clock.instant()));
+                season,
+                clock.instant());
 
         return switch (ctx.userType()) {
             case GUEST -> Either.right(buildGuestView(query, rc));
@@ -116,11 +125,11 @@ public class GetUserPredictionUseCase {
 
     /**
      * Build view for guest users (not logged in).
-     * Always returns fallback rankings with READONLY access mode.
+     * Always returns fallback rankings: a guest's table is a draft kept in their browser.
      */
     private UserPredictionViewData buildGuestView(GetUserPredictionQuery qry, RequestContext rc) {
         PreviewRankingsSupport.RankingsWithSource rankingsWithSource =
-                previewRankingsSupport.getPreviousRoundRankings(qry.seasonId(), rc.currentRound());
+                previewRankingsSupport.getPreviousRoundRankings(rc.season(), rc.currentRound());
 
         int standingsRound = rc.isCurrentRound() ? rc.currentRound() : rc.viewingRound();
         StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), standingsRound);
@@ -128,7 +137,7 @@ public class GetUserPredictionUseCase {
         return UserPredictionViewData.builder()
                 .rankings(rankingsWithSource.rankings())
                 .source(rankingsWithSource.source())
-                .accessMode(PredictionAccessMode.READONLY)
+                .editMode(EditMode.NONE)
                 .matches(rc.isCurrentRound() ? rc.currentRoundMatches() : Map.of())
                 .standingsMap(standingsMaps.positions())
                 .pointsMap(standingsMaps.points())
@@ -143,8 +152,8 @@ public class GetUserPredictionUseCase {
     }
 
     /**
-     * Three shapes: no prediction yet (fallback, can-create-entry), a historical round (genuinely
-     * past, or the last round once advanced), or the current, still-editable round.
+     * Three shapes: no prediction yet (fallback), a historical round (genuinely past, or the last
+     * round once advanced), or the current, still-editable round.
      */
     private Either<UseCaseError, UserPredictionViewData> buildAuthenticatedView(
             GetUserPredictionQuery qry, RequestContext rc) {
@@ -164,10 +173,11 @@ public class GetUserPredictionUseCase {
 
         // SeasonPrediction.atRoundNumber moves with swaps, so the stable join marker for round
         // navigation is the main-contest Entry's joinedAtRound.
-        Integer joinedAtRound = rc.mainContestId() == null
+        UUID mainContestId = rc.season().getMainContestId();
+        Integer joinedAtRound = mainContestId == null
                 ? null
                 : entryRepo
-                        .findByUserAndContest(ctx.userId(), rc.mainContestId())
+                        .findByUserAndContest(ctx.userId(), mainContestId)
                         .map(entry -> Math.max(1, entry.getJoinedAtRound()))
                         .orElse(null);
 
@@ -179,10 +189,7 @@ public class GetUserPredictionUseCase {
         if (showAsHistorical) {
             return buildHistoricalResultView(qry, rc, ctx, seasonPrediction, joinedAtRound);
         }
-        return Either.right(
-                seasonPrediction.isSetupAvailable()
-                        ? buildSetupView(qry, rc, seasonPrediction, joinedAtRound)
-                        : buildCurrentEditableView(qry, rc, seasonPrediction, joinedAtRound));
+        return Either.right(buildCurrentRoundView(qry, rc, seasonPrediction, joinedAtRound));
     }
 
     /**
@@ -231,7 +238,7 @@ public class GetUserPredictionUseCase {
         return Either.right(UserPredictionViewData.builder()
                 .rankings(rankings)
                 .source(RankingSource.USER_PREDICTION)
-                .accessMode(PredictionAccessMode.READONLY) // Historical is always readonly
+                .editMode(EditMode.NONE)
                 .matches(Map.of()) // No matches for historical
                 .standingsMap(Map.of()) // Standings come from RoundResult
                 .pointsMap(Map.of())
@@ -252,43 +259,34 @@ public class GetUserPredictionUseCase {
                 .build());
     }
 
-    private UserPredictionViewData buildCurrentEditableView(
+    /** The user's own table in the current round, whatever they can do to it. */
+    private UserPredictionViewData buildCurrentRoundView(
             GetUserPredictionQuery qry, RequestContext rc, SeasonPrediction seasonPrediction, Integer joinedAtRound) {
-        // One clock read, handed downstream: the controller derives the cooldown banner from this
-        // SwapCooldown, so a second read could disagree with the access mode across the boundary.
-        Instant evaluatedAt = clock.instant();
-        SwapCooldown swapCooldown;
-        PredictionAccessMode accessMode;
-        boolean registeredInPreSeason = rc.preSeason() && seasonPrediction.isPreSeasonRegistration();
-        if (registeredInPreSeason) {
-            // Set up already: nothing to swap until predictions open.
-            swapCooldown = SwapCooldown.initial();
-            accessMode = PredictionAccessMode.EDITABLE;
-        } else {
-            int target = seasonPrediction.swapTargetRound(rc.currentRound());
-            RoundStatus targetStatus = target == rc.currentRound()
-                    ? rc.currentRoundStatus()
-                    : statusForRound(getRoundByPosition(qry.seasonId(), target));
-            SwapEligibility swapEligibility = seasonPrediction.swapEligibility(target, targetStatus, evaluatedAt);
-            // The page spends the free first swap before offering the opening window.
-            boolean openingRoundAvailable = !(swapEligibility instanceof SwapEligibility.FirstSwapFree)
-                    && seasonPrediction
-                            .openingSwapEligibility(target, targetStatus)
-                            .allowed();
-            swapCooldown = new SwapCooldown(seasonPrediction.getLastSwapAt(), true, openingRoundAvailable);
-            accessMode = swapEligibility.allowed() || openingRoundAvailable
-                    ? PredictionAccessMode.EDITABLE
-                    : PredictionAccessMode.READONLY;
-        }
+        EditState edit = EditModeResolver.resolve(
+                rc.season(),
+                seasonPrediction,
+                rc.currentRound(),
+                round -> round == rc.currentRound()
+                        ? rc.currentRoundStatus()
+                        : statusForRound(getRoundByPosition(qry.seasonId(), round)),
+                rc.now());
+        boolean setupUnused = seasonPrediction.isSetupAvailable();
+        boolean swapsHaveStarted =
+                !setupUnused && rc.season().isInPlay(rc.now()) && !rc.season().isInSetupMode();
 
         StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), rc.currentRound());
 
         return UserPredictionViewData.builder()
                 .rankings(seasonPrediction.getCurrentRankings())
                 .source(RankingSource.USER_PREDICTION)
-                .accessMode(accessMode)
-                .swapCooldown(swapCooldown)
-                .accessModeEvaluatedAt(evaluatedAt)
+                .editMode(edit.mode())
+                .canRearrange(edit.mode() != EditMode.NONE || (swapsHaveStarted && !rc.lastRoundClosed()))
+                .cooldownRemaining(edit.nextSwapAt() == null ? null : Duration.between(rc.now(), edit.nextSwapAt()))
+                .nextSwapFree(swapsHaveStarted && seasonPrediction.getLastSwapAt() == null)
+                .setupWaiting(setupUnused
+                        && edit.regularSwapBlock() == RegularSwapBlock.ROUND_NOT_OPEN
+                        && !rc.lastRoundClosed())
+                .latestStandings(edit.mode() == EditMode.SETUP ? latestStandings(rc, seasonPrediction) : null)
                 .matches(rc.currentRoundMatches())
                 .standingsMap(standingsMaps.positions())
                 .pointsMap(standingsMaps.points())
@@ -296,38 +294,11 @@ public class GetUserPredictionUseCase {
                 .currentRound(rc.currentRound())
                 .lastRound(rc.lastRound())
                 .viewingRound(rc.viewingRound())
-                .atRoundNumber(seasonPrediction.getAtRoundNumber())
-                .joinedAtRound(joinedAtRound)
-                .seasonCompleted(rc.seasonCompleted())
-                .roundState(rc.roundState())
-                .roundSwapHistory(swapsForRound(seasonPrediction, rc.viewingRound()))
-                .isGuest(false)
-                .hasPreSeasonRegistration(registeredInPreSeason)
-                .build();
-    }
-
-    /**
-     * The one-time setup, on the user's own table. A user already playing the current round waits
-     * for the next one to open; one who joined after the lock is playing the next one already.
-     */
-    private UserPredictionViewData buildSetupView(
-            GetUserPredictionQuery qry, RequestContext rc, SeasonPrediction seasonPrediction, Integer joinedAtRound) {
-        int target = seasonPrediction.swapTargetRound(rc.currentRound());
-        boolean targetOpen = target != rc.currentRound() || rc.currentRoundStatus() == RoundStatus.OPEN;
-        StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), rc.currentRound());
-
-        return UserPredictionViewData.builder()
-                .rankings(seasonPrediction.getCurrentRankings())
-                .source(RankingSource.USER_PREDICTION)
-                .accessMode(targetOpen ? PredictionAccessMode.CAN_CREATE_ENTRY : PredictionAccessMode.READONLY)
-                .matches(rc.currentRoundMatches())
-                .standingsMap(standingsMaps.positions())
-                .pointsMap(standingsMaps.points())
-                .goalDifferenceMap(standingsMaps.goalDifference())
-                .currentRound(rc.currentRound())
-                .lastRound(rc.lastRound())
-                .viewingRound(rc.viewingRound())
-                .atRoundNumber(target)
+                // A setup moves the table to the round it is saved for, which may be later than it is at now.
+                .atRoundNumber(
+                        setupUnused
+                                ? seasonPrediction.swapTargetRound(rc.currentRound())
+                                : seasonPrediction.getAtRoundNumber())
                 .joinedAtRound(joinedAtRound)
                 .seasonCompleted(rc.seasonCompleted())
                 .roundState(rc.roundState())
@@ -336,35 +307,48 @@ public class GetUserPredictionUseCase {
                 .build();
     }
 
+    /** What a player registering now would start from, if that differs from the table this one joined with. */
+    private UserPredictionViewData.LatestStandings latestStandings(RequestContext rc, SeasonPrediction prediction) {
+        var latest = previewRankingsSupport.getPreviousRoundRankings(rc.season(), rc.currentRound());
+        boolean fresher = latest.source() == RankingSource.PREVIOUS_ROUND_STANDINGS
+                && !codesInOrder(latest.rankings()).equals(codesInOrder(prediction.getCurrentRankings()));
+        return fresher ? new UserPredictionViewData.LatestStandings(rc.currentRound() - 2, latest.rankings()) : null;
+    }
+
+    private static List<String> codesInOrder(List<TeamRank> rankings) {
+        return rankings.stream()
+                .sorted(Comparator.comparingInt(TeamRank::getPosition))
+                .map(TeamRank::getCode)
+                .toList();
+    }
+
     /**
-     * Build view for an authenticated user with no prediction yet — fallback rankings, and
-     * CAN_CREATE_ENTRY when the current round is still open to join.
+     * Build view for an authenticated user with no prediction yet — fallback rankings, with the
+     * setup on offer while the season can still be joined.
      */
     private UserPredictionViewData buildNoPredictionFallbackView(GetUserPredictionQuery qry, RequestContext rc) {
         int standingsRound = rc.isCurrentRound() ? rc.currentRound() : rc.viewingRound();
         StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), standingsRound);
 
+        EditMode editMode = rc.isCurrentRound()
+                ? EditModeResolver.resolveUnregistered(
+                                rc.season(), rc.currentRound(), rc.currentRoundStatus(), rc.now())
+                        .mode()
+                : EditMode.NONE;
         // Same round as EnsureRegisteredUseCase would start them in
-        PredictionAccessMode accessMode;
         Integer atRoundNumber = null;
-
-        if (!rc.isCurrentRound()) {
-            accessMode = PredictionAccessMode.READONLY;
-        } else if (rc.currentRound() == rc.lastRound() && rc.currentRoundStatus() != RoundStatus.OPEN) {
-            // Last round and not open - season ending, can't join
-            accessMode = PredictionAccessMode.READONLY;
-        } else {
-            accessMode = PredictionAccessMode.CAN_CREATE_ENTRY;
+        if (rc.isCurrentRound() && !rc.lastRoundClosed()) {
             atRoundNumber = rc.currentRoundStatus() == RoundStatus.OPEN ? rc.currentRound() : rc.currentRound() + 1;
         }
 
         PreviewRankingsSupport.RankingsWithSource rankingsWithSource =
-                previewRankingsSupport.getPreviousRoundRankings(qry.seasonId(), rc.currentRound());
+                previewRankingsSupport.getPreviousRoundRankings(rc.season(), rc.currentRound());
 
         return UserPredictionViewData.builder()
                 .rankings(rankingsWithSource.rankings())
                 .source(rankingsWithSource.source())
-                .accessMode(accessMode)
+                .editMode(editMode)
+                .canRearrange(editMode != EditMode.NONE)
                 .matches(rc.isCurrentRound() ? rc.currentRoundMatches() : Map.of())
                 .standingsMap(standingsMaps.positions())
                 .pointsMap(standingsMaps.points())

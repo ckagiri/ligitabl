@@ -29,11 +29,11 @@ import com.ligitabl.app.usecase.prediction.getprediction.GetPredictionUseCase;
 import com.ligitabl.app.usecase.prediction.getprediction.PredictionRankEnricher;
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionQuery;
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionUseCase;
-import com.ligitabl.app.usecase.prediction.getuserprediction.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.prediction.makeswap.MakeSwapUseCase;
 import com.ligitabl.app.usecase.prediction.makeswap.SwapCommand;
 import com.ligitabl.app.usecase.prediction.roundopeningswap.RoundOpeningSwapCommand;
 import com.ligitabl.app.usecase.prediction.roundopeningswap.RoundOpeningSwapUseCase;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.prediction.shared.SwapHelper;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.HierarchyValidator;
@@ -55,14 +55,14 @@ import com.ligitabl.model.repo.StandingsRepo;
 /**
  * The four places that ask "can this user swap?" all answer from {@code SeasonPrediction}'s
  * eligibility. This pins them to one another for the same prediction state: REST {@code can_swap}
- * matches {@code /swap}, and the page is EDITABLE exactly when one of the two swaps would succeed.
+ * matches {@code /swap}, and the page's edit mode names a swap exactly when that swap would succeed.
  *
  * <p>Columns: {@code MakeSwapUseCase}, {@code RoundOpeningSwapUseCase}, the prediction page's
- * access mode ({@code GetUserPredictionUseCase}) and REST {@code can_swap}
- * ({@code GetPredictionUseCase}). A rejection is the {@code SwapError} or blocked reason.
+ * edit mode ({@code GetUserPredictionUseCase}) and REST {@code can_swap}
+ * ({@code GetPredictionUseCase}), whose own edit mode must be the page's. A rejection is the {@code SwapError} or blocked reason.
  *
- * <p>While the setup is unused neither swap is allowed, and the page offers the setup instead
- * (CAN_CREATE_ENTRY) if the round the user plays next is open.
+ * <p>While the setup is unused neither swap is allowed, and the page offers the setup instead if the
+ * round the user plays next is open. When both swaps are allowed the page offers the regular one.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -181,43 +181,43 @@ class SwapEligibilityConsistencyTest {
     @ParameterizedTest(name = "{0} lastSwap={3} {4} -> {5}")
     @CsvSource({
         // path,         at, opening, lastSwap, round,  make | opening | page | rest
-        "setup unused,    0,  0,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
-        "setup unused,    0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "setup unused,   10, 10,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
-        "setup unused,   10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "setup unused,   11, 11,      none,     LOCKED, 'UseSetupFirst | RoundNotOpen | CAN_CREATE_ENTRY | USE_SETUP_FIRST'",
-        "pre-season,      0,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "pre-season,      0,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "legacy,          9,  0,      none,     OPEN,   'OK | OK | EDITABLE | true'",
-        "legacy,          9,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "legacy,          9,  0,      25h,      OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "legacy,          9,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "legacy,          9,  0,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "legacy,          9,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N-1,      9,  9,      none,     OPEN,   'OK | OK | EDITABLE | true'",
-        "joined N-1,      9,  9,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "joined N-1,      9,  9,      25h,      OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "joined N-1,      9,  9,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N-1,      9,  9,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N-1,      9,  9,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N,       10, 10,      none,     OPEN,   'OK | OpeningAlreadyUsed | EDITABLE | true'",
-        "joined N,       10, 10,      1h,       OPEN,   'CooldownActive | OpeningAlreadyUsed | READONLY | COOLDOWN_ACTIVE'",
-        "joined N,       10, 10,      25h,      OPEN,   'OK | OpeningAlreadyUsed | EDITABLE | true'",
-        "joined N,       10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N,       10, 10,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N,       10, 10,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "free swap N,    10,  9,      1h,       OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "free swap N,    10,  9,      25h,      OPEN,   'UseOpeningWindowFirst | OK | EDITABLE | USE_OPENING_WINDOW_FIRST'",
-        "free swap N,    10,  9,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "free swap N,    10,  9,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N+1,     11, 11,      none,     LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
-        "joined N+1,     11, 11,      1h,       LOCKED, 'CooldownActive | RoundNotOpen | READONLY | COOLDOWN_ACTIVE'",
-        "joined N+1,     11, 11,      25h,      LOCKED, 'OK | RoundNotOpen | EDITABLE | true'",
-        "setup unused,    0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "legacy,          9,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N-1,      9,  9,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N,       10, 10,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | READONLY | ROUND_NOT_OPEN'",
-        "joined N+1,     11, 11,      none,     KICKED_OFF, 'OK | RoundNotOpen | EDITABLE | true'",
+        "setup unused,    0,  0,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | SETUP | USE_SETUP_FIRST'",
+        "setup unused,    0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "setup unused,   10, 10,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | SETUP | USE_SETUP_FIRST'",
+        "setup unused,   10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "setup unused,   11, 11,      none,     LOCKED, 'UseSetupFirst | RoundNotOpen | SETUP | USE_SETUP_FIRST'",
+        "pre-season,      0,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "pre-season,      0,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "legacy,          9,  0,      none,     OPEN,   'OK | OK | REGULAR | true'",
+        "legacy,          9,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "legacy,          9,  0,      25h,      OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "legacy,          9,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "legacy,          9,  0,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "legacy,          9,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N-1,      9,  9,      none,     OPEN,   'OK | OK | REGULAR | true'",
+        "joined N-1,      9,  9,      1h,       OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "joined N-1,      9,  9,      25h,      OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "joined N-1,      9,  9,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N-1,      9,  9,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N-1,      9,  9,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N,       10, 10,      none,     OPEN,   'OK | OpeningAlreadyUsed | REGULAR | true'",
+        "joined N,       10, 10,      1h,       OPEN,   'CooldownActive | OpeningAlreadyUsed | NONE | COOLDOWN_ACTIVE'",
+        "joined N,       10, 10,      25h,      OPEN,   'OK | OpeningAlreadyUsed | REGULAR | true'",
+        "joined N,       10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N,       10, 10,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N,       10, 10,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "free swap N,    10,  9,      1h,       OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "free swap N,    10,  9,      25h,      OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
+        "free swap N,    10,  9,      1h,       LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "free swap N,    10,  9,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N+1,     11, 11,      none,     LOCKED, 'OK | RoundNotOpen | REGULAR | true'",
+        "joined N+1,     11, 11,      1h,       LOCKED, 'CooldownActive | RoundNotOpen | NONE | COOLDOWN_ACTIVE'",
+        "joined N+1,     11, 11,      25h,      LOCKED, 'OK | RoundNotOpen | REGULAR | true'",
+        "setup unused,    0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "legacy,          9,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N-1,      9,  9,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N,       10, 10,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "joined N+1,     11, 11,      none,     KICKED_OFF, 'OK | RoundNotOpen | REGULAR | true'",
     })
     void allFourAgree(String path, int at, int opening, String lastSwap, String roundStatus, String expected) {
         Instant lastSwapAt =
@@ -251,11 +251,12 @@ class SwapEligibilityConsistencyTest {
 
     private String page() {
         return page.execute(GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null))
-                .fold(error -> "error: " + error, data -> data.accessMode().name());
+                .fold(error -> "error: " + error, data -> data.editMode().name());
     }
 
     private String rest() {
         return rest.execute(userId).fold(error -> "error: " + error, result -> {
+            assertEquals(page(), result.editMode().name());
             var status = result.swapStatus();
             return status.canSwap() ? "true" : status.blockedReason();
         });

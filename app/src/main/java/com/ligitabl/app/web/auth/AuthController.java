@@ -325,8 +325,10 @@ public class AuthController {
             session.invalidate();
         }
 
-        // Signal frontend to clear localStorage on logout
+        // Signal frontend to clear localStorage on logout. Only here are players' own drafts cleared:
+        // the login page also follows an expired session, which must not cost them unsaved changes.
         redirectAttributes.addFlashAttribute("clearTablePrediction", true);
+        redirectAttributes.addFlashAttribute("clearDrafts", true);
         redirectAttributes.addFlashAttribute("clearPrefs", true);
 
         redirectAttributes.addFlashAttribute("message", "You've been logged out. See you next time!");

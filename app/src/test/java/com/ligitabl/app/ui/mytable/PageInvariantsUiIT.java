@@ -78,7 +78,7 @@ class PageInvariantsUiIT extends AbstractUiIT {
 
         myTable.assertExactlyOneTable();
         EditorFlags flags = myTable.editor().flags();
-        assertThat(flags.canSwap() && !flags.roundOpen())
+        assertThat(!"NONE".equals(flags.editMode()) && !flags.roundOpen())
                 .as("swaps allowed in a round that isn't open: %s", flags)
                 .isFalse();
         if (state.showsRoundState) {

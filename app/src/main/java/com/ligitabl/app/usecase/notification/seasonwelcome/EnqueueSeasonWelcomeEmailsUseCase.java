@@ -18,8 +18,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Expands the season-welcome fan-out into one SEASON_WELCOME event per recipient. Recipients are
- * round-0 holders, auto-joined and pre-registered alike: exactly those for whom "you still have up
- * to 5 swaps" is true.
+ * round-0 holders, auto-joined and pre-registered alike: exactly those who can still change their
+ * table in gameweek 1, with the one-time setup or, if they have used it, the opening swaps.
  */
 @Component
 @RequiredArgsConstructor

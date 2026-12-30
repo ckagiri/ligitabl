@@ -1,0 +1,20 @@
+<!--/* One-Time Setup Copy Fragments, shared by the banners that offer it in and before the season. */-->
+
+<!--/*
+  What the setup is. Needs an Alpine `imported` boolean in scope; every caller declares
+  x-data="{ imported: false }" with the same localStorage init. ligitabl.js imports a guest's draft
+  only for the setup, and dispatches `guest-storage-cleared` for callers to reset it.
+*/-->
+<th:block th:fragment="copy">
+  <span x-show="imported">We've brought over the table you made as a guest.</span>
+  Rearrange your table as much as you like, for free. You only get this once, so save when you're
+  happy with it.
+</th:block>
+
+<!--/* Parameters: joinedAtRound (null without an entry), currentRound */-->
+<th:block th:fragment="joined(joinedAtRound, currentRound)">
+  <th:block th:if="${joinedAtRound != null && joinedAtRound >= currentRound}">You're in from Gameweek
+    <span th:text="${joinedAtRound}">9</span>!</th:block>
+  <th:block th:if="${joinedAtRound != null && joinedAtRound < currentRound}">You've been playing since Gameweek
+    <span th:text="${joinedAtRound}">1</span>.</th:block>
+</th:block>

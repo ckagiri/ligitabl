@@ -49,8 +49,7 @@ class LockedRoundUiIT extends AbstractUiIT {
         // Pins current code: "Next Swap Available!" hides the locked banner.
         myTable.banners().assertShowing(NEXT_SWAP);
         myTable.banners().assertText(NEXT_SWAP, "Next Swap Available!");
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").canInteract(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").canInteract(true));
         myTable.table().swap(ARS, LIV);
         myTable.actions().assertSubmitDisabled();
     }
@@ -62,7 +61,7 @@ class LockedRoundUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(NEXT_SWAP);
         myTable.banners().assertText(NEXT_SWAP, "Your prediction will be scored next round.");
-        myTable.editor().assertFlags(nextRoundPlayer("EDITABLE").canSwap(true));
+        myTable.editor().assertFlags(nextRoundPlayer("REGULAR"));
         myTable.table().swap(ARS, LIV);
         myTable.actions().submitAndAwaitReload();
         myTable.statusIndicator().assertCooldown("24h");
@@ -76,7 +75,7 @@ class LockedRoundUiIT extends AbstractUiIT {
         myTable.banners().assertShowing(LOCKED);
         myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
         myTable.statusIndicator().assertCooldown("23h");
-        myTable.editor().assertFlags(nextRoundPlayer("READONLY"));
+        myTable.editor().assertFlags(nextRoundPlayer("NONE"));
         myTable.table().swap(ARS, LIV);
         myTable.actions().assertSubmitDisabled();
     }
@@ -89,7 +88,7 @@ class LockedRoundUiIT extends AbstractUiIT {
         myTable.banners().assertShowing(LOCKED, SWAP_AVAILABLE);
         myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
         myTable.statusIndicator().assertHidden();
-        myTable.editor().assertFlags(nextRoundPlayer("EDITABLE").canSwap(true));
+        myTable.editor().assertFlags(nextRoundPlayer("REGULAR"));
     }
 
     @Test
@@ -101,8 +100,7 @@ class LockedRoundUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(LOCKED);
         myTable.banners().assertVariant(LOCKED, "seasonCompleting");
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").lastRound(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").lastRound(true));
         myTable.actions().assertAbsent();
         myTable.table().assertIgnoresSwap(ARS, LIV);
     }
@@ -119,8 +117,8 @@ class LockedRoundUiIT extends AbstractUiIT {
         return app.loginAs(player).myTable().open();
     }
 
-    private static EditorFlags.EditorFlagsBuilder nextRoundPlayer(String accessMode) {
-        return EditorFlags.builder().accessMode(accessMode).roundOpen(true).canInteract(true);
+    private static EditorFlags.EditorFlagsBuilder nextRoundPlayer(String editMode) {
+        return EditorFlags.builder().editMode(editMode).roundOpen(true).canInteract(true);
     }
 
     private void assertSwapsAreLocked(RoundBuilder currentRound) {
@@ -137,8 +135,7 @@ class LockedRoundUiIT extends AbstractUiIT {
         myTable.banners().assertShowing(LOCKED);
         myTable.banners().assertVariant(LOCKED, "locked");
         myTable.statusIndicator().assertHidden();
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").canInteract(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").canInteract(true));
 
         // Pins current code: the table still takes swaps while locked, and only submitting is blocked.
         myTable.table().swap(ARS, LIV);

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,8 @@ import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.shared.errors.ConflictError;
 import com.ligitabl.app.shared.errors.NotFoundError;
 import com.ligitabl.app.testsupport.TestClock;
-import com.ligitabl.app.usecase.prediction.shared.PredictionAccessMode;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.HierarchyValidator;
 import com.ligitabl.model.domain.league.Competition;
@@ -34,6 +36,9 @@ import com.ligitabl.model.domain.league.PhaseType;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundSpan;
 import com.ligitabl.model.domain.league.Season;
+import com.ligitabl.model.domain.league.Standings;
+import com.ligitabl.model.domain.league.StandingsMetadata;
+import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.ResultTeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
@@ -112,6 +117,7 @@ class GetUserPredictionUseCaseTest {
         return Season.builder()
                 .id(seasonId)
                 .currentRoundId(roundId)
+                .mainContestId(UUID.randomUUID())
                 .maxRounds(maxRounds)
                 .completed(false)
                 .initialRankings(baselineRankings)
@@ -120,11 +126,6 @@ class GetUserPredictionUseCaseTest {
 
     private void stubActiveSeason(Season season) {
         when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
-    }
-
-    /** For the baseline-rankings fallback, reached only by the guest and no-prediction views. */
-    private void stubSeasonBaseline(Season season) {
-        when(seasonRepo.findById(season.getId())).thenReturn(Optional.of(season));
     }
 
     private Round createRound(int position, boolean finalized, boolean advanced) {
@@ -142,12 +143,11 @@ class GetUserPredictionUseCaseTest {
     // ── Guest view ──────────────────────────────────────────────────────────
 
     @Test
-    void guestView_returnsFallbackRankingsWithReadonlyAccessMode() {
+    void guestView_returnsFallbackRankingsWithNothingToSubmit() {
         Season season = createSeason(20);
         Round round = createRound(5, false, false);
 
         stubActiveSeason(season);
-        stubSeasonBaseline(season);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
         when(standingsRepo.findBySeasonAndRoundPosition(seasonId, 3)).thenReturn(Optional.empty());
@@ -157,7 +157,7 @@ class GetUserPredictionUseCaseTest {
 
         assertTrue(result.isRight());
         UserPredictionViewData data = result.get();
-        assertEquals(PredictionAccessMode.READONLY, data.accessMode());
+        assertEquals(EditMode.NONE, data.editMode());
         assertTrue(data.isGuest());
         assertEquals(baselineRankings, data.rankings());
     }
@@ -201,15 +201,15 @@ class GetUserPredictionUseCaseTest {
 
     @ParameterizedTest(name = "at round {0}, current round locked={1}")
     @CsvSource({
-        "0, false, CAN_CREATE_ENTRY, 5",
-        "3, false, CAN_CREATE_ENTRY, 5",
-        "5, false, CAN_CREATE_ENTRY, 5",
-        "0, true, READONLY, 5",
-        "5, true, READONLY, 5",
-        "6, true, CAN_CREATE_ENTRY, 6",
+        "0, false, SETUP, 5",
+        "3, false, SETUP, 5",
+        "5, false, SETUP, 5",
+        "0, true, NONE, 5",
+        "5, true, NONE, 5",
+        "6, true, SETUP, 6",
     })
     void unusedSetup_isOfferedOnTheUsersOwnTable(
-            int atRound, boolean locked, PredictionAccessMode expectedMode, int expectedRound) {
+            int atRound, boolean locked, EditMode expectedMode, int expectedRound) {
         Season season = createSeason(20);
         Match match = Match.builder()
                 .id(UUID.randomUUID())
@@ -235,67 +235,176 @@ class GetUserPredictionUseCaseTest {
                         GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null))
                 .get();
 
-        assertEquals(expectedMode, data.accessMode());
+        assertEquals(expectedMode, data.editMode());
         assertEquals(expectedRound, data.atRoundNumber());
         assertEquals(ownTable, data.rankings());
-        assertFalse(data.hasPreSeasonRegistration());
     }
 
-    // ── hasPreSeasonRegistration wiring ──────────────────────────────────────
+    // ── What the page allows in each state ───────────────────────────────────
 
-    @Test
-    void authenticatedCurrentRound_hasPreSeasonRegistration_trueWhenSetUpInPreSeason() {
+    /** Round 5 is current, and round 6 is open. */
+    @ParameterizedTest(name = "setup unused={0}, at round {1}, swapped {2}h ago, locked={3}, max rounds {4}")
+    @CsvSource({
+        // unused, at, hoursAgo, locked, maxRounds | mode,    rearrange, cooldown h, free,  waiting
+        "true,     5,  ,         false,  20,         SETUP,   true,      ,           false, false",
+        "true,     5,  ,         true,   20,         NONE,    false,     ,           false, true",
+        "true,     5,  ,         true,   5,          NONE,    false,     ,           false, false",
+        "true,     6,  ,         true,   20,         SETUP,   true,      ,           false, false",
+        "false,    5,  ,         false,  20,         REGULAR, true,      ,           true,  false",
+        "false,    5,  1,        false,  20,         NONE,    true,      23,         false, false",
+        "false,    5,  25,       false,  20,         REGULAR, true,      ,           false, false",
+        "false,    4,  1,        false,  20,         OPENING, true,      ,           false, false",
+        "false,    4,  25,       true,   20,         NONE,    true,      ,           false, false",
+        "false,    4,  25,       true,   5,          NONE,    false,     ,           false, false",
+        "false,    6,  1,        true,   20,         NONE,    true,      23,         false, false",
+        "false,    6,  25,       true,   20,         REGULAR, true,      ,           false, false",
+    })
+    void currentRound_saysWhatCanBeDone(
+            boolean setupUnused,
+            int atRound,
+            Integer hoursAgo,
+            boolean locked,
+            int maxRounds,
+            EditMode mode,
+            boolean canRearrange,
+            Integer cooldownHours,
+            boolean nextSwapFree,
+            boolean setupWaiting) {
+        stubActiveSeason(createSeason(maxRounds));
+        stubCurrentRound(5, locked);
+        lenient()
+                .when(roundRepo.findBySeasonIdAndPosition(seasonId, 6))
+                .thenReturn(Optional.of(createRound(6, false, false).toBuilder()
+                        .id(UUID.randomUUID())
+                        .build()));
+        stubPrediction(prediction(atRound).toBuilder()
+                .openingCommittedRound(atRound)
+                .setupAvailable(setupUnused)
+                .lastSwapAt(hoursAgo == null ? null : TestClock.FIXED.instant().minus(Duration.ofHours(hoursAgo)))
+                .build());
+
+        UserPredictionViewData data = viewCurrentRound();
+
+        assertEquals(mode, data.editMode());
+        assertEquals(canRearrange, data.canRearrange());
+        assertEquals(cooldownHours == null ? null : Duration.ofHours(cooldownHours), data.cooldownRemaining());
+        assertEquals(nextSwapFree, data.nextSwapFree());
+        assertEquals(setupWaiting, data.setupWaiting());
+    }
+
+    @ParameterizedTest(name = "setup unused={0}, round locked={1}")
+    @CsvSource({"true, false, SETUP", "true, true, SETUP", "false, false, NONE"})
+    void preSeason_takesTheSetupAndThenNothing(boolean setupUnused, boolean locked, EditMode expected) {
         OffsetDateTime atNow = OffsetDateTime.now(TestClock.FIXED);
-        Season season = createSeason(20).toBuilder()
+        stubActiveSeason(createSeason(20).toBuilder()
                 .startDate(atNow.toLocalDate().plusDays(1))
                 .preSeasonOpensAt(atNow.minusDays(1))
                 .predictionsOpenAt(atNow.plusDays(30))
-                .build();
-        Round round = createRound(5, false, false);
-        SeasonPrediction prediction = SeasonPrediction.builder()
-                .id(UUID.randomUUID())
-                .userId(userId)
-                .seasonId(seasonId)
-                .currentRankings(baselineRankings)
-                .atRoundNumber(0)
-                .build();
+                .build());
+        stubCurrentRound(1, locked);
+        stubPrediction(prediction(0).toBuilder().setupAvailable(setupUnused).build());
 
-        stubActiveSeason(season);
-        when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
-        when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
-        when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(standingsRepo.findBySeasonAndRoundPosition(seasonId, 5)).thenReturn(Optional.empty());
+        UserPredictionViewData data = viewCurrentRound();
 
-        var query = GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null);
-        Either<?, UserPredictionViewData> result = useCase.execute(query);
+        assertEquals(expected, data.editMode());
+        assertEquals(setupUnused, data.canRearrange());
+        assertFalse(data.nextSwapFree());
+        assertFalse(data.setupWaiting());
+    }
 
-        assertTrue(result.isRight());
-        assertTrue(result.get().hasPreSeasonRegistration());
+    // ── Latest standings, to start the setup from ────────────────────────────
+
+    @Test
+    void setup_offersStandingsThatDifferFromTheTableTheyJoinedWith() {
+        stubActiveSeason(createSeason(20));
+        stubCurrentRound(9, false);
+        stubPrediction(prediction(5).toBuilder().setupAvailable(true).build());
+        stubStandings(7, "LIV", "ARS");
+
+        var latest = viewCurrentRound().latestStandings();
+
+        assertEquals(7, latest.round());
+        assertEquals(
+                List.of("LIV", "ARS"),
+                latest.rankings().stream().map(TeamRank::getCode).toList());
     }
 
     @Test
-    void authenticatedCurrentRound_hasPreSeasonRegistration_falseOnceInPlay() {
-        Season season = createSeason(20);
-        Round round = createRound(5, false, false);
-        SeasonPrediction prediction = SeasonPrediction.builder()
+    void setup_offersNoStandingsWhenTheyMatchTheTable() {
+        stubActiveSeason(createSeason(20));
+        stubCurrentRound(9, false);
+        stubPrediction(prediction(9).toBuilder().setupAvailable(true).build());
+        stubStandings(7, "ARS", "LIV");
+
+        assertNull(viewCurrentRound().latestStandings());
+    }
+
+    @Test
+    void setup_offersNoStandingsBeforeThereAreAny() {
+        stubActiveSeason(createSeason(20));
+        stubCurrentRound(2, false);
+        stubPrediction(prediction(0).toBuilder()
+                .setupAvailable(true)
+                .currentRankings(List.of(TeamRank.of("LIV", 1), TeamRank.of("ARS", 2)))
+                .build());
+
+        assertNull(viewCurrentRound().latestStandings());
+    }
+
+    @Test
+    void usedSetup_offersNoStandings() {
+        stubActiveSeason(createSeason(20));
+        stubCurrentRound(9, false);
+        stubPrediction(prediction(9));
+
+        assertNull(viewCurrentRound().latestStandings());
+        verify(standingsRepo, never()).findBySeasonAndRoundPosition(seasonId, 7);
+    }
+
+    private SeasonPrediction prediction(int atRound) {
+        return SeasonPrediction.builder()
                 .id(UUID.randomUUID())
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(0)
+                .atRoundNumber(atRound)
                 .build();
+    }
 
-        stubActiveSeason(season);
-        when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
-        when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
+    private void stubCurrentRound(int position, boolean locked) {
+        Match match = Match.builder()
+                .id(UUID.randomUUID())
+                .status(locked ? MatchStatus.LIVE : MatchStatus.SCHEDULED)
+                .build();
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(createRound(position, false, false)));
+        when(matchRepo.findBySeasonAndRound(seasonId, position)).thenReturn(Map.of("ARS", List.of(match)));
+    }
+
+    private void stubPrediction(SeasonPrediction prediction) {
         when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(standingsRepo.findBySeasonAndRoundPosition(seasonId, 5)).thenReturn(Optional.empty());
+    }
 
-        var query = GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null);
-        Either<?, UserPredictionViewData> result = useCase.execute(query);
+    private void stubStandings(int round, String first, String second) {
+        // Lenient: the view also looks up the current round's own standings.
+        lenient()
+                .when(standingsRepo.findBySeasonAndRoundPosition(seasonId, round))
+                .thenReturn(Optional.of(Standings.builder()
+                        .seasonId(seasonId)
+                        .roundPosition(round)
+                        .rankings(List.of(standing(first, 1), standing(second, 2)))
+                        .build()));
+    }
 
-        assertTrue(result.isRight());
-        assertFalse(result.get().hasPreSeasonRegistration());
+    private static StandingsTeamRank standing(String code, int position) {
+        return StandingsTeamRank.builder()
+                .ranking(TeamRank.of(code, position))
+                .metadata(StandingsMetadata.builder().build())
+                .build();
+    }
+
+    private UserPredictionViewData viewCurrentRound() {
+        return useCase.execute(GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null))
+                .get();
     }
 
     // ── Historical round (genuinely past) ──────────────────────────────────
@@ -355,7 +464,7 @@ class GetUserPredictionUseCaseTest {
 
         assertTrue(result.isRight());
         UserPredictionViewData data = result.get();
-        assertEquals(PredictionAccessMode.READONLY, data.accessMode());
+        assertEquals(EditMode.NONE, data.editMode());
         assertSame(roundResult, data.roundResult());
         assertEquals(42, data.seasonBestScore());
         assertEquals(Map.of(), data.matches());
@@ -409,7 +518,7 @@ class GetUserPredictionUseCaseTest {
         UserPredictionViewData data = result.get();
         assertEquals("ADVANCED", data.roundState());
         assertSame(roundResult, data.roundResult());
-        assertEquals(PredictionAccessMode.READONLY, data.accessMode());
+        assertEquals(EditMode.NONE, data.editMode());
         // Never fell through to the live-prediction path
         verify(standingsRepo, never()).findBySeasonAndRoundPosition(seasonId, 10);
     }
@@ -466,7 +575,6 @@ class GetUserPredictionUseCaseTest {
         Round round = createRound(5, true, true); // finalized + advanced, last round
 
         stubActiveSeason(season);
-        stubSeasonBaseline(season);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
 
@@ -485,7 +593,6 @@ class GetUserPredictionUseCaseTest {
         Round round = createRound(5, false, false); // not the last round, not advanced
 
         stubActiveSeason(season);
-        stubSeasonBaseline(season);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
 
@@ -504,7 +611,6 @@ class GetUserPredictionUseCaseTest {
         Round round = createRound(5, true, true); // both finalized and advanced
 
         stubActiveSeason(season);
-        stubSeasonBaseline(season);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
 
@@ -518,12 +624,11 @@ class GetUserPredictionUseCaseTest {
     // ── No prediction yet ────────────────────────────────────────────────────
 
     @Test
-    void authenticatedNoPrediction_currentRoundOpen_returnsCanCreateEntry() {
+    void authenticatedNoPrediction_currentRoundOpen_offersTheSetup() {
         Season season = createSeason(20);
         Round round = createRound(5, false, false);
 
         stubActiveSeason(season);
-        stubSeasonBaseline(season);
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 5)).thenReturn(Map.of());
 
@@ -532,7 +637,7 @@ class GetUserPredictionUseCaseTest {
 
         assertTrue(result.isRight());
         UserPredictionViewData data = result.get();
-        assertEquals(PredictionAccessMode.CAN_CREATE_ENTRY, data.accessMode());
+        assertEquals(EditMode.SETUP, data.editMode());
         assertEquals(5, data.atRoundNumber());
         verify(seasonPredictionRepo, never()).save(any());
     }

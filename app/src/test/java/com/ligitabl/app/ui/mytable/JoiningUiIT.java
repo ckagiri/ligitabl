@@ -1,8 +1,8 @@
 package com.ligitabl.app.ui.mytable;
 
-import static com.ligitabl.app.ui.pages.components.BannerKey.CREATE_ENTRY;
 import static com.ligitabl.app.ui.pages.components.BannerKey.LOCKED;
 import static com.ligitabl.app.ui.pages.components.BannerKey.OPENING_SWAP;
+import static com.ligitabl.app.ui.pages.components.BannerKey.SETUP;
 import static com.ligitabl.app.ui.testdata.Teams.ARS;
 import static com.ligitabl.app.ui.testdata.Teams.AVL;
 import static com.ligitabl.app.ui.testdata.Teams.CHE;
@@ -35,33 +35,105 @@ class JoiningUiIT extends AbstractUiIT {
 
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
         assertThat(the.predictionFor(player, season).isSetupAvailable()).isTrue();
-        myTable.banners().assertShowing(CREATE_ENTRY);
-        myTable.banners().assertText(CREATE_ENTRY, "Ready to Predict!");
+        myTable.banners().assertShowing(SETUP);
+        myTable.banners().assertText(SETUP, "You're in from Gameweek 5!");
         myTable.statusIndicator().assertHidden();
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("CAN_CREATE_ENTRY")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .initialPrediction(true));
+                .assertFlags(
+                        EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
         myTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
-        myTable.actions().assertSubmitEnabled("Submit Prediction to Join");
+        myTable.actions().assertSubmitEnabled("Save My Setup");
     }
 
     @Test
-    @DisplayName("a sixth swap blocks the submit")
-    void sixthSwapIsOverTheLimit() {
-        a.season().withCurrentRound(5).build();
+    @DisplayName("the setup takes as many swaps as they like")
+    void setupHasNoSwapLimit() {
+        Season season = a.season().withCurrentRound(5).build();
+        User player = a.player().build();
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+
+        myTable.table().moveDown(MCI, 7);
+        myTable.changes().assertNoLimit();
+        myTable.actions().assertSubmitEnabled("Save My Setup (7)");
+        myTable.actions().saveSetupAndAwaitReload();
+
+        assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, LIV, CHE, TOT, NEW, AVL, EVE, MCI);
+    }
+
+    @Test
+    @DisplayName("once the round locks, an unsaved setup gives way to the table being scored")
+    void unsavedSetupIsNotShownAsTheirTable() {
+        Season season = a.season().withCurrentRound(5).build();
+        MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
+        myTable.table().swap(MCI, ARS);
+        seasonProgress.lockCurrentRound(season);
+
+        myTable.reload();
+
+        myTable.banners().assertVariant(LOCKED, "setupWaiting");
+        myTable.actions().assertAbsent();
+        myTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
+    }
+
+    @Test
+    @DisplayName("backing out of the confirmation keeps the changes and the setup")
+    void backOutOfSaving() {
+        Season season = a.season().withCurrentRound(5).build();
+        User player = a.player().build();
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+        myTable.table().swap(MCI, ARS);
+
+        myTable.actions().backOutOfSavingSetup();
+
+        myTable.table().assertOrder(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
+        myTable.actions().assertSubmitEnabled("Save My Setup (1)");
+        assertThat(the.predictionFor(player, season).isSetupAvailable()).isTrue();
+    }
+
+    @Test
+    @DisplayName("an older table can start again from the latest standings, and go back")
+    void startFromLatestStandings() {
+        Season season = a.season()
+                .withCurrentRound(5)
+                .withStandings(3, EVE, AVL, NEW, TOT, CHE, LIV, ARS, MCI)
+                .build();
+        User player = a.player().build();
+        a.prediction()
+                .with(player)
+                .with(season)
+                .withJoinRound(2)
+                .withSetupAvailable()
+                .build();
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+        myTable.banners().assertText(SETUP, "You've been playing since Gameweek 2.");
+        myTable.assertLatestOffered("GW3");
+
+        myTable.startFromLatest();
+        myTable.table().assertOrder(EVE, AVL, NEW, TOT, CHE, LIV, ARS, MCI);
+
+        myTable.changes().resetAll();
+        myTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
+        myTable.assertLatestOffered("GW3");
+
+        myTable.startFromLatest();
+        myTable.table().swap(EVE, AVL);
+        myTable.actions().saveSetupAndAwaitReload();
+
+        assertThat(the.savedOrderFor(player, season)).containsExactly(AVL, EVE, NEW, TOT, CHE, LIV, ARS, MCI);
+    }
+
+    @Test
+    @DisplayName("a new player already starts from the latest standings, so they aren't offered")
+    void latestNotOfferedToANewPlayer() {
+        a.season()
+                .withCurrentRound(5)
+                .withStandings(3, EVE, AVL, NEW, TOT, CHE, LIV, ARS, MCI)
+                .build();
+
         MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
 
-        myTable.table().moveDown(MCI, 5);
-        myTable.changes().assertWithinLimit(5);
-        myTable.actions().assertSubmitEnabled("Submit Prediction to Join (5)");
-
-        myTable.table().moveDown(MCI, 1);
-        myTable.changes().assertOverLimit(5, "Max 5 swaps allowed");
-        myTable.actions().assertSubmitDisabled("Submit Prediction to Join (6)");
+        myTable.table().assertOrder(EVE, AVL, NEW, TOT, CHE, LIV, ARS, MCI);
+        myTable.assertLatestNotOffered();
     }
 
     @Test
@@ -71,7 +143,7 @@ class JoiningUiIT extends AbstractUiIT {
         User player = a.player().build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        myTable.actions().submitAndAwaitReload();
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.banners().assertShowing();
         myTable.statusIndicator().assertCooldown("24h");
@@ -85,7 +157,7 @@ class JoiningUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
 
         myTable.table().swap(MCI, ARS).swap(CHE, NEW);
-        myTable.actions().submitAndAwaitReload();
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.banners().assertShowing();
         myTable.statusIndicator().assertCooldown("24h");
@@ -101,15 +173,11 @@ class JoiningUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.banners().assertShowing(LOCKED);
-        myTable.banners().assertVariant(LOCKED, "initialPrediction");
+        myTable.banners().assertVariant(LOCKED, "setup");
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("CAN_CREATE_ENTRY")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .initialPrediction(true));
-        myTable.actions().submitAndAwaitReload();
+                .assertFlags(
+                        EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.banners().assertShowing(LOCKED);
         myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
@@ -126,8 +194,7 @@ class JoiningUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(LOCKED);
         myTable.banners().assertVariant(LOCKED, "seasonCompleting");
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").lastRound(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").lastRound(true));
         myTable.actions().assertAbsent();
     }
 
@@ -142,7 +209,8 @@ class JoiningUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.banners().assertShowing(LOCKED);
-        myTable.banners().assertVariant(LOCKED, "locked");
+        myTable.banners().assertVariant(LOCKED, "setupWaiting");
+        myTable.banners().assertText(LOCKED, "Your one-time setup unlocks when Gameweek 6 opens.");
         myTable.actions().assertAbsent();
         myTable.table().assertIgnoresSwap(ARS, LIV);
     }
@@ -160,10 +228,10 @@ class JoiningUiIT extends AbstractUiIT {
                 .build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        myTable.banners().assertShowing(CREATE_ENTRY);
+        myTable.banners().assertShowing(SETUP);
         myTable.table().assertOrder(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
         myTable.table().swap(LIV, CHE);
-        myTable.actions().submitAndAwaitReload();
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.statusIndicator().assertCooldown("24h");
         assertThat(the.predictionFor(player, season).getAtRoundNumber()).isEqualTo(1);

@@ -18,13 +18,9 @@ public class EditorState {
 
     public EditorFlags flags() {
         return EditorFlags.builder()
-                .accessMode(editor.getAttribute("data-access-mode"))
+                .editMode(editor.getAttribute("data-edit-mode"))
                 .roundOpen(flag("round-open"))
-                .canSwap(flag("can-swap"))
                 .canInteract(flag("can-interact"))
-                .initialPrediction(flag("is-initial-prediction"))
-                .openingRound(flag("is-opening-round"))
-                .preSeasonRegistration(flag("is-pre-season-registration"))
                 .lastRound(flag("is-last-round"))
                 .build();
     }

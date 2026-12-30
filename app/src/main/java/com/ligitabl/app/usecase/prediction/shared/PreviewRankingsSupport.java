@@ -1,11 +1,10 @@
-package com.ligitabl.app.usecase.prediction.getuserprediction;
+package com.ligitabl.app.usecase.prediction.shared;
 
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.Standings;
 import com.ligitabl.model.domain.league.StandingsTeamRank;
@@ -16,8 +15,8 @@ import com.ligitabl.model.repo.StandingsRepo;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Default/starting rankings for a season and round — the same baseline shown to guests and
- * users without a prediction yet.
+ * Default/starting rankings for a season and round — what a new player's table starts as, and what
+ * guests and users without a prediction yet are shown.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,21 +37,25 @@ public class PreviewRankingsSupport {
                 return convertStandingsRankingsToTeamRankings(standings.get());
             }
         }
-        return getSeasonBaselineRankings(seasonId).rankings();
+        return seasonRepo
+                .findById(seasonId)
+                .map(Season::getInitialRankings)
+                .orElseThrow(
+                        () -> new IllegalStateException("Season baseline rankings not found for season: " + seasonId));
     }
 
     /**
-     * Fallback for users without a prediction: standings from currentRound - 2, for contrast when
-     * deciding moves. GW5 → GW3, GW3 → GW1, GW2/GW1 (or no standings) → season baseline.
+     * The starting table: standings from currentRound - 2, for contrast when deciding moves.
+     * GW5 → GW3, GW3 → GW1, GW2/GW1 (or no standings) → season baseline.
      */
-    public RankingsWithSource getPreviousRoundRankings(UUID seasonId, int currentRound) {
+    public RankingsWithSource getPreviousRoundRankings(Season season, int currentRound) {
         if (currentRound < 3) {
-            return getSeasonBaselineRankings(seasonId);
+            return seasonBaseline(season);
         }
 
-        var roundStandings = standingsRepo.findBySeasonAndRoundPosition(seasonId, currentRound - 2);
+        var roundStandings = standingsRepo.findBySeasonAndRoundPosition(season.getId(), currentRound - 2);
         if (roundStandings.isEmpty()) {
-            return getSeasonBaselineRankings(seasonId);
+            return seasonBaseline(season);
         }
 
         return new RankingsWithSource(
@@ -65,16 +68,7 @@ public class PreviewRankingsSupport {
                 .toList();
     }
 
-    /**
-     * Get season baseline rankings — the shared starting point for all users.
-     */
-    private RankingsWithSource getSeasonBaselineRankings(UUID seasonId) {
-        var baseline = seasonRepo
-                .findById(seasonId)
-                .map(Season::getInitialRankings)
-                .orElseThrow(
-                        () -> new IllegalStateException("Season baseline rankings not found for season: " + seasonId));
-
-        return new RankingsWithSource(RankingSource.SEASON_BASELINE, baseline);
+    private static RankingsWithSource seasonBaseline(Season season) {
+        return new RankingsWithSource(RankingSource.SEASON_BASELINE, season.getInitialRankings());
     }
 }

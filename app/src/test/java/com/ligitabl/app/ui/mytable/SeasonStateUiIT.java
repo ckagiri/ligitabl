@@ -47,9 +47,7 @@ class SeasonStateUiIT extends AbstractUiIT {
         // Pins current code: a player who has joined sees the baseline and not their own table.
         myTable.assertSource("Last Season Baseline");
         myTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
-        myTable.editor()
-                .assertFlags(
-                        EditorFlags.builder().accessMode("CAN_CREATE_ENTRY").roundOpen(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").roundOpen(true));
         myTable.actions().assertAbsent();
         myTable.table().assertIgnoresSwap(ARS, LIV);
     }
@@ -76,8 +74,7 @@ class SeasonStateUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(INACTIVE);
         myTable.roundState().assertHidden();
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("EDITABLE").roundOpen(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").roundOpen(true));
         myTable.actions().assertAbsent();
     }
 

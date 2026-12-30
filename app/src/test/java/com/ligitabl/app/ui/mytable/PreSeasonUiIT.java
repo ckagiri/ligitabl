@@ -47,16 +47,13 @@ class PreSeasonUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isZero();
-        myTable.banners().assertShowing(PRE_SEASON_CTA);
+        myTable.banners().assertShowing(REGISTERED);
+        myTable.banners().assertText(REGISTERED, "Rearrange your table as much as you like");
         myTable.roundState().assertHidden();
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("CAN_CREATE_ENTRY")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .initialPrediction(true));
-        myTable.actions().assertSubmitEnabled("Submit Prediction to Join");
+                .assertFlags(
+                        EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
+        myTable.actions().assertSubmitEnabled("Save My Setup");
     }
 
     @Test
@@ -67,7 +64,7 @@ class PreSeasonUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.table().swap(MCI, ARS).swap(CHE, NEW);
-        myTable.actions().submitAndAwaitReload();
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.banners().assertShowing(REGISTERED);
         myTable.table().assertOrder(ARS, MCI, LIV, NEW, TOT, CHE, AVL, EVE);
@@ -87,11 +84,7 @@ class PreSeasonUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(REGISTERED);
         myTable.banners().assertText(REGISTERED, "12 days to go");
-        myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("EDITABLE")
-                        .roundOpen(true)
-                        .preSeasonRegistration(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").roundOpen(true));
         myTable.actions().assertAbsent();
         myTable.table().assertIgnoresSwap(ARS, LIV);
     }

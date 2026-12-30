@@ -15,11 +15,11 @@ import com.ligitabl.model.domain.league.Season;
 class SubmitLabelsUiIT extends AbstractUiIT {
 
     @Test
-    @DisplayName("setup not used yet: submit to join")
+    @DisplayName("setup not used yet: save it, with or without swaps")
     void setupUnused() {
         a.season().withCurrentRound(5).build();
 
-        assertLabels(a.player().build(), "Submit Prediction to Join", "Submit Prediction to Join (1)");
+        assertLabels(a.player().build(), "Save My Setup", "Save My Setup (1)");
     }
 
     @Test

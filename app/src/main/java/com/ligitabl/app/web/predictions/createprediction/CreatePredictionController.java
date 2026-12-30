@@ -60,24 +60,23 @@ public class CreatePredictionController {
             result = createPredictionUseCase.execute(userDetails.getUserId(), command);
         } catch (RuntimeException e) {
             // Already rolled back. The page reads this JSON, and an error page would look like a network failure.
-            log.error("Create prediction failed", e);
+            log.error("Saving the setup failed", e);
             response.setStatus(500);
-            return Map.of("success", false, "message", "Failed to create prediction. Please try again.");
+            return Map.of("success", false, "message", "Failed to save your setup. Please try again.");
         }
 
         return result.fold(
                 error -> {
                     response.setStatus(toHttpStatus(error));
-                    log.warn("Create prediction failed: {}", error);
+                    log.warn("Saving the setup failed: {}", error);
                     return Map.of("success", false, "message", errorMessage(error));
                 },
                 created -> {
-                    log.info("Created season prediction: {}", created.predictionId());
+                    log.info("Saved the setup for prediction: {}", created.predictionId());
                     if (nextUrl != null && !nextUrl.isBlank()) {
-                        return Map.of(
-                                "success", true, "message", "Prediction created successfully", "nextUrl", nextUrl);
+                        return Map.of("success", true, "message", "Your setup is saved", "nextUrl", nextUrl);
                     }
-                    return Map.of("success", true, "message", "Prediction created successfully");
+                    return Map.of("success", true, "message", "Your setup is saved");
                 });
     }
 

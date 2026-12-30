@@ -29,7 +29,7 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(NEXT_SWAP);
         myTable.statusIndicator().assertHidden();
-        myTable.editor().assertFlags(editable());
+        myTable.editor().assertFlags(editable("REGULAR"));
         myTable.table().moveDown(MCI, 1);
         myTable.changes().assertWithinLimit(1);
         myTable.actions().assertSubmitEnabled("Update Prediction (1)");
@@ -47,10 +47,8 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
         myTable.banners().assertShowing();
         myTable.statusIndicator().assertCooldown("23h");
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("READONLY")
-                        .roundOpen(true)
-                        .canInteract(true));
+                .assertFlags(
+                        EditorFlags.builder().editMode("NONE").roundOpen(true).canInteract(true));
         myTable.table().swap(ARS, LIV);
         myTable.actions().assertSubmitDisabled("Update Prediction (1)");
     }
@@ -61,7 +59,7 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
         MyTablePage myTable = openAs(a.prediction().withOpeningWindowOpen());
 
         myTable.banners().assertShowing(OPENING_SWAP);
-        myTable.editor().assertFlags(editable().openingRound(true));
+        myTable.editor().assertFlags(editable("OPENING"));
         myTable.table().moveDown(MCI, 2);
         myTable.changes().assertWithinLimit(2);
         myTable.actions().assertSubmitEnabled("Update Prediction (2)");
@@ -78,7 +76,7 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(OPENING_SWAP);
         myTable.statusIndicator().assertHidden();
-        myTable.editor().assertFlags(editable().openingRound(true));
+        myTable.editor().assertFlags(editable("OPENING"));
         myTable.table().swap(ARS, LIV);
         myTable.actions().submitAndAwaitReload();
         myTable.statusIndicator().assertCooldown("24h");
@@ -91,7 +89,7 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
 
         myTable.banners().assertShowing(SWAP_AVAILABLE);
         myTable.statusIndicator().assertHidden();
-        myTable.editor().assertFlags(editable());
+        myTable.editor().assertFlags(editable("REGULAR"));
         myTable.actions().assertSubmitDisabled("Update Prediction");
     }
 
@@ -102,11 +100,7 @@ class SwapAllowanceStatesUiIT extends AbstractUiIT {
         return app.loginAs(player).myTable().open();
     }
 
-    private static EditorFlags.EditorFlagsBuilder editable() {
-        return EditorFlags.builder()
-                .accessMode("EDITABLE")
-                .roundOpen(true)
-                .canSwap(true)
-                .canInteract(true);
+    private static EditorFlags.EditorFlagsBuilder editable(String editMode) {
+        return EditorFlags.builder().editMode(editMode).roundOpen(true).canInteract(true);
     }
 }

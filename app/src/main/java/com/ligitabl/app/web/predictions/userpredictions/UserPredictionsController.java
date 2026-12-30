@@ -32,6 +32,7 @@ import com.ligitabl.app.shared.exceptions.UseCaseErrorStatus;
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionQuery;
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionUseCase;
 import com.ligitabl.app.usecase.prediction.getuserprediction.UserPredictionViewData;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.whatif.GetWhatIfRecapUseCase;
 import com.ligitabl.app.usecase.shared.fixtures.FixtureJsonMapper;
 import com.ligitabl.app.usecase.shared.season.SeasonPredictionSupport;
@@ -130,7 +131,7 @@ public class UserPredictionsController {
     /**
      * GET /predictions/user/guest - Explicit guest view.
      *
-     * <p>Always returns fallback rankings as READONLY, regardless of authentication.</p>
+     * <p>Always returns fallback rankings, regardless of authentication.</p>
      */
     @GetMapping("/guest")
     public String guestPredictions(
@@ -354,7 +355,6 @@ public class UserPredictionsController {
         boolean isCurrentRoundLast = data.isCurrentRound() && isLastRound;
         boolean isLastRoundOpen = isLastRound && isOpenRoundState;
         boolean isHistoricalView = !data.isCurrentRound() || (data.isCurrentRound() && data.seasonCompleted());
-        boolean notLastRoundClosed = !isLastRound || isLastRoundOpen;
         // Games have started (locked), finished (completed), or just been finalized — but not yet advanced.
         boolean isRoundLockedOrBeyond = isLockedRoundState || isCompletedRoundState || isFinalizedRoundState;
         model.addAttribute("isFutureRoundPrediction", isFutureRoundPrediction);
@@ -366,37 +366,14 @@ public class UserPredictionsController {
         model.addAttribute("isHistoricalView", isHistoricalView);
         model.addAttribute("isRoundLockedOrBeyond", isRoundLockedOrBeyond);
 
-        model.addAttribute("accessMode", data.accessMode().name());
-        model.addAttribute("canSwap", data.canSwap());
-        model.addAttribute("canCreateEntry", data.canCreateEntry());
-        model.addAttribute("isReadonly", data.isReadonly());
+        model.addAttribute("editMode", data.editMode().name());
+        model.addAttribute("canRearrange", data.canRearrange());
+        model.addAttribute("setupWaiting", data.setupWaiting());
+        model.addAttribute("nextSwapFree", data.nextSwapFree());
+        model.addAttribute(
+                "cooldownRemaining",
+                data.cooldownRemaining() == null ? null : SwapCooldownText.remainingTime(data.cooldownRemaining()));
         model.addAttribute("isGuest", data.isGuest());
-
-        // Swap status for cooldown banners — SwapStatusDTO.none() when there's no cooldown at all
-        // (guest, no-prediction-fallback, historical view), so templates never need swapStatus != null.
-        SwapStatusDTO swapStatus = SwapStatusDTO.none();
-        boolean isOpeningRound = false;
-        if (data.swapCooldown() != null) {
-            var cooldown = data.swapCooldown();
-            // The use case's instant, not a fresh read: this banner must describe the same moment
-            // the access mode above was decided at.
-            var now = data.accessModeEvaluatedAt();
-            boolean firstSwapBonus = cooldown.initialPredictionMade() && cooldown.lastSwapAt() == null;
-            swapStatus = new SwapStatusDTO(
-                    cooldown.canSwap(now),
-                    SwapCooldownText.statusMessage(cooldown, now),
-                    SwapCooldownText.lastSwapAt(cooldown),
-                    cooldown.initialPredictionMade(),
-                    firstSwapBonus,
-                    cooldown.openingRoundAvailable());
-            isOpeningRound = cooldown.openingRoundAvailable();
-        }
-        model.addAttribute("swapStatus", swapStatus);
-        model.addAttribute("isOpeningRound", isOpeningRound);
-
-        // canInteractWithTable: can rearrange the table regardless of cooldown (false for read-only views)
-        boolean canInteractWithTable = data.canSwap()
-                || (data.swapCooldown() != null && data.swapCooldown().initialPredictionMade());
 
         if (data.roundSwapHistory() != null && !data.roundSwapHistory().isEmpty()) {
             model.addAttribute("swapHistory", swapHistoryFormatter.format(data.roundSwapHistory()));
@@ -423,23 +400,6 @@ public class UserPredictionsController {
         model.addAttribute("isOffSeason", phase.isOffSeason());
         model.addAttribute("isInPlay", phase.isInPlay());
         model.addAttribute("isInactive", phase.isInactive());
-        boolean seasonAllowsUpdate = phase.isInPlay() || (phase.isPreSeason() && !data.hasPreSeasonRegistration());
-        model.addAttribute("seasonAllowsUpdate", seasonAllowsUpdate);
-
-        // Combined editing gates, computed once rather than re-derived per template/fragment.
-        boolean seasonEditingAllowed = !season.isInSetupMode() && seasonAllowsUpdate;
-        boolean canInteractEffective =
-                canInteractWithTable && !isHistoricalView && seasonEditingAllowed && notLastRoundClosed;
-        boolean canSwapEditable = (data.canSwap() || isOpeningRound)
-                && !isHistoricalView
-                && seasonEditingAllowed
-                && isRoundOpenForPrediction;
-        boolean isInitialPredictionEditable = data.canCreateEntry() && seasonEditingAllowed && isRoundOpenForPrediction;
-        model.addAttribute("seasonEditingAllowed", seasonEditingAllowed);
-        model.addAttribute("canInteractEffective", canInteractEffective);
-        model.addAttribute("canSwapEditable", canSwapEditable);
-        model.addAttribute("isInitialPredictionEditable", isInitialPredictionEditable);
-        model.addAttribute("isPreSeasonRegistration", data.hasPreSeasonRegistration());
         if (phase.daysToPreSeason() != null) {
             model.addAttribute("daysToPreSeason", phase.daysToPreSeason());
         }
@@ -469,6 +429,16 @@ public class UserPredictionsController {
             model.addAttribute("currentPointsJson", objectMapper.writeValueAsString(data.pointsMap()));
             model.addAttribute("currentGoalDifferenceJson", objectMapper.writeValueAsString(data.goalDifferenceMap()));
             model.addAttribute("formJson", objectMapper.writeValueAsString(formMap));
+            if (data.latestStandings() != null) {
+                model.addAttribute(
+                        "latestStandingsRound", data.latestStandings().round());
+                model.addAttribute(
+                        "latestOrderJson",
+                        objectMapper.writeValueAsString(
+                                sortByPosition(data.latestStandings().rankings(), TeamRank::getPosition).stream()
+                                        .map(TeamRank::getCode)
+                                        .toList()));
+            }
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize data", e);
             model.addAttribute("fixturesJson", "{}");
@@ -531,14 +501,8 @@ public class UserPredictionsController {
         return ResultTeamRankDto.listOf(sortedRanks, teamsByCode);
     }
 
-    /**
-     * Get page title based on access mode.
-     */
     private String getPageTitle(UserPredictionViewData data) {
-        return switch (data.accessMode()) {
-            case EDITABLE, READONLY -> "My Table";
-            case CAN_CREATE_ENTRY -> "Create Prediction";
-        };
+        return data.editMode() == EditMode.SETUP ? "Set Up Your Table" : "My Table";
     }
 
     private String getSourceLabel(UserPredictionViewData data) {
@@ -552,19 +516,5 @@ public class UserPredictionsController {
 
     private int mapErrorToStatus(UseCaseError error) {
         return UseCaseErrorStatus.of(error).value();
-    }
-
-    public record SwapStatusDTO(
-            boolean canSwap,
-            String message,
-            String lastSwapAt,
-            boolean initialPredictionMade,
-            boolean firstSwapBonus,
-            boolean openingRoundAvailable) {
-
-        /** Null object for views with no cooldown, so templates read its fields without null guards. */
-        public static SwapStatusDTO none() {
-            return new SwapStatusDTO(false, "", "Never", false, false, false);
-        }
     }
 }

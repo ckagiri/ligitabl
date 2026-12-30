@@ -17,5 +17,6 @@ public sealed interface RegistrationError {
 
     record CurrentRoundNotFound(UUID seasonId) implements RegistrationError {}
 
-    record MainContestNotFound() implements RegistrationError {}
+    /** The season's initial rankings aren't loaded, and there are no standings to start from instead. */
+    record NoStartingTable(UUID seasonId) implements RegistrationError {}
 }

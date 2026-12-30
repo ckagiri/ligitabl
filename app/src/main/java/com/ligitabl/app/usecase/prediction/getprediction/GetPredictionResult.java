@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.model.domain.prediction.RoundSwap;
 
@@ -18,6 +19,7 @@ public record GetPredictionResult(
         List<PredictionRankDto> rankings,
         List<RoundSwap> swaps,
         Instant lastSwapAt,
+        EditMode editMode,
         SwapStatus swapStatus) {
 
     public record SwapStatus(boolean canSwap, String blockedReason, Instant nextSwapAt, Double hoursUntilNext) {
