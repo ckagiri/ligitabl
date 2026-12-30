@@ -37,7 +37,7 @@ public class RoundOpeningSwapUseCase {
 
     /**
      * <pre>
-     * path                        atRoundNumber  openingCommittedRound  at round N
+     * path                        rankingsRound  openingCommittedRound  at round N
      * setup unused                any            any                    setup first
      * set up in pre-season        0              0                      allowed
      * set up at N                 N              N                      already reshuffled

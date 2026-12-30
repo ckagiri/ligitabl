@@ -182,7 +182,7 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
                 .lastSwapAt(toInstant(record.getLastSwapAt()))
                 .openingCommittedRound(
                         record.getOpeningCommittedRound() != null ? record.getOpeningCommittedRound() : 0)
-                .atRoundNumber(record.getAtRoundNumber())
+                .rankingsRound(record.getAtRoundNumber())
                 .setupAvailable(record.getSetupAvailable())
                 .createDate(record.getCreateDate())
                 .updateDate(record.getUpdateDate())
@@ -198,7 +198,7 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
         rec.setSwaps(writeJson(model.getSwaps()));
         rec.setLastSwapAt(toOffsetDateTime(model.getLastSwapAt()));
         rec.setOpeningCommittedRound(model.getOpeningCommittedRound());
-        rec.setAtRoundNumber(model.getAtRoundNumber());
+        rec.setAtRoundNumber(model.getRankingsRound());
         rec.setSetupAvailable(model.isSetupAvailable());
     }
 

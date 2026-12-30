@@ -100,7 +100,7 @@ class PreSeasonSwapUseCaseTest {
         assertThat(saved.getInitialRankings()).isEqualTo(saved.getCurrentRankings());
         assertThat(saved.getLastSwapAt()).isEqualTo(now);
         assertThat(saved.getSwaps()).isEmpty();
-        assertThat(saved.getAtRoundNumber()).isZero();
+        assertThat(saved.getRankingsRound()).isZero();
         assertThat(saved.getOpeningCommittedRound()).isZero();
     }
 

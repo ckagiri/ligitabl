@@ -37,7 +37,7 @@ public class PredictionBuilder {
     private User user;
     private Season season;
     private List<TeamRank> currentRankings = Teams.baseline();
-    private Integer atRoundNumber;
+    private Integer rankingsRound;
     private Integer openingCommittedRound;
     private Instant lastSwapAt;
 
@@ -103,7 +103,7 @@ public class PredictionBuilder {
                 ? lastSwapAt
                 : clock.instant().minus(swappedAgo);
         int lastActiveRound = swappedAt == null ? joined : playingRound;
-        int atRound = atRoundNumber != null ? atRoundNumber : lastActiveRound;
+        int atRound = rankingsRound != null ? rankingsRound : lastActiveRound;
         requirePossible(currentRound, atRound, swappedAt);
 
         entryRepo.save(Entry.builder()
@@ -116,7 +116,7 @@ public class PredictionBuilder {
                 .seasonId(season.getId())
                 .initialRankings(preSeasonRegistration && !setupAvailable ? currentRankings : null)
                 .currentRankings(currentRankings)
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .openingCommittedRound(openingCommittedRound != null ? openingCommittedRound : lastActiveRound)
                 .lastSwapAt(swappedAt)
                 .setupAvailable(setupAvailable)

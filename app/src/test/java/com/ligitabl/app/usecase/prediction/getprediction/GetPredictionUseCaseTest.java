@@ -298,7 +298,7 @@ class GetPredictionUseCaseTest {
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
                 .initialRankings(List.of(TeamRank.of("ARS", 1)))
                 .lastSwapAt(now.minus(Duration.ofHours(23)))
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .openingCommittedRound(1)
                 .build();
 
@@ -369,7 +369,7 @@ class GetPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .openingCommittedRound(1)
                 .build();
 

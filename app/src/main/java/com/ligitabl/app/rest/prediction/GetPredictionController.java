@@ -68,7 +68,7 @@ public class GetPredictionController {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("prediction_id", result.predictionId());
         payload.put("season_id", result.seasonId());
-        payload.put("at_round_number", result.atRoundNumber());
+        payload.put("at_round_number", result.rankingsRound());
         payload.put("current_round_number", result.currentRoundNumber());
         payload.put("round_status", result.roundStatus());
         payload.put("season_completed", result.seasonCompleted());

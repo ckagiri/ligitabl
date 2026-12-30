@@ -117,7 +117,7 @@ class EnsureRegisteredUseCaseTest {
         var result = useCase.execute(userId);
 
         assertRegistered(0, BASELINE);
-        assertThat(result.get().prediction().getAtRoundNumber()).isZero();
+        assertThat(result.get().prediction().getRankingsRound()).isZero();
         verifyNoInteractions(roundRepo);
     }
 
@@ -333,7 +333,7 @@ class EnsureRegisteredUseCaseTest {
             assertThat(p.isSetupAvailable()).isTrue();
             assertThat(p.getSwaps()).isEmpty();
             assertThat(p.getLastSwapAt()).isNull();
-            assertThat(p.getAtRoundNumber()).isEqualTo(round);
+            assertThat(p.getRankingsRound()).isEqualTo(round);
             assertThat(p.getOpeningCommittedRound()).isEqualTo(round);
         });
         ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);

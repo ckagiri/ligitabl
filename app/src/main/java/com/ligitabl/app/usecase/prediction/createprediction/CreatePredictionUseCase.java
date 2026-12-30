@@ -142,7 +142,7 @@ public class CreatePredictionUseCase {
         prediction.saveSetup(ctx.swaps(), round, now);
         SeasonPrediction saved = predictionRepo.save(prediction);
         log.info(
-                "[SETUP_SAVED] userId={} predictionId={} swaps={} atRoundNumber={}",
+                "[SETUP_SAVED] userId={} predictionId={} swaps={} rankingsRound={}",
                 saved.getUserId(),
                 saved.getId(),
                 ctx.swaps().size(),

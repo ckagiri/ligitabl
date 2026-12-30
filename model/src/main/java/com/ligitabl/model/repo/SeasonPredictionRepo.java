@@ -18,7 +18,7 @@ public interface SeasonPredictionRepo {
 
     /**
      * Predictions that play in {@code roundPosition}, or that already have a submission for it.
-     * A swap moves atRoundNumber forward, so for a past round only the submission still shows who played.
+     * A swap moves rankingsRound forward, so for a past round only the submission still shows who played.
      */
     List<SeasonPrediction> findRoundParticipants(UUID seasonId, int roundPosition);
 

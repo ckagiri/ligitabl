@@ -208,7 +208,7 @@ class SegmentResultsChainIT extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         seasonPredictionRepo.save(prediction);
         predictionIds.put(id, prediction.getId());

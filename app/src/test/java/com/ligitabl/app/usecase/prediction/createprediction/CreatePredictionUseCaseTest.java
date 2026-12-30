@@ -106,7 +106,7 @@ class CreatePredictionUseCaseTest {
 
         assertThat(result.predictionId()).isEqualTo(prediction.getId());
         assertThat(result.entryId()).isEqualTo(entryId);
-        assertThat(result.atRoundNumber()).isEqualTo(CURRENT_ROUND);
+        assertThat(result.rankingsRound()).isEqualTo(CURRENT_ROUND);
         assertThat(result.message()).contains("Round " + CURRENT_ROUND);
         assertThat(prediction.getCurrentRankings())
                 .containsExactly(TeamRank.of("ARS", 2), TeamRank.of("LIV", 1), TeamRank.of("MCI", 3));
@@ -145,7 +145,7 @@ class CreatePredictionUseCaseTest {
 
         var result = useCase.execute(userId, swaps("LIV", "ARS")).get();
 
-        assertThat(result.atRoundNumber()).isZero();
+        assertThat(result.rankingsRound()).isZero();
         assertThat(prediction.isPreSeasonRegistration()).isTrue();
         verifyNoInteractions(roundRepo);
     }
@@ -156,7 +156,7 @@ class CreatePredictionUseCaseTest {
 
         useCase.execute(userId, swaps("LIV", "ARS"));
 
-        assertThat(prediction.getAtRoundNumber()).isEqualTo(CURRENT_ROUND);
+        assertThat(prediction.getRankingsRound()).isEqualTo(CURRENT_ROUND);
         assertThat(prediction.getOpeningCommittedRound()).isEqualTo(CURRENT_ROUND);
     }
 
@@ -177,7 +177,7 @@ class CreatePredictionUseCaseTest {
 
         var result = useCase.execute(userId, swaps("LIV", "ARS"));
 
-        assertThat(result.get().atRoundNumber()).isEqualTo(CURRENT_ROUND + 1);
+        assertThat(result.get().rankingsRound()).isEqualTo(CURRENT_ROUND + 1);
     }
 
     @Test
@@ -242,7 +242,7 @@ class CreatePredictionUseCaseTest {
                 .id(UUID.randomUUID())
                 .userId(userId)
                 .currentRankings(TABLE)
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .openingCommittedRound(atRound)
                 .setupAvailable(true)
                 .build();

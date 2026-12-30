@@ -73,7 +73,7 @@ public class GetPredictionUseCase {
         return new GetPredictionResult(
                 snapshot.predictionId(),
                 season.getId(),
-                snapshot.atRoundNumber(),
+                snapshot.rankingsRound(),
                 currentRound.getPosition(),
                 roundStatus.name(),
                 season.isCompleted(),
@@ -146,7 +146,7 @@ public class GetPredictionUseCase {
                 .findByUserAndSeason(userId, season.getId())
                 .map(prediction -> Either.<GetPredictionError, PredictionSnapshot>right(new PredictionSnapshot(
                         prediction.getId(),
-                        prediction.getAtRoundNumber(),
+                        prediction.getRankingsRound(),
                         RankingSource.USER_PREDICTION,
                         prediction.getCurrentRankings(),
                         prediction.getSwaps(),
@@ -188,7 +188,7 @@ public class GetPredictionUseCase {
 
     private record PredictionSnapshot(
             UUID predictionId,
-            Integer atRoundNumber,
+            Integer rankingsRound,
             RankingSource source,
             List<TeamRank> rankings,
             List<com.ligitabl.model.domain.prediction.RoundSwap> swaps,

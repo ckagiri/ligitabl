@@ -175,7 +175,7 @@ class GetPublicPredictionUseCaseTest {
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
                 .initialRankings(null)
-                .atRoundNumber(0)
+                .rankingsRound(0)
                 .build();
 
         stubSeasonAndRound(season, round);
@@ -204,7 +204,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1), TeamRank.of("LIV", 2)))
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         Standings standings = Standings.builder()
                 .id(UUID.randomUUID())
@@ -252,7 +252,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -301,7 +301,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(6)
+                .rankingsRound(6)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -326,7 +326,7 @@ class GetPublicPredictionUseCaseTest {
 
     /**
      * The nav floor comes from the main-contest {@code Entry.joinedAtRound}, not
-     * {@code SeasonPrediction.atRoundNumber}, which moves with every swap.
+     * {@code SeasonPrediction.rankingsRound}, which moves with every swap.
      */
     private void stubJoinedAtRound(int joinedAtRound) {
         when(entryRepo.findByUserAndContest(userId, mainContestId))

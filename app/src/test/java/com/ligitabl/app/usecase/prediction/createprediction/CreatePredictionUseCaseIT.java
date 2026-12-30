@@ -139,7 +139,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             CreatePredictionResult joinResult = result.get();
             assertThat(joinResult.predictionId()).isNotNull();
             assertThat(joinResult.entryId()).isNotNull();
-            assertThat(joinResult.atRoundNumber()).isEqualTo(1);
+            assertThat(joinResult.rankingsRound()).isEqualTo(1);
             assertThat(joinResult.message()).contains("Welcome").contains("Round 1");
 
             var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
@@ -169,7 +169,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             assertThat(prediction.get().isSetupAvailable()).isFalse();
             assertThat(prediction.get().getLastSwapAt()).isEqualTo(MID_SEASON);
 
-            assertThat(prediction.get().getAtRoundNumber()).isEqualTo(1);
+            assertThat(prediction.get().getRankingsRound()).isEqualTo(1);
 
             var entry = entryRepo.findByUserAndContest(userId, contestId);
             assertThat(entry).isPresent();
@@ -216,39 +216,39 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
 
         @Test
         @DisplayName("should set at_round_number to current round when round is OPEN")
-        void shouldSetAtRoundNumberToCurrentWhenOpen() {
+        void shouldSetRankingsRoundToCurrentWhenOpen() {
             updateCurrentRoundStatus(RoundStatus.OPEN);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(1);
+            assertThat(result.get().rankingsRound()).isEqualTo(1);
         }
 
         @Test
         @DisplayName("should set at_round_number to next round when round is LOCKED")
-        void shouldSetAtRoundNumberToNextWhenLocked() {
+        void shouldSetRankingsRoundToNextWhenLocked() {
             updateCurrentRoundStatus(RoundStatus.LOCKED);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(2);
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
             assertThat(result.get().message()).contains("Round 2");
         }
 
         @Test
         @DisplayName("should set at_round_number to next round when round is COMPLETED")
-        void shouldSetAtRoundNumberToNextWhenCompleted() {
+        void shouldSetRankingsRoundToNextWhenCompleted() {
             updateCurrentRoundStatus(RoundStatus.COMPLETED);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(2);
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
         }
     }
 
@@ -346,7 +346,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(22);
+            assertThat(result.get().rankingsRound()).isEqualTo(22);
         }
 
         @Test
@@ -372,7 +372,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
 
         @BeforeEach
         void markSeasonAsPreSeason() {
-        // PRE_SEASON needs the season's start date in the future, but the class fixture is in play.
+            // PRE_SEASON needs the season's start date in the future, but the class fixture is in play.
             setSeasonWindow(
                     atNow().toLocalDate().plusDays(1), atNow().toLocalDate().plusMonths(9));
             setPreSeasonOpensAt(atNow().minusDays(1));
@@ -386,11 +386,11 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(0);
+            assertThat(result.get().rankingsRound()).isEqualTo(0);
 
             var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
             assertThat(prediction).isPresent();
-            assertThat(prediction.get().getAtRoundNumber()).isEqualTo(0);
+            assertThat(prediction.get().getRankingsRound()).isEqualTo(0);
             assertThat(prediction.get().getInitialRankings())
                     .isNotNull()
                     .isEqualTo(prediction.get().getCurrentRankings());
@@ -461,7 +461,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.get().predictionId()).isEqualTo(predictionId);
-            assertThat(result.get().atRoundNumber()).isEqualTo(1);
+            assertThat(result.get().rankingsRound()).isEqualTo(1);
             assertThat(countSeasonPredictionsForUser(userId)).isEqualTo(1);
             assertThat(countEntriesForUser(userId)).isEqualTo(1);
             assertThat(entryRepo
