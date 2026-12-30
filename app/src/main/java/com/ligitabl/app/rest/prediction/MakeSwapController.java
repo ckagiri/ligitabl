@@ -128,6 +128,11 @@ public class MakeSwapController {
                             "error", "SEASON_IN_SETUP_MODE",
                             "message", "Season is being reconfigured. Please try again shortly."));
 
+            case SwapError.PreSeasonOver __ -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", "PRE_SEASON_OVER",
+                            "message", "Pre-season is over"));
+
             case SwapError.OpeningAlreadyUsed e -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "error",

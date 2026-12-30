@@ -118,10 +118,15 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         if (isOpeningWindowOpen(round)) {
             return new SwapEligibility.UseOpeningWindowFirst();
         }
-        Instant nextSwapAt = lastSwapAt.plus(SWAP_COOLDOWN);
-        return now.isBefore(nextSwapAt)
-                ? new SwapEligibility.CooldownActive(nextSwapAt)
-                : new SwapEligibility.CooldownElapsed();
+        return cooldownEligibility(now);
+    }
+
+    /** Whether a single swap may be made in pre-season: after the setup, one every cooldown. No round is involved. */
+    public SwapEligibility preSeasonSwapEligibility(Instant now) {
+        if (setupAvailable) {
+            return new SwapEligibility.UseSetupFirst();
+        }
+        return lastSwapAt == null ? new SwapEligibility.FirstSwapFree() : cooldownEligibility(now);
     }
 
     /** Whether the opening window may be used in {@code round}. It ignores the cooldown. */
@@ -145,6 +150,18 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         lastSwapAt = now;
         atRoundNumber = round;
         return change;
+    }
+
+    /**
+     * One swap, under {@link #preSeasonSwapEligibility}. Like the setup, it changes the initial table
+     * too and is left out of the history. The table stays at round 0, which leaves the first
+     * gameweek's window open.
+     */
+    public void swapInPreSeason(TeamSwap teams, Instant now) {
+        requireAllowed(preSeasonSwapEligibility(now));
+        exchange(teams, now);
+        initialRankings = currentRankings;
+        lastSwapAt = now;
     }
 
     /** The opening window's batch, applied in order. Commits the window for {@code round}. */
@@ -186,6 +203,13 @@ public class SeasonPrediction extends AbstractModel<UUID> {
      */
     private boolean isOpeningWindowOpen(int round) {
         return openingCommittedRound == 0 ? atRoundNumber != round : openingCommittedRound < round;
+    }
+
+    private SwapEligibility cooldownEligibility(Instant now) {
+        Instant nextSwapAt = lastSwapAt.plus(SWAP_COOLDOWN);
+        return now.isBefore(nextSwapAt)
+                ? new SwapEligibility.CooldownActive(nextSwapAt)
+                : new SwapEligibility.CooldownElapsed();
     }
 
     private SwapChange exchange(TeamSwap teams, Instant at) {

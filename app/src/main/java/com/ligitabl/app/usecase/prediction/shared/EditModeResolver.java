@@ -34,7 +34,7 @@ public final class EditModeResolver {
             return resolveSetup(season, prediction, currentRound, statusOf, now);
         }
         if (season.isPreSeason(now)) {
-            return EditState.of(EditMode.NONE, RegularSwapBlock.SEASON_NOT_IN_PLAY);
+            return resolvePreSeasonSwap(prediction, now);
         }
         return resolveSwaps(prediction, currentRound, statusOf, now);
     }
@@ -48,7 +48,7 @@ public final class EditModeResolver {
         return EditState.of(canSetUp ? EditMode.SETUP : EditMode.NONE, RegularSwapBlock.NO_PREDICTION);
     }
 
-    /** Empty in pre-season as well as in play: the setup can be saved in both. */
+    /** Empty in pre-season as well as in play: the table can be changed in both. */
     private static Optional<RegularSwapBlock> seasonBlock(Season season, Instant now) {
         if (season.isCompleted()) {
             return Optional.of(RegularSwapBlock.SEASON_COMPLETED);
@@ -75,6 +75,15 @@ public final class EditModeResolver {
         return waiting
                 ? EditState.of(EditMode.NONE, RegularSwapBlock.ROUND_NOT_OPEN)
                 : EditState.of(EditMode.SETUP, RegularSwapBlock.USE_SETUP_FIRST);
+    }
+
+    private static EditState resolvePreSeasonSwap(SeasonPrediction prediction, Instant now) {
+        return switch (prediction.preSeasonSwapEligibility(now)) {
+            case SwapEligibility.Allowed __ -> EditState.of(
+                    EditMode.PRE_SEASON_SWAP, RegularSwapBlock.SEASON_NOT_IN_PLAY);
+            case SwapEligibility.CooldownActive cooldown -> EditState.coolingDownInPreSeason(cooldown.nextSwapAt());
+            case SwapEligibility.Blocked __ -> throw notASwapAnswer(prediction);
+        };
     }
 
     private static EditState resolveSwaps(

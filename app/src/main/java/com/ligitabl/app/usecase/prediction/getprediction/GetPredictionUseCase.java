@@ -14,6 +14,7 @@ import com.ligitabl.app.usecase.prediction.getprediction.GetPredictionResult.Swa
 import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.EditModeResolver;
 import com.ligitabl.app.usecase.prediction.shared.EditState;
+import com.ligitabl.app.usecase.prediction.shared.EditState.RegularSwapBlock;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.model.domain.league.Round;
@@ -132,11 +133,11 @@ public class GetPredictionUseCase {
         if (edit.mode() == EditMode.REGULAR) {
             return SwapStatus.allowed();
         }
-        return edit.nextSwapAt() == null
-                ? SwapStatus.blocked(edit.regularSwapBlock().name())
-                : SwapStatus.cooldown(
+        return edit.regularSwapBlock() == RegularSwapBlock.COOLDOWN_ACTIVE
+                ? SwapStatus.cooldown(
                         edit.nextSwapAt(),
-                        Duration.between(now, edit.nextSwapAt()).toMinutes() / 60.0);
+                        Duration.between(now, edit.nextSwapAt()).toMinutes() / 60.0)
+                : SwapStatus.blocked(edit.regularSwapBlock().name());
     }
 
     private Either<GetPredictionError, PredictionSnapshot> resolvePredictionSnapshot(

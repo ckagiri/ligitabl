@@ -205,6 +205,38 @@ class SeasonPredictionTest {
                 .isInstanceOf(SwapEligibility.OpeningWindowOpen.class);
     }
 
+    @ParameterizedTest(name = "setup unused={0} lastSwap={1}")
+    @CsvSource({
+        "true,  none, UseSetupFirst",
+        "false, none, FirstSwapFree",
+        "false, 1h,   CooldownActive",
+        "false, 25h,  CooldownElapsed",
+    })
+    void eligibilityInPreSeason(boolean setupUnused, String lastSwap, String expected) {
+        SeasonPrediction prediction = prediction(0, 0, lastSwapAt(lastSwap)).toBuilder()
+                .setupAvailable(setupUnused)
+                .build();
+
+        assertThat(prediction.preSeasonSwapEligibility(NOW).getClass().getSimpleName())
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void preSeasonSwapsChangeBothTablesAndLeaveTheFirstRoundsOpeningWindow() {
+        SeasonPrediction prediction = prediction(0, 0, lastSwapAt("25h"));
+
+        prediction.swapInPreSeason(new TeamSwap("ARS", "LIV"), NOW);
+
+        assertThat(prediction.getInitialRankings()).isEqualTo(prediction.getCurrentRankings());
+        assertThat(prediction.getSwaps()).isEmpty();
+        assertThat(prediction.latestSwapAt()).isEqualTo(NOW);
+        assertThat(prediction.isPreSeasonRegistration()).isTrue();
+        assertThat(prediction.openingSwapEligibility(1, RoundStatus.OPEN))
+                .isInstanceOf(SwapEligibility.OpeningWindowOpen.class);
+        assertThatThrownBy(() -> prediction.swapInPreSeason(new TeamSwap("ARS", "LIV"), NOW))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
     @Test
     void inSeasonSwapsLeaveTheInitialTableAlone() {
         SeasonPrediction prediction = withSetup(0);

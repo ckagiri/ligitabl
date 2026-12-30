@@ -42,7 +42,31 @@ public class SwapHelper {
     private final RoundSupport roundSupport;
     private final Clock clock;
 
+    /** The active season, while it is in play. */
     public Either<SwapError, Season> getActiveSeason() {
+        return findActiveSeason()
+                .flatMap(season -> season.isInPlay(clock.instant())
+                        ? rejectSetupMode(season)
+                        : reject(season, "is not in play", new SwapError.SeasonNotInPlay(season.getId())));
+    }
+
+    /** The active season, while it is in pre-season. */
+    public Either<SwapError, Season> getPreSeason() {
+        Instant now = clock.instant();
+        return findActiveSeason().flatMap(season -> {
+            if (season.isPreSeason(now)) {
+                return rejectSetupMode(season);
+            }
+            return reject(
+                    season,
+                    "is not in pre-season",
+                    season.isInPlay(now)
+                            ? new SwapError.PreSeasonOver()
+                            : new SwapError.SeasonNotInPlay(season.getId()));
+        });
+    }
+
+    private Either<SwapError, Season> findActiveSeason() {
         return seasonRepo
                 .findActiveSeason(competitionDefaults.defaultCompetitionSlug())
                 .map(Either::<SwapError, Season>right)
@@ -50,21 +74,20 @@ public class SwapHelper {
                     log.warn("No active season found for competition {}", competitionDefaults.defaultCompetitionSlug());
                     return Either.left(new SwapError.SeasonNotFound(null));
                 })
-                .flatMap(season -> {
-                    if (season.isCompleted()) {
-                        log.info("Season {} is completed, rejecting swap", season.getId());
-                        return Either.left(new SwapError.SeasonCompleted());
-                    }
-                    if (!season.isInPlay(clock.instant())) {
-                        log.info("Season {} is not in play, rejecting swap", season.getId());
-                        return Either.left(new SwapError.SeasonNotInPlay(season.getId()));
-                    }
-                    if (season.isInSetupMode()) {
-                        log.info("Season {} is in setup mode, rejecting swap", season.getId());
-                        return Either.left(new SwapError.SeasonInSetupMode());
-                    }
-                    return Either.right(season);
-                });
+                .flatMap(season -> season.isCompleted()
+                        ? reject(season, "is completed", new SwapError.SeasonCompleted())
+                        : Either.right(season));
+    }
+
+    private Either<SwapError, Season> rejectSetupMode(Season season) {
+        return season.isInSetupMode()
+                ? reject(season, "is in setup mode", new SwapError.SeasonInSetupMode())
+                : Either.right(season);
+    }
+
+    private static Either<SwapError, Season> reject(Season season, String why, SwapError error) {
+        log.info("Season {} {}, rejecting swap", season.getId(), why);
+        return Either.left(error);
     }
 
     public Either<SwapError, Round> getCurrentRound(Season season) {

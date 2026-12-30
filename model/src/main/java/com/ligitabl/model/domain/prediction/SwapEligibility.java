@@ -5,8 +5,9 @@ import java.time.Instant;
 import com.ligitabl.model.domain.league.RoundStatus;
 
 /**
- * Whether a prediction may change in a round right now. {@link SeasonPrediction#swapEligibility}
- * answers for a single swap, {@link SeasonPrediction#openingSwapEligibility} for the opening window.
+ * Whether a prediction may change right now. {@link SeasonPrediction#swapEligibility} answers for a
+ * single swap in a round, {@link SeasonPrediction#openingSwapEligibility} for the opening window and
+ * {@link SeasonPrediction#preSeasonSwapEligibility} for a swap before the first round.
  */
 public sealed interface SwapEligibility {
 

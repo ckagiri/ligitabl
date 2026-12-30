@@ -5,6 +5,9 @@ public enum EditMode {
     /** The one-time setup, with any number of swaps. */
     SETUP(null),
 
+    /** One swap before the season starts: the setup is used and the cooldown is over. */
+    PRE_SEASON_SWAP(1),
+
     /** The opening window of the round they play next. */
     OPENING(2),
 

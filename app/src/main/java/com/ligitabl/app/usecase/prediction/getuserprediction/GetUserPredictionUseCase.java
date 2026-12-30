@@ -271,8 +271,9 @@ public class GetUserPredictionUseCase {
                         : statusForRound(getRoundByPosition(qry.seasonId(), round)),
                 rc.now());
         boolean setupUnused = seasonPrediction.isSetupAvailable();
-        boolean swapsHaveStarted =
-                !setupUnused && rc.season().isInPlay(rc.now()) && !rc.season().isInSetupMode();
+        boolean canPlanSwaps = !setupUnused
+                && !rc.season().isInSetupMode()
+                && (rc.season().isInPlay(rc.now()) || rc.season().isPreSeason(rc.now()));
 
         StandingsMaps standingsMaps = getStandingsMaps(qry.seasonId(), rc.currentRound());
 
@@ -280,9 +281,10 @@ public class GetUserPredictionUseCase {
                 .rankings(seasonPrediction.getCurrentRankings())
                 .source(RankingSource.USER_PREDICTION)
                 .editMode(edit.mode())
-                .canRearrange(edit.mode() != EditMode.NONE || (swapsHaveStarted && !rc.lastRoundClosed()))
+                .canRearrange(edit.mode() != EditMode.NONE || (canPlanSwaps && !rc.lastRoundClosed()))
                 .cooldownRemaining(edit.nextSwapAt() == null ? null : Duration.between(rc.now(), edit.nextSwapAt()))
-                .nextSwapFree(swapsHaveStarted && seasonPrediction.getLastSwapAt() == null)
+                .nextSwapFree(
+                        canPlanSwaps && rc.season().isInPlay(rc.now()) && seasonPrediction.getLastSwapAt() == null)
                 .setupWaiting(setupUnused
                         && edit.regularSwapBlock() == RegularSwapBlock.ROUND_NOT_OPEN
                         && !rc.lastRoundClosed())

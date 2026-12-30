@@ -170,7 +170,8 @@
         <span x-show="getSwapCount() === 0">You haven't moved any teams.</span>
         You can only do this once.
         <th:block th:if="${isPreSeason}">
-          Your table is then fixed until Gameweek 1 opens, when you get 1 or 2 opening swaps.
+          After this you get 1 swap every 24 hours until Gameweek 1 opens, when you get 1 or 2 opening
+          swaps.
         </th:block>
         <th:block th:unless="${isPreSeason}">
           After this you get 1 swap every 24 hours, and 1 or 2 opening swaps when a new gameweek opens.

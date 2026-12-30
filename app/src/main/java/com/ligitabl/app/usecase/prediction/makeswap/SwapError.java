@@ -26,6 +26,8 @@ public sealed interface SwapError {
 
     record SeasonNotInPlay(UUID seasonId) implements SwapError {}
 
+    record PreSeasonOver() implements SwapError {}
+
     record SeasonInSetupMode() implements SwapError {}
 
     record UseOpeningWindowFirst(int round) implements SwapError {}
