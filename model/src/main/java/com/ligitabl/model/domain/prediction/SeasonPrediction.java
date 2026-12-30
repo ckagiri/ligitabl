@@ -52,7 +52,10 @@ public class SeasonPrediction extends AbstractModel<UUID> {
 
     private int atRoundNumber;
 
-    /** True until this user submits their one-time setup. False on rows created before setups existed. */
+    /**
+     * True until this user submits their one-time setup. False on rows that were already in a round
+     * when setups were introduced.
+     */
     private boolean setupAvailable;
 
     // Populated by the database (defaults/triggers)

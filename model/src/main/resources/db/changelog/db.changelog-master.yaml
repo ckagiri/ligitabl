@@ -95,3 +95,5 @@ databaseChangeLog:
       file: db/changelog/20261229_1_round_result_last_swap.yaml
   - include:
       file: db/changelog/20261229_2_setup_available.yaml
+  - include:
+      file: db/changelog/20261230_1_backfill_setup_available.yaml
