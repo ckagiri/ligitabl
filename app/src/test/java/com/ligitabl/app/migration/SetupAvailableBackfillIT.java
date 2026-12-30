@@ -23,6 +23,8 @@ import com.ligitabl.app.testsupport.PostgresTestDbCleaner;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 
+import liquibase.Scope;
+import liquibase.changelog.FastCheckService;
 import liquibase.integration.spring.SpringLiquibase;
 
 /** Reruns the shipped changeset over rows that look like those written before setups existed. */
@@ -104,6 +106,8 @@ class SetupAvailableBackfillIT extends AbstractPostgresIT {
         assertThat(jdbc.update("DELETE FROM databasechangelog WHERE id = ?", CHANGESET))
                 .as("changeset is in the master changelog")
                 .isEqualTo(1);
+        // Liquibase caches "up to date" for the whole JVM, and would skip the changeset.
+        Scope.getCurrentScope().getSingleton(FastCheckService.class).clearCache();
         liquibase.afterPropertiesSet();
     }
 
