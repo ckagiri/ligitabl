@@ -167,7 +167,7 @@ public class CreatePredictionUseCase {
             case RegistrationError.Ended e -> new CreatePredictionError.Ended(e.currentRound(), e.maxRounds());
             case RegistrationError.CurrentRoundNotFound e -> new CreatePredictionError.CurrentRoundNotFound(
                     e.seasonId());
-            case RegistrationError.MainContestNotFound __ -> new CreatePredictionError.MainContestNotFound();
+            case RegistrationError.NoStartingTable __ -> new CreatePredictionError.SeasonNotOpen();
         };
     }
 }

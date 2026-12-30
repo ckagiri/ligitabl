@@ -13,7 +13,6 @@ import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
@@ -21,7 +20,6 @@ import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.SeasonState;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
-import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
@@ -49,19 +47,20 @@ public class EnsureRegisteredUseCase {
     private final SeasonRepo seasonRepo;
     private final RoundRepo roundRepo;
     private final RoundSupport roundSupport;
-    private final ContestRepo contestRepo;
     private final SeasonPredictionRepo predictionRepo;
     private final EntryRepo entryRepo;
     private final PreviewRankingsSupport previewRankingsSupport;
     private final Clock clock;
 
-    private record StartingPoint(int atRoundNumber, List<TeamRank> rankings) {}
+    private record StartingPoint(int atRoundNumber, List<TeamRank> rankings) {
+        boolean hasTable() {
+            return rankings != null && !rankings.isEmpty();
+        }
+    }
 
     @Transactional
     public Either<RegistrationError, Registration> execute(UUID userId) {
-        return findActiveSeason()
-                .flatMap(season ->
-                        ensureRegistered(userId, season, () -> findMainContest(season), () -> startingPoint(season)));
+        return findActiveSeason().flatMap(season -> ensureRegistered(userId, season, () -> startingPoint(season)));
     }
 
     /**
@@ -71,61 +70,50 @@ public class EnsureRegisteredUseCase {
     public Either<RegistrationError, Registration> execute(UUID userId, JoinLockedRoundCommand command) {
         Season season = command.season();
         int round = command.roundPosition();
-        return ensureRegistered(
-                userId, season, () -> Either.right(command.mainContest()), () -> startInRound(season, round, round));
+        return ensureRegistered(userId, season, () -> startInRound(season, round, round));
     }
 
     public Either<RegistrationError, Registration> execute(UUID userId, RegisterDefaultTableCommand command) {
         Season season = command.season();
-        return ensureRegistered(
-                userId, season, () -> Either.right(command.mainContest()), () -> Either.right(preSeasonStart(season)));
+        return ensureRegistered(userId, season, () -> Either.right(preSeasonStart(season)));
     }
 
     /** Every refusal comes before the first write, so a {@code Left} leaves nothing behind. */
     private Either<RegistrationError, Registration> ensureRegistered(
-            UUID userId,
-            Season season,
-            Supplier<Either<RegistrationError, Contest>> mainContest,
-            Supplier<Either<RegistrationError, StartingPoint>> startingPoint) {
-        return requireOpen(season).flatMap(open -> findExisting(userId, open)
-                .map(Either::<RegistrationError, Registration>right)
-                .orElseGet(() -> mainContest
-                        .get()
-                        .flatMap(contest -> startingPoint.get().map(start -> register(userId, open, contest, start)))));
+            UUID userId, Season season, Supplier<Either<RegistrationError, StartingPoint>> startingPoint) {
+        Optional<RegistrationError> refusal = refusalFor(season);
+        if (refusal.isPresent()) {
+            return Either.left(refusal.get());
+        }
+        Optional<SeasonPrediction> existing = predictionRepo.findByUserAndSeason(userId, season.getId());
+        if (existing.isPresent()) {
+            return Either.right(new Registration(season, existing.get()));
+        }
+        // A saved table is never rebuilt, so an empty one would be permanent.
+        return startingPoint
+                .get()
+                .filterOrElse(StartingPoint::hasTable, () -> new RegistrationError.NoStartingTable(season.getId()))
+                .map(start -> register(userId, season, start));
     }
 
     private Either<RegistrationError, Season> findActiveSeason() {
-        return seasonRepo
-                .findActiveSeason(competitionDefaults.defaultCompetitionSlug())
-                .map(Either::<RegistrationError, Season>right)
-                .orElseGet(() -> Either.left(new RegistrationError.SeasonNotFound()));
+        return Either.ofOptional(
+                seasonRepo.findActiveSeason(competitionDefaults.defaultCompetitionSlug()),
+                new RegistrationError.SeasonNotFound());
     }
 
-    private Either<RegistrationError, Season> requireOpen(Season season) {
+    private Optional<RegistrationError> refusalFor(Season season) {
         if (season.isCompleted()) {
-            return Either.left(new RegistrationError.Completed());
+            return Optional.of(new RegistrationError.Completed());
         }
         if (season.isInSetupMode()) {
-            return Either.left(new RegistrationError.SeasonInSetupMode());
+            return Optional.of(new RegistrationError.SeasonInSetupMode());
         }
         SeasonState state = season.getSeasonState(clock.instant());
         if (state != SeasonState.PRE_SEASON && state != SeasonState.IN_PLAY) {
-            return Either.left(new RegistrationError.SeasonNotOpen());
+            return Optional.of(new RegistrationError.SeasonNotOpen());
         }
-        return Either.right(season);
-    }
-
-    private Optional<Registration> findExisting(UUID userId, Season season) {
-        return predictionRepo
-                .findByUserAndSeason(userId, season.getId())
-                .map(prediction -> new Registration(season, prediction));
-    }
-
-    private Either<RegistrationError, Contest> findMainContest(Season season) {
-        return contestRepo
-                .findById(season.getMainContestId())
-                .map(Either::<RegistrationError, Contest>right)
-                .orElseGet(() -> Either.left(new RegistrationError.MainContestNotFound()));
+        return Optional.empty();
     }
 
     /** Pre-season must not look at the rounds: they may not be configured yet. */
@@ -147,16 +135,18 @@ public class EnsureRegisteredUseCase {
         return startInRound(season, current, open ? current : current + 1);
     }
 
-    private Either<RegistrationError, StartingPoint> startInRound(Season season, int current, int atRoundNumber) {
-        if (atRoundNumber > season.getMaxRounds()) {
-            return Either.left(new RegistrationError.Ended(current, season.getMaxRounds()));
+    private Either<RegistrationError, StartingPoint> startInRound(Season season, int currentRound, int startRound) {
+        if (startRound > season.getMaxRounds()) {
+            return Either.left(new RegistrationError.Ended(currentRound, season.getMaxRounds()));
         }
         return Either.right(new StartingPoint(
-                atRoundNumber,
-                previewRankingsSupport.getPreviousRoundRankings(season, current).rankings()));
+                startRound,
+                previewRankingsSupport
+                        .getPreviousRoundRankings(season, currentRound)
+                        .rankings()));
     }
 
-    private Registration register(UUID userId, Season season, Contest mainContest, StartingPoint start) {
+    private Registration register(UUID userId, Season season, StartingPoint start) {
         SeasonPrediction prediction = predictionRepo.save(SeasonPrediction.builder()
                 .userId(userId)
                 .seasonId(season.getId())
@@ -168,7 +158,7 @@ public class EnsureRegisteredUseCase {
                 .build());
         entryRepo.save(Entry.builder()
                 .userId(userId)
-                .contestId(mainContest.getId())
+                .contestId(season.getMainContestId())
                 .joinedAtRound(start.atRoundNumber())
                 .build());
         log.info(

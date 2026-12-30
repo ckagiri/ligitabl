@@ -19,11 +19,9 @@ import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.outbox.OutboxEvent;
-import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.OutboxRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonRepo;
@@ -52,7 +50,6 @@ public class AutoJoinUseCase {
 
     private final SeasonRepo seasonRepo;
     private final UserRepo userRepo;
-    private final ContestRepo contestRepo;
     private final RoundRepo roundRepo;
     private final EnsureRegisteredUseCase ensureRegisteredUseCase;
     private final OutboxRepo outboxRepo;
@@ -116,18 +113,12 @@ public class AutoJoinUseCase {
      * users join, so its status is deliberately not consulted.
      */
     private Optional<JoinLockedRoundCommand> lockedRoundJoin(Season season) {
-        Optional<Contest> mainContest = contestRepo.findById(season.getMainContestId());
-        if (mainContest.isEmpty()) {
-            log.warn("[ROUND_LOCKED] Skipping auto-join batch for season {}: main contest not found", season.getId());
-            return Optional.empty();
-        }
         Optional<Round> currentRound = roundRepo.findById(season.getCurrentRoundId());
         if (currentRound.isEmpty()) {
             log.warn("[ROUND_LOCKED] Skipping auto-join batch for season {}: current round not found", season.getId());
             return Optional.empty();
         }
-        return Optional.of(new JoinLockedRoundCommand(
-                season, mainContest.get(), currentRound.get().getPosition()));
+        return Optional.of(new JoinLockedRoundCommand(season, currentRound.get().getPosition()));
     }
 
     /**
@@ -167,12 +158,7 @@ public class AutoJoinUseCase {
             return;
         }
 
-        Optional<Contest> mainContest = contestRepo.findById(season.getMainContestId());
-        if (mainContest.isEmpty()) {
-            log.warn("[SEASON_IN_PLAY] Skipping auto-join batch for season {}: main contest not found", season.getId());
-            return;
-        }
-        var command = new RegisterDefaultTableCommand(season, mainContest.get());
+        var command = new RegisterDefaultTableCommand(season);
 
         int joined = joinAll(
                 "SEASON_IN_PLAY", season, eligibleUserIds, userId -> ensureRegisteredUseCase.execute(userId, command));

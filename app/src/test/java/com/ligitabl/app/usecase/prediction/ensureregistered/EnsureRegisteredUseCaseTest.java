@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,7 +35,6 @@ import com.ligitabl.app.testsupport.TestCalendar;
 import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.HierarchyValidator;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Match;
 import com.ligitabl.model.domain.league.MatchStatus;
@@ -46,7 +46,6 @@ import com.ligitabl.model.domain.league.StandingsMetadata;
 import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
-import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.MatchRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -80,9 +79,6 @@ class EnsureRegisteredUseCaseTest {
     private HierarchyValidator hierarchyValidator;
 
     @Mock
-    private ContestRepo contestRepo;
-
-    @Mock
     private SeasonPredictionRepo predictionRepo;
 
     @Mock
@@ -94,7 +90,7 @@ class EnsureRegisteredUseCaseTest {
     private final UUID userId = UUID.randomUUID();
     private final UUID seasonId = UUID.randomUUID();
     private final UUID roundId = UUID.randomUUID();
-    private final Contest mainContest = Contest.builder().id(UUID.randomUUID()).build();
+    private final UUID mainContestId = UUID.randomUUID();
 
     private EnsureRegisteredUseCase useCase;
 
@@ -105,12 +101,10 @@ class EnsureRegisteredUseCaseTest {
                 seasonRepo,
                 roundRepo,
                 new RoundSupport(roundRepo, matchRepo, hierarchyValidator, competitionDefaults, clock),
-                contestRepo,
                 predictionRepo,
                 entryRepo,
                 new PreviewRankingsSupport(seasonRepo, standingsRepo),
                 clock);
-        when(contestRepo.findById(mainContest.getId())).thenReturn(Optional.of(mainContest));
         when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.empty());
         when(predictionRepo.save(any())).thenAnswer(returnsFirstArg());
         when(entryRepo.save(any())).thenAnswer(returnsFirstArg());
@@ -202,19 +196,37 @@ class EnsureRegisteredUseCaseTest {
         assertRefused(new RegistrationError.Completed());
     }
 
+    @ParameterizedTest
+    @NullAndEmptySource
+    void noInitialRankings_registersNobodyUntilTheyAreLoaded(List<TeamRank> notLoaded) {
+        var expected = new RegistrationError.NoStartingTable(seasonId);
+        givenActive(preSeason().toBuilder().initialRankings(notLoaded).build());
+        assertRefused(expected);
+
+        Season inPlay = inPlay().toBuilder().initialRankings(notLoaded).build();
+        givenActive(inPlay);
+        givenCurrentRound(1, false);
+        assertRefused(expected);
+        assertAutoJoinRefused(inPlay, expected);
+
+        givenActive(preSeason());
+        useCase.execute(userId);
+        assertRegistered(0, BASELINE);
+    }
+
     @Test
     void lockedRoundJoin_usesTheGivenRoundWithoutLookingItUp() {
         givenStandings(7);
 
-        useCase.execute(userId, new JoinLockedRoundCommand(inPlay(), mainContest, 9));
+        useCase.execute(userId, new JoinLockedRoundCommand(inPlay(), 9));
 
         assertRegistered(9, STANDINGS);
-        verifyNoInteractions(roundRepo, contestRepo, seasonRepo);
+        verifyNoInteractions(roundRepo, seasonRepo);
     }
 
     @Test
     void defaultTable_isTheSameRowPreSeasonGives_evenOnceInPlay() {
-        useCase.execute(userId, new RegisterDefaultTableCommand(inPlay(), mainContest));
+        useCase.execute(userId, new RegisterDefaultTableCommand(inPlay()));
 
         assertRegistered(0, BASELINE);
     }
@@ -253,11 +265,11 @@ class EnsureRegisteredUseCaseTest {
     }
 
     private Either<RegistrationError, Registration> join(Season season, int round) {
-        return useCase.execute(userId, new JoinLockedRoundCommand(season, mainContest, round));
+        return useCase.execute(userId, new JoinLockedRoundCommand(season, round));
     }
 
     private Either<RegistrationError, Registration> registerDefault(Season season) {
-        return useCase.execute(userId, new RegisterDefaultTableCommand(season, mainContest));
+        return useCase.execute(userId, new RegisterDefaultTableCommand(season));
     }
 
     private void assertAutoJoinRefused(Season season, RegistrationError expected) {
@@ -271,7 +283,7 @@ class EnsureRegisteredUseCaseTest {
                 .id(seasonId)
                 .maxRounds(LAST_ROUND)
                 .currentRoundId(roundId)
-                .mainContestId(mainContest.getId())
+                .mainContestId(mainContestId)
                 .initialRankings(BASELINE)
                 .build();
     }
@@ -326,7 +338,7 @@ class EnsureRegisteredUseCaseTest {
         });
         ArgumentCaptor<Entry> entry = ArgumentCaptor.forClass(Entry.class);
         verify(entryRepo).save(entry.capture());
-        assertThat(entry.getValue().getContestId()).isEqualTo(mainContest.getId());
+        assertThat(entry.getValue().getContestId()).isEqualTo(mainContestId);
         assertThat(entry.getValue().getJoinedAtRound()).isEqualTo(round);
     }
 

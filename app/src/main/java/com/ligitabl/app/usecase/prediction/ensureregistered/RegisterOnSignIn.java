@@ -35,7 +35,7 @@ public class RegisterOnSignIn {
         switch (error) {
             case RegistrationError.CurrentRoundNotFound e -> log.warn(
                     "[SIGN_IN_REGISTRATION_SKIPPED] userId={} error={}", userId, e);
-            case RegistrationError.MainContestNotFound e -> log.warn(
+            case RegistrationError.NoStartingTable e -> log.warn(
                     "[SIGN_IN_REGISTRATION_SKIPPED] userId={} error={}", userId, e);
             default -> log.debug("[SIGN_IN_REGISTRATION_SKIPPED] userId={} error={}", userId, error);
         }

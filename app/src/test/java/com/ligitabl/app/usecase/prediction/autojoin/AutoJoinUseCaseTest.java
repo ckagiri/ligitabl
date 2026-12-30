@@ -36,12 +36,10 @@ import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.outbox.OutboxEvent;
-import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.OutboxRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonRepo;
@@ -59,9 +57,6 @@ class AutoJoinUseCaseTest {
 
     @Mock
     UserRepo userRepo;
-
-    @Mock
-    ContestRepo contestRepo;
 
     @Mock
     RoundRepo roundRepo;
@@ -84,19 +79,11 @@ class AutoJoinUseCaseTest {
 
     private final UUID seasonId = UUID.randomUUID();
     private final UUID roundId = UUID.randomUUID();
-    private final Contest mainContest = Contest.builder().id(UUID.randomUUID()).build();
 
     @BeforeEach
     void setup() {
         useCase = new AutoJoinUseCase(
-                seasonRepo,
-                userRepo,
-                contestRepo,
-                roundRepo,
-                ensureRegisteredUseCase,
-                outboxRepo,
-                new ObjectMapper(),
-                noSavepoint);
+                seasonRepo, userRepo, roundRepo, ensureRegisteredUseCase, outboxRepo, new ObjectMapper(), noSavepoint);
     }
 
     private static Either<RegistrationError, Registration> registered() {
@@ -107,7 +94,7 @@ class AutoJoinUseCaseTest {
     private Season season(OffsetDateTime preSeasonOpensAt) {
         return Season.builder()
                 .id(seasonId)
-                .mainContestId(mainContest.getId())
+                .mainContestId(UUID.randomUUID())
                 .currentRoundId(roundId)
                 .maxRounds(MAX_ROUNDS)
                 .preSeasonOpensAt(preSeasonOpensAt)
@@ -116,7 +103,6 @@ class AutoJoinUseCaseTest {
 
     private void givenSeason(Season season) {
         when(seasonRepo.findById(seasonId)).thenReturn(Optional.of(season));
-        when(contestRepo.findById(mainContest.getId())).thenReturn(Optional.of(mainContest));
     }
 
     // --- ROUND_LOCKED -------------------------------------------------------------
@@ -151,7 +137,7 @@ class AutoJoinUseCaseTest {
         UUID user1 = UUID.randomUUID();
         UUID user2 = UUID.randomUUID();
         givenUnjoined(user1, user2);
-        var command = new JoinLockedRoundCommand(season, mainContest, 2);
+        var command = new JoinLockedRoundCommand(season, 2);
         when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
                 .thenReturn(registered());
 
@@ -171,7 +157,7 @@ class AutoJoinUseCaseTest {
 
         useCase.execute(roundLocked());
 
-        verify(ensureRegisteredUseCase).execute(user, new JoinLockedRoundCommand(season, mainContest, MAX_ROUNDS));
+        verify(ensureRegisteredUseCase).execute(user, new JoinLockedRoundCommand(season, MAX_ROUNDS));
     }
 
     @Test
@@ -243,7 +229,7 @@ class AutoJoinUseCaseTest {
         UUID laterUser = UUID.randomUUID();
         givenUnjoined(firstUser, laterUser);
         when(ensureRegisteredUseCase.execute(any(), any(JoinLockedRoundCommand.class)))
-                .thenReturn(Either.left(new RegistrationError.Completed()));
+                .thenReturn(Either.left(new RegistrationError.SeasonInSetupMode()));
 
         useCase.execute(roundLocked());
 
@@ -255,17 +241,6 @@ class AutoJoinUseCaseTest {
     void roundLockedSkipsTheBatch_whenTheCurrentRoundIsMissing() {
         givenSeason(activeSeason());
         when(roundRepo.findById(roundId)).thenReturn(Optional.empty());
-        givenUnjoined(UUID.randomUUID());
-
-        useCase.execute(roundLocked());
-
-        verify(ensureRegisteredUseCase, never()).execute(any(), any(JoinLockedRoundCommand.class));
-    }
-
-    @Test
-    void roundLockedSkipsTheBatch_whenTheMainContestIsMissing() {
-        givenLockedRound(1);
-        when(contestRepo.findById(mainContest.getId())).thenReturn(Optional.empty());
         givenUnjoined(UUID.randomUUID());
 
         useCase.execute(roundLocked());
@@ -310,7 +285,7 @@ class AutoJoinUseCaseTest {
         UUID user1 = UUID.randomUUID();
         UUID user2 = UUID.randomUUID();
         givenEligible(user1, user2);
-        var command = new RegisterDefaultTableCommand(season, mainContest);
+        var command = new RegisterDefaultTableCommand(season);
         when(ensureRegisteredUseCase.execute(any(), any(RegisterDefaultTableCommand.class)))
                 .thenReturn(registered());
 
@@ -343,7 +318,6 @@ class AutoJoinUseCaseTest {
 
         useCase.execute(seasonInPlay());
 
-        verify(contestRepo, never()).findById(any());
         assertThat(savedEvents()).singleElement().satisfies(e -> {
             assertThat(e.getIdempotencyKey()).isEqualTo("season-welcome-fanout:" + seasonId);
             assertThat(e.getEventType()).isEqualTo(OutboxEventTypes.SEASON_WELCOME_FANOUT);
@@ -408,18 +382,6 @@ class AutoJoinUseCaseTest {
 
         verify(ensureRegisteredUseCase, never()).execute(eq(laterUser), any(RegisterDefaultTableCommand.class));
         assertThat(savedEvents()).isEmpty();
-    }
-
-    @Test
-    void seasonInPlayMissingMainContest_skipsBatchButStillWelcomes() throws Exception {
-        givenInPlaySeason();
-        when(contestRepo.findById(mainContest.getId())).thenReturn(Optional.empty());
-        givenEligible(UUID.randomUUID());
-
-        useCase.execute(seasonInPlay());
-
-        verify(ensureRegisteredUseCase, never()).execute(any(), any(RegisterDefaultTableCommand.class));
-        assertThat(savedEvents()).hasSize(1);
     }
 
     @Test
