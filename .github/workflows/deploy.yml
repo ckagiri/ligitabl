@@ -11,6 +11,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/season-phase-rules
   workflow_dispatch:
 
 env:

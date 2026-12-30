@@ -1,0 +1,46 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261229_1_round_result_last_swap
+      author: system
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: t_round_result
+            schemaName: public
+        - not:
+            - columnExists:
+                tableName: t_round_result
+                schemaName: public
+                columnName: c_last_swap_at
+      changes:
+        - addColumn:
+            tableName: t_round_result
+            schemaName: public
+            columns:
+              - column:
+                  name: c_last_swap_at
+                  type: timestamp with time zone
+                  remarks: >-
+                    When the player last swapped, as of this round being finalized. Null if they
+                    never had. Breaks leaderboard ties.
+
+        # The last swap made in or before the round. Swap timestamps are epoch seconds; the app also
+        # reads ISO-8601, so this does too.
+        - sql:
+            dbms: postgresql
+            splitStatements: false
+            sql: |
+              UPDATE public.t_round_result rr
+              SET c_last_swap_at = (
+                SELECT max(CASE jsonb_typeof(swapped.at)
+                             WHEN 'number' THEN to_timestamp((swapped.at #>> '{}')::double precision)
+                             WHEN 'string' THEN (swapped.at #>> '{}')::timestamptz
+                           END)
+                FROM jsonb_path_query(
+                       sp.c_swaps,
+                       '$[*] ? (@.round <= $position).changes[*].timestamp',
+                       jsonb_build_object('position', rs.c_round_position)) AS swapped(at)
+              )
+              FROM public.t_round_submission rs
+              JOIN public.t_season_prediction sp ON sp.pk_id = rs.fk_season_prediction_id
+              WHERE rs.pk_id = rr.fk_round_submission_id;

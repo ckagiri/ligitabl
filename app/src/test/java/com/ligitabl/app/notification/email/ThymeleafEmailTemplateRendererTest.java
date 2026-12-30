@@ -206,22 +206,23 @@ class ThymeleafEmailTemplateRendererTest {
     }
 
     @Test
-    void seasonWelcomeStatesTheSwapAllowanceAndTheDeadline() {
+    void seasonWelcomeSaysWhatCanStillChangeAndTheDeadline() {
         var result = renderer.render(EmailCommand.EmailType.SEASON_WELCOME, seasonWelcomeData());
 
         assertThat(result.isRight()).isTrue();
         EmailContent content = result.get();
 
-        assertThat(content.subject()).isEqualTo("The season's underway — you have 5 swaps");
+        assertThat(content.subject()).isEqualTo("The season's underway — make your table your own");
         assertThat(content.htmlBody())
-                .as("the allowance, matching CreatePredictionUseCase.MAX_INITIAL_SWAPS")
-                .contains("5 swaps");
+                .as("true whether or not they have used their setup")
+                .contains("one-time setup")
+                .contains("1 or 2 opening swaps");
         assertThat(content.htmlBody())
                 .as("names the deadline concretely; EnqueueSeasonInPlayUseCase guarantees round 1 is open")
                 .contains("Gameweek 1 is still open")
                 .contains("Once Gameweek 1 locks");
         assertThat(content.htmlBody())
-                .as("What-If is how a new joiner reasons about spending the swaps, so it is linked")
+                .as("What-If is how a new joiner reasons about what to change, so it is linked")
                 .contains("What-If")
                 .contains("http://x/my-table/what-if");
         assertThat(content.htmlBody())

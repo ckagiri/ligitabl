@@ -204,7 +204,7 @@ class EnqueueSegmentResultsEmailsUseCaseTest {
 
     private static LeaderboardEntry entry(TestUser user, int position, int totalScore) {
         return new LeaderboardEntry(
-                position, user.publicId, user.user.getDisplayName(), totalScore, 0, 0, 0, 0, 1, 0, true, false);
+                position, user.publicId, user.user.getDisplayName(), totalScore, 0, 0, 0, 0, null, 1, 0, true, false);
     }
 
     /** Wires the board for one segment's exact window, so a wrong window returns nothing. */

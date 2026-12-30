@@ -114,24 +114,24 @@ class SeasonInPlayChainIT extends AbstractPostgresIT {
             assertThat(stored("season-in-play:shape").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
 
             // The shape is the entire premise: asserting only that "a row exists" would pass for
-            // the NewJoin shape too, which silently costs the user most of their swap allowance.
+            // a mid-season join too, which would leave the user unscored in the first round.
             assertThat(jdbc.queryForObject(
                             "SELECT c_at_round_number FROM t_season_prediction WHERE fk_user_id = ?",
                             Integer.class,
                             user))
-                    .as("round 0, so the user keeps the full merge allowance")
+                    .as("round 0, so the user is scored from the first round")
                     .isZero();
             assertThat(jdbc.queryForObject(
-                            "SELECT c_initial_rankings IS NOT NULL FROM t_season_prediction WHERE fk_user_id = ?",
+                            "SELECT c_setup_available FROM t_season_prediction WHERE fk_user_id = ?",
                             Boolean.class,
                             user))
-                    .as("the permanent marker; without it the later merge reports corrupt")
+                    .as("they can still build their own table")
                     .isTrue();
             assertThat(jdbc.queryForObject(
                             "SELECT c_last_swap_at IS NULL FROM t_season_prediction WHERE fk_user_id = ?",
                             Boolean.class,
                             user))
-                    .as("no swaps used, so the first-swap bonus survives")
+                    .as("they have made no swap")
                     .isTrue();
             assertThat(jdbc.queryForObject(
                             "SELECT c_joined_at_round FROM t_entry WHERE fk_user_id = ?", Integer.class, user))

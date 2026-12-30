@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A first season prediction: 1-5 swaps applied to the season's initial rankings.
+ * The one-time setup: any number of swaps, or none, applied to the user's current table.
  *
  * <p>Example JSON: {@code { "swaps": [{"teamACode": "MCI", "teamBCode": "ARS"}] }}</p>
  */

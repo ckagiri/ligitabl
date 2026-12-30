@@ -54,7 +54,9 @@ All scoring columns are derived from `t_round_result` joined through `t_round_su
 - `round_score`: sum of scores in the final round of the span
 - `max_score`: max `c_score` in the span
 - `total_zeroes`: sum of `c_zeroes_count` in the span
-- `total_swaps`: sum of `c_swap_count` in the span
+- `total_swaps`: sum of `c_swap_count` in the span. Reported by the REST endpoint, never ranked on
+- `last_swap_at`: latest `c_last_swap_at` in the span. Null for users who had never swapped, or have no scored round
+- `predicted_at`: when the prediction was created. It never changes, so it is read directly
 
 `coalesce(..., 0)` is used to ensure non-null numeric values.
 
@@ -75,10 +77,19 @@ Positions are determined by a `row_number()` window function ordered by:
 1. `total_score` descending — overall points accumulated
 2. `total_zeroes` descending — perfect round predictions (nailed entire rounds)
 3. `max_score` descending — highest single-round peak
-4. `total_swaps` ascending — swaps are encouraged as a strategic tool, so this is only a late tiebreaker
-5. `public_id` ascending — deterministic ordering
+4. `last_swap_at` descending, nulls last — the player who swapped most recently, to encourage swapping. Users who have never swapped come after those who have
+5. `predicted_at` descending, nulls last — between users who have never swapped, the latest to join
+6. `public_id` ascending — deterministic ordering
 
-This ordering is used consistently for both page results and user lookups.
+Users with a scored round come before those without. `position()` holds this ordering for page results, user lookups and previous positions.
+
+### Last swap
+
+`t_round_result.c_last_swap_at` is copied from `SeasonPrediction.latestSwapAt()` when a round is first finalized.
+
+- It is a copy so that a later swap can't reorder a past round or phase. The "Last swap" column therefore lags a new swap until the next round is finalized.
+- Recomputing a round keeps the original value, because the user may have swapped since.
+- `latestSwapAt()` also reads the swap history, because older pre-season registrations recorded their swaps there and left `lastSwapAt` null.
 
 ## Pagination mechanics
 

@@ -6,6 +6,7 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.assertions.LocatorAssertions.ContainsTextOptions;
+import com.microsoft.playwright.options.AriaRole;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,18 +37,49 @@ public class ActionsFooter {
         assertThat(page.getByTestId("submit-prediction")).hasCount(0);
     }
 
-    public void submitAndAwaitPage(String path) {
-        submit().click();
+    /** Submits, checks the server accepted it, then waits for the reload the page does itself. */
+    public void submitAndAwaitReload() {
+        awaitSaved(() -> submit().click());
+    }
+
+    /** Saves the one-time setup, which asks first. */
+    public void saveSetupAndAwaitReload() {
+        awaitSaved(this::saveSetup);
+    }
+
+    /** For a player on the way to another page, which the page opens instead of reloading. */
+    public void saveSetupAndAwaitPage(String path) {
+        saveSetup();
         page.waitForURL("**" + path);
     }
 
-    /** Submits, checks the server accepted it, then waits for the reload the page does itself. */
-    public void submitAndAwaitReload() {
+    private void saveSetup() {
+        submit().click();
+        assertThat(confirmation()).isVisible();
+        confirmation()
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save Setup"))
+                .click();
+    }
+
+    /** Presses submit, then backs out of saving the setup. */
+    public void backOutOfSavingSetup() {
+        submit().click();
+        confirmation()
+                .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Keep Editing"))
+                .click();
+        assertThat(confirmation()).isHidden();
+    }
+
+    private Locator confirmation() {
+        return page.getByTestId("confirm-setup");
+    }
+
+    private void awaitSaved(Runnable save) {
         page.evaluate("() => { window.beforeSubmit = true; }");
         Response response = page.waitForResponse(
                 candidate -> candidate.url().contains("/seasonprediction")
                         && "POST".equals(candidate.request().method()),
-                () -> submit().click());
+                save);
         if (!response.ok()) {
             throw new AssertionError("Submit refused with " + response.status() + ": " + errorText());
         }

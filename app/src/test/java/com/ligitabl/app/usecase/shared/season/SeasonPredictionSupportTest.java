@@ -120,14 +120,14 @@ class SeasonPredictionSupportTest {
     }
 
     @Test
-    void preSeasonWithInitialRankings_visible() {
+    void preSeasonRegistration_sharesTheCurrentTable() {
         Season season = preSeasonSeason();
         SeasonPrediction prediction = SeasonPrediction.builder()
                 .id(UUID.randomUUID())
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
-                .initialRankings(List.of(TeamRank.of("ARS", 1)))
+                .initialRankings(null)
                 .atRoundNumber(0)
                 .build();
         Round round = Round.builder().id(roundId).seasonId(seasonId).position(1).build();
@@ -140,6 +140,7 @@ class SeasonPredictionSupportTest {
 
         assertThat(data.visible()).isTrue();
         assertThat(data.shareUrl()).isEqualTo("https://ligipredictor.com/u/T2ADsSc8hQ/2526/gw/1");
+        assertThat(data.shareText()).contains("1 ARS");
     }
 
     private Season inPlaySeason() {

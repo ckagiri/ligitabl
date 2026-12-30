@@ -19,6 +19,7 @@ import com.ligitabl.app.auth.security.WebUserDetails;
 import com.ligitabl.app.usecase.account.googlelink.LinkGoogleError;
 import com.ligitabl.app.usecase.account.googlelink.LinkGoogleUseCase;
 import com.ligitabl.app.usecase.auth.recordlogin.RecordLoginUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterOnSignIn;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.repo.UserRepo;
 
@@ -43,6 +44,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
     private final UserRepo userRepo;
     private final LinkGoogleUseCase linkGoogleUseCase;
     private final RecordLoginUseCase recordLoginUseCase;
+    private final RegisterOnSignIn registerOnSignIn;
     private final CustomOAuth2UserService customOAuth2UserService;
     // Always-remember variant (no checkbox exists in the redirect flow); resolved by bean name.
     private final RememberMeServices oauth2RememberMeServices;
@@ -123,6 +125,7 @@ public class OAuth2AuthenticationSuccessHandler extends SimpleUrlAuthenticationS
                 : customOAuth2UserService.findOrCreateUser(oauth2Attributes(authentication));
 
         recordLoginUseCase.execute(user.getId());
+        registerOnSignIn.execute(user.getId());
 
         Authentication webAuthentication = establishSessionAuthentication(user, request.getSession(true));
         oauth2RememberMeServices.loginSuccess(request, response, webAuthentication);

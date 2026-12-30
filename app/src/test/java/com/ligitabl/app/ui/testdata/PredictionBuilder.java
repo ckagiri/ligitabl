@@ -3,7 +3,6 @@ package com.ligitabl.app.ui.testdata;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
@@ -13,7 +12,6 @@ import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.TeamRank;
-import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -48,6 +46,7 @@ public class PredictionBuilder {
     private boolean openingWindowOpen;
     private boolean nextRoundTarget;
     private boolean preSeasonRegistration;
+    private boolean setupAvailable;
 
     public PredictionBuilder with(User owner) {
         return setUser(owner);
@@ -76,9 +75,19 @@ public class PredictionBuilder {
         return setNextRoundTarget(true);
     }
 
-    /** Registered in pre-season without swapping, and hasn't confirmed the table since. */
+    /** Registered in pre-season and hasn't used the one-time setup yet. */
     public PredictionBuilder withPreSeasonRegistration() {
+        return setPreSeasonRegistration(true).setSetupAvailable(true);
+    }
+
+    /** Registered in pre-season and saved their setup then, a day ago unless {@link #withLastSwapAgo}. */
+    public PredictionBuilder withPreSeasonSetup() {
         return setPreSeasonRegistration(true);
+    }
+
+    /** Signed in but hasn't used the one-time setup yet. */
+    public PredictionBuilder withSetupAvailable() {
+        return setSetupAvailable(true);
     }
 
     public PredictionBuilder withRankings(String... codesInOrder) {
@@ -89,7 +98,7 @@ public class PredictionBuilder {
         int currentRound = roundRepo.findPosition(season.getCurrentRoundId());
         int playingRound = playingRound(currentRound);
         int joined = joinRound != null ? joinRound : playingRound;
-        Duration swappedAgo = lastSwapAgo == null && openingWindowOpen ? Duration.ofDays(3) : lastSwapAgo;
+        Duration swappedAgo = lastSwapAgo != null ? lastSwapAgo : impliedLastSwapAgo();
         Instant swappedAt = lastSwapAt != null || swappedAgo == null
                 ? lastSwapAt
                 : clock.instant().minus(swappedAgo);
@@ -105,13 +114,20 @@ public class PredictionBuilder {
         return predictionRepo.save(SeasonPrediction.builder()
                 .userId(user.getId())
                 .seasonId(season.getId())
-                .initialRankings(preSeasonRegistration ? currentRankings : null)
+                .initialRankings(preSeasonRegistration && !setupAvailable ? currentRankings : null)
                 .currentRankings(currentRankings)
-                .swaps(new ArrayList<>(List.of(new RoundSwap(atRound, new ArrayList<>()))))
                 .atRoundNumber(atRound)
                 .openingCommittedRound(openingCommittedRound != null ? openingCommittedRound : lastActiveRound)
                 .lastSwapAt(swappedAt)
+                .setupAvailable(setupAvailable)
                 .build());
+    }
+
+    private Duration impliedLastSwapAgo() {
+        if (preSeasonRegistration && !setupAvailable) {
+            return Duration.ofDays(1);
+        }
+        return openingWindowOpen ? Duration.ofDays(3) : null;
     }
 
     private int playingRound(int currentRound) {

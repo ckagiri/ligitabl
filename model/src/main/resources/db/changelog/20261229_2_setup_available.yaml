@@ -1,0 +1,28 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261229_2_setup_available
+      author: system
+      preConditions:
+        - onFail: MARK_RAN
+        - tableExists:
+            tableName: t_season_prediction
+            schemaName: public
+        - not:
+            - columnExists:
+                tableName: t_season_prediction
+                schemaName: public
+                columnName: c_setup_available
+      changes:
+        - addColumn:
+            tableName: t_season_prediction
+            schemaName: public
+            columns:
+              - column:
+                  name: c_setup_available
+                  type: boolean
+                  defaultValueBoolean: false
+                  remarks: >-
+                    True until the player submits their one-time setup. False for rows created
+                    before setups existed.
+                  constraints:
+                    nullable: false

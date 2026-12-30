@@ -83,13 +83,9 @@ public class SeasonPredictionSupport {
         }
         SeasonPrediction prediction = predictionOpt.get();
 
-        List<TeamRank> rankings;
+        List<TeamRank> rankings = prediction.getCurrentRankings();
         Instant now = clock.instant();
-        if (season.isPreSeason(now) && prediction.getInitialRankings() != null) {
-            rankings = prediction.getInitialRankings();
-        } else if (season.isInPlay(now) && prediction.getCurrentRankings() != null) {
-            rankings = prediction.getCurrentRankings();
-        } else {
+        if (rankings == null || !(season.isPreSeason(now) || season.isInPlay(now))) {
             return ShareData.hidden();
         }
 

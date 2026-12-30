@@ -1,8 +1,11 @@
 <!--/* Access Mode & Status Banners Fragment */-->
 <!--/* Parameters:
      isGuest: Boolean - user is a guest
-     canCreateEntry: Boolean - user can create initial entry
-     swapStatus: SwapStatusDTO (never null; SwapStatusDTO.none() when no cooldown applies)
+     editMode: String - the EditMode name: what can be submitted now
+     canRearrange: Boolean - teams can be moved, whether or not that can be submitted now
+     setupWaiting: Boolean - the one-time setup is unused and its round has locked
+     nextSwapFree: Boolean - has never swapped, so there is no cooldown to wait for
+     cooldownRemaining: String (null unless the cooldown is what stops a swap) - e.g. '23h'
      isCurrentRound: Boolean - viewing current round
      roundState: String - 'open', 'locked', 'completed', or 'finalized'
      totalScore: Integer (can be null) - score for finalized rounds
@@ -10,21 +13,16 @@
      hasRoundResult: Boolean - whether round has been scored
      currentRound: Integer - current round position
      lastRound: Integer - last round position
-     atRoundNumber: Integer (can be null) - prediction activation round
+     joinedAtRound: Integer (null without an entry) - first round they are scored in
      seasonCompleted: Boolean - whether season is completed
-     canSwap: Boolean - whether user can swap (cooldown check)
-     isRoundOpenForPrediction: Boolean - roundState == 'open', or predicting ahead of a future round
-     isFutureRoundPrediction: Boolean - atRoundNumber is set and ahead of currentRound
+     isFutureRoundPrediction: Boolean - their table plays from the round after currentRound
      isLastRound: Boolean - currentRound == lastRound
      notLastRound: Boolean - currentRound != lastRound
      isCurrentRoundLast: Boolean - isCurrentRound && isLastRound
      isRoundLockedOrBeyond: Boolean - roundState in {locked, completed, finalized} (started, finished, or just finalized — not yet advanced)
-     isPreSeasonRegistration: Boolean - unmerged pre-season "easter egg" registration (atRoundNumber == 0), treated like an initial prediction
-     isInitialPredictionEditable: Boolean - canCreateEntry, gated by setup mode/season active/round open
-     seasonEditingAllowed: Boolean - !seasonInSetupMode && seasonAllowsUpdate
 */-->
 <div x-cloak
-  th:fragment="banners(isGuest, canCreateEntry, swapStatus, isCurrentRound, roundState, totalScore, viewingRound, hasRoundResult, currentRound, lastRound, atRoundNumber, seasonCompleted, canSwap, isRoundOpenForPrediction, isFutureRoundPrediction, isLastRound, notLastRound, isCurrentRoundLast, isRoundLockedOrBeyond, isPreSeasonRegistration, isInitialPredictionEditable, seasonEditingAllowed)"
+  th:fragment="banners(isGuest, editMode, canRearrange, setupWaiting, nextSwapFree, cooldownRemaining, isCurrentRound, roundState, totalScore, viewingRound, hasRoundResult, currentRound, lastRound, joinedAtRound, seasonCompleted, isFutureRoundPrediction, isLastRound, notLastRound, isCurrentRoundLast, isRoundLockedOrBeyond)"
   class="mb-4 sm:mb-6 space-y-3">
   <!--/* Guest Banner */-->
   <div th:if="${isGuest}" data-testid="banner-guest" class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
@@ -41,21 +39,22 @@
 
         <th:block th:if="${isCurrentRound && roundState == 'open'}">
           <p class="text-sm text-yellow-700 mt-1">
-            Tap teams to swap and build your prediction — up to 5 swaps.
+            Tap teams to swap them and arrange the table however you like.
           </p>
           <p class="text-sm text-yellow-700 mt-2">
             <a th:href="@{/auth/register}" class="underline font-medium hover:text-yellow-900">Sign up</a>
-            to save and join the competition.
+            to save it. Your first save is a free, unlimited setup.
           </p>
         </th:block>
 
         <th:block th:if="${isCurrentRound && isRoundLockedOrBeyond && notLastRound}">
           <p class="text-sm text-yellow-700 mt-1">
-            <strong>👋 Matches In Progress</strong> - Tap teams to swap and build your prediction — up to 5 swaps.
+            <strong>👋 Matches In Progress</strong> - Tap teams to swap them and arrange the table however you
+            like, ready for the next gameweek.
           </p>
           <p class="text-sm text-yellow-700 mt-2">
             <a th:href="@{/auth/register}" class="underline font-medium hover:text-yellow-900">Sign up</a>
-            to save and join the competition.
+            to save it. Your first save is a free, unlimited setup.
           </p>
         </th:block>
 
@@ -83,9 +82,9 @@
     </div>
   </div>
 
-  <!--/* Can Create Entry Banner (pre-season registration is an easter egg) */-->
-  <div th:if="${(canCreateEntry || isPreSeasonRegistration) && roundState != 'locked' && seasonEditingAllowed}"
-    data-testid="banner-create-entry"
+  <!--/* One-Time Setup Banner. The locked banner has its own wording for the setup. */-->
+  <div th:if="${editMode == 'SETUP' && roundState != 'locked'}"
+    data-testid="banner-setup"
     x-data="{ imported: false }"
     x-init="imported = localStorage.getItem('ligitabl.guestPrediction') !== null"
     @guest-storage-cleared.window="imported = false" class="bg-green-50 border border-green-200 rounded-lg p-4">
@@ -97,18 +96,18 @@
       </svg>
       <div>
         <p class="text-sm font-medium text-green-800">
-          <span x-show="imported">Your Guest Prediction Imported!</span>
-          <span x-show="!imported">Ready to Predict!</span>
+          ✨ One-Time Setup
         </p>
-        <span class="text-sm text-green-700 mt-1">
-          <th:block th:replace="~{fragments/predict-cta :: copy(${isPreSeasonRegistration})}"></th:block>
-          </p>
+        <p class="text-sm text-green-700 mt-1">
+          <th:block th:replace="~{fragments/setup-copy :: joined(${joinedAtRound}, ${currentRound})}"></th:block>
+          <th:block th:replace="~{fragments/setup-copy :: copy}"></th:block>
+        </p>
       </div>
     </div>
   </div>
 
-  <!--/* First Swap Bonus Banner (after initial submission) */-->
-  <div th:if="${swapStatus.firstSwapBonus && seasonEditingAllowed}"
+  <!--/* Free Next Swap Banner: joined before the setup existed, and never swapped */-->
+  <div th:if="${nextSwapFree}"
     data-testid="banner-next-swap"
     class="bg-green-50 border border-green-200 rounded-lg p-4">
     <div class="flex items-start">
@@ -135,8 +134,8 @@
     </div>
   </div>
 
-  <!--/* Round Opening Swaps Banner (each round, after first swap bonus is spent) */-->
-  <div th:if="${swapStatus.openingRoundAvailable && seasonEditingAllowed}"
+  <!--/* Round Opening Swaps Banner */-->
+  <div th:if="${editMode == 'OPENING'}"
     data-testid="banner-opening-swap"
     class="bg-amber-50 border border-amber-200 rounded-lg p-4">
     <div class="flex items-start">
@@ -160,11 +159,7 @@
     Cooldown Expired Banner. The same actionable moment as the opening-round card above, so the
     same weight. The complement of the other swap-availability banners, so only one shows.
   */-->
-  <div th:if="${!isGuest && !canCreateEntry && canSwap
-                 && isCurrentRound && isRoundOpenForPrediction
-                 && !swapStatus.firstSwapBonus
-                 && !swapStatus.openingRoundAvailable
-                 && seasonEditingAllowed}"
+  <div th:if="${editMode == 'REGULAR' && !nextSwapFree}"
     data-testid="banner-swap-available"
     class="bg-green-50 border border-green-200 rounded-lg p-4">
     <div class="flex items-start">
@@ -184,21 +179,22 @@
     </div>
   </div>
 
-  <!--/* Locked State Banner (locked only) - NOT for guests, NOT for first swap bonus */-->
+  <!--/* Locked State Banner (locked only) - NOT for guests, NOT for a free next swap */-->
   <div
-    th:if="${!isGuest && isCurrentRound && roundState == 'locked' && !swapStatus.firstSwapBonus}"
+    th:if="${!isGuest && isCurrentRound && roundState == 'locked' && !nextSwapFree}"
     data-testid="banner-locked"
     th:with="lockedVariant=${isLastRound ? 'seasonCompleting'
-               : (isInitialPredictionEditable ? 'initialPrediction'
-               : ((isFutureRoundPrediction and seasonEditingAllowed) ? 'futureRoundSwap' : 'locked'))}"
+               : (editMode == 'SETUP' ? 'setup'
+               : (setupWaiting ? 'setupWaiting'
+               : ((isFutureRoundPrediction and canRearrange) ? 'futureRoundSwap' : 'locked')))}"
     th:attr="data-variant=${lockedVariant}"
-    th:classappend="${lockedVariant == 'initialPrediction' || lockedVariant == 'futureRoundSwap' ? 'bg-blue-50 border-blue-200' : 'bg-yellow-50 border-yellow-200'}"
+    th:classappend="${lockedVariant == 'setup' || lockedVariant == 'futureRoundSwap' ? 'bg-blue-50 border-blue-200' : 'bg-yellow-50 border-yellow-200'}"
     class="border rounded-lg p-4" x-data="{ imported: false }"
     x-init="imported = localStorage.getItem('ligitabl.guestPrediction') !== null"
     @guest-storage-cleared.window="imported = false">
     <div class="flex items-start">
       <svg
-        th:classappend="${lockedVariant == 'initialPrediction' || lockedVariant == 'futureRoundSwap' ? 'text-blue-600' : 'text-yellow-600'}"
+        th:classappend="${lockedVariant == 'setup' || lockedVariant == 'futureRoundSwap' ? 'text-blue-600' : 'text-yellow-600'}"
         class="h-5 w-5 mt-0.5 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
         <path fill-rule="evenodd"
           d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
@@ -216,16 +212,23 @@
           </p>
         </th:block>
 
-        <!--/* Initial Prediction (user can still predict) */-->
-        <th:block th:case="'initialPrediction'">
+        <!--/* Playing from the next round, setup unused: it can be saved now */-->
+        <th:block th:case="'setup'">
           <p class="text-sm font-medium text-blue-800">
             👋 Matches In Progress
           </p>
           <p class="text-sm text-blue-700 mt-1">
-            <span x-show="imported">We've loaded your guest prediction - review it and submit to join the
-              competition.</span>
-            <span x-show="!imported">Your table's ready — submit as-is to join, or make up to 5 swaps.
-              <span class="block mt-1">It'll be scored from next round, carrying forward each week.</span></span>
+            <th:block th:replace="~{fragments/setup-copy :: copy}"></th:block>
+            <span class="block mt-1">It's scored from Gameweek <span th:text="${currentRound + 1}">10</span>.</span>
+          </p>
+        </th:block>
+
+        <!--/* Playing this round, setup unused: it waits for the next one */-->
+        <th:block th:case="'setupWaiting'">
+          <p class="text-sm font-medium text-yellow-800">🔒 Round Locked</p>
+          <p class="text-sm text-yellow-700 mt-1">
+            Matches are in progress. Your one-time setup unlocks when Gameweek
+            <span th:text="${currentRound + 1}">10</span> opens.
           </p>
         </th:block>
 
@@ -263,19 +266,19 @@
           clip-rule="evenodd" />
       </svg>
       <div>
-        <th:block th:if="${!isInitialPredictionEditable}">
-          <p class="text-sm font-medium text-yellow-800">⏳ Scoring</p>
-          <p class="text-sm text-yellow-700 mt-1">
+        <p class="text-sm font-medium text-yellow-800">⏳ Scoring</p>
+        <p class="text-sm text-yellow-700 mt-1">
+          <th:block th:if="${editMode == 'SETUP'}">
+            This gameweek is being scored. Your table plays from the next one.
+          </th:block>
+          <th:block th:unless="${editMode == 'SETUP'}">
             Scoring predictions. Points will be available shortly.
-          </p>
-        </th:block>
-        <th:block th:if="${isInitialPredictionEditable && notLastRound}">
-          <p class="text-sm font-medium text-yellow-800">⏳ Scoring predictions</p>
-          <p class="text-sm text-yellow-700 mt-1">
-            Your table's ready for next round — leave it as-is, or make up to 5 swaps.
-            <span class="block mt-1">It carries forward each gameweek.</span>
-          </p>
-        </th:block>
+            <span th:if="${setupWaiting}" class="block mt-1">
+              Your one-time setup unlocks when Gameweek
+              <span th:text="${currentRound + 1}">10</span> opens.
+            </span>
+          </th:block>
+        </p>
       </div>
     </div>
   </div>
@@ -310,23 +313,14 @@
     </div>
   </div>
 
-  <!--/*
-    Status Indicator, cooldown-active only: every "you can swap now" state has its own card above.
-    !openingRoundAvailable matters: in the opening window canSwap can be false while the table is
-    interactive.
-  */-->
-  <div
-    th:if="${!isGuest && !canCreateEntry && !swapStatus.firstSwapBonus && seasonEditingAllowed}"
-    class="inline-flex items-center gap-2 text-sm">
+  <!--/* Status Indicator, cooldown-active only: every "you can swap now" state has its own card above. */-->
+  <div th:if="${cooldownRemaining != null}" class="inline-flex items-center gap-2 text-sm">
     <span
-      th:if="${isCurrentRound && !canSwap && isRoundOpenForPrediction
-                && !swapStatus.openingRoundAvailable}"
       data-testid="status-cooldown"
       class="flex items-center gap-1.5 text-yellow-600 font-medium">
       <span class="w-2 h-2 bg-yellow-600 rounded-full"></span>
       Cooldown active -
-      <span
-        th:text="${#strings.replace(#strings.substringAfter(swapStatus.message, 'Next change in '), '.', '')}">23h</span>
+      <span th:text="${cooldownRemaining}">23h</span>
       remaining
     </span>
   </div>

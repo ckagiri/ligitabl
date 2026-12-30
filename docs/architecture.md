@@ -31,7 +31,7 @@ interfaces.
   - Helpers and DTOs shared by a feature's slices go in `usecase/<feature>/shared/`. Ones shared across features go in `usecase/shared/`.
   - Features may depend on each other in one direction, never in a cycle. When two features need the same type, move it to `usecase/shared/`.
   - Nothing sits directly in `usecase/<feature>/`.
-  - A use case is a `*UseCase` class whose only public methods are `execute` overloads. When one use case has more than one trigger, each gets an `execute` overload with its own input type: `EnqueueSegmentResultsEmailsUseCase` takes a round payload or a season-completed payload, and `CreatePredictionUseCase` takes a user's `CreatePredictionCommand`, a `JoinLockedRoundCommand` or a `RegisterDefaultTableCommand`.
+  - A use case is a `*UseCase` class whose only public methods are `execute` overloads. When one use case has more than one trigger, each gets an `execute` overload with its own input type: `EnqueueSegmentResultsEmailsUseCase` takes a round payload or a season-completed payload, and `EnsureRegisteredUseCase` takes a user signing in, a `JoinLockedRoundCommand` or a `RegisterDefaultTableCommand`.
   - Contract types (commands, queries, results, errors) are top-level files in the slice, never nested in the use case.
 - `rest/<feature>/`: JSON controllers and HTTP-only DTOs.
 - `web/…`: Thymeleaf controllers and view helpers.
@@ -106,4 +106,4 @@ The dependency rules are ArchUnit tests over compiled classes, in test scope. Na
 **Where it's weaker:**
 - **Business rules leak at the edges.** Adapters with repo access are where rules creep in outside `usecase`: a scheduler choosing who to email, a controller checking account state before calling a use case. The build stops an adapter writing, but not deciding something with what it reads.
 - **Rule 2's business-rule half relies on review alone,** and a review-only rule erodes.
-- **Shared helpers are where coupling builds up.** `usecase` has 16 helper classes (`*Support`, `*Service`, `*Helper`, `*Enricher`) beside 91 use cases. `*Support` especially tends to become the place logic goes when nobody wants to write a use case. Prefer a use case or a domain method.
+- **Shared helpers are where coupling builds up.** `usecase` has 16 helper classes (`*Support`, `*Service`, `*Helper`, `*Enricher`) beside 92 use cases. `*Support` especially tends to become the place logic goes when nobody wants to write a use case. Prefer a use case or a domain method.

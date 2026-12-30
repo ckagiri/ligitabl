@@ -11,7 +11,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.ligitabl.app.config.CompetitionDefaults;
-import com.ligitabl.app.usecase.prediction.getuserprediction.PreviewRankingsSupport;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.web.shared.dto.TeamRankDto;
 import com.ligitabl.app.web.shared.season.SeasonPhase;

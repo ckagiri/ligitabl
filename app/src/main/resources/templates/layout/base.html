@@ -1203,13 +1203,18 @@
 
       <!--/* Clear localStorage on login/logout */-->
       <script
-        th:if="${clearTablePrediction} or ${clearPrefs}"
+        th:if="${clearTablePrediction} or ${clearPrefs} or ${clearDrafts}"
         th:inline="javascript"
       >
         (function () {
           const clearPrefs = /*[[${clearPrefs}]]*/ false;
+          const clearDrafts = /*[[${clearDrafts}]]*/ false;
           localStorage.removeItem("ligitabl.guestPrediction");
-          localStorage.removeItem("ligitabl.prediction");
+          if (clearDrafts) {
+            Object.keys(localStorage)
+              .filter((key) => key.startsWith("ligitabl.prediction."))
+              .forEach((key) => localStorage.removeItem(key));
+          }
           if (clearPrefs) {
             localStorage.removeItem("ligitabl.prefs");
           }

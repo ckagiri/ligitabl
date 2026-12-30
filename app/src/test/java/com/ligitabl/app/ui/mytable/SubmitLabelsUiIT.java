@@ -15,21 +15,11 @@ import com.ligitabl.model.domain.league.Season;
 class SubmitLabelsUiIT extends AbstractUiIT {
 
     @Test
-    @DisplayName("not joined: submit to join")
-    void notJoined() {
+    @DisplayName("setup not used yet: save it, with or without swaps")
+    void setupUnused() {
         a.season().withCurrentRound(5).build();
 
-        assertLabels(a.player().build(), "Submit Prediction to Join", "Submit Prediction to Join (1)");
-    }
-
-    @Test
-    @DisplayName("registered in pre-season, now in play: confirm, or update with swaps")
-    void preSeasonRegistration() {
-        Season season = a.season().withCurrentRound(1).build();
-        User player = a.player().build();
-        a.prediction().with(player).with(season).withPreSeasonRegistration().build();
-
-        assertLabels(player, "Confirm Prediction", "Update Prediction (1)");
+        assertLabels(a.player().build(), "Save My Setup", "Save My Setup (1)");
     }
 
     @Test

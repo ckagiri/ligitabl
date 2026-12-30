@@ -28,6 +28,9 @@ public class RoundResult extends AbstractModel<UUID> {
 
     private int swapCount;
 
+    /** {@link SeasonPrediction#latestSwapAt()} when the round was first finalized. Later swaps don't move it. */
+    private Instant lastSwapAt;
+
     @Builder.Default
     private boolean userViewed = false;
 

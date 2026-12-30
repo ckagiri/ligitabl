@@ -102,6 +102,7 @@ class DeleteUserUseCaseTest {
         when(seasonPredictionRepo.countByUserIds(any())).thenReturn(Map.of(userId, 1));
         when(seasonPredictionRepo.existsByUserAndSeason(userId, seasonId)).thenReturn(true);
         when(seasonPredictionRepo.sumSwapCountsByUserIdsAndSeason(any(), any())).thenReturn(Map.of());
+        when(seasonPredictionRepo.findActedUserIds(any(), any())).thenReturn(Set.of());
         when(contestRepo.existsByOwnerId(userId)).thenReturn(false);
     }
 
@@ -162,6 +163,16 @@ class DeleteUserUseCaseTest {
         Object result = useCase.execute(userId, seasonId);
 
         assertThat(result).isInstanceOf(DeleteUserResult.NotEligible.class);
+        verifyNoChildDeletes();
+    }
+
+    @Test
+    void deletesNothing_whenUserChangedTheirTableWithoutARecordedSwap() {
+        when(seasonPredictionRepo.findActedUserIds(any(), any())).thenReturn(Set.of(userId));
+
+        Object result = useCase.execute(userId, seasonId);
+
+        assertThat(result).isEqualTo(new DeleteUserResult.NotEligible(userId, 0, 0, true));
         verifyNoChildDeletes();
     }
 

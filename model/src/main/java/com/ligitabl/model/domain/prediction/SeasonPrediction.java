@@ -4,8 +4,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.ligitabl.model.domain.AbstractModel;
 import com.ligitabl.model.domain.league.RoundStatus;
@@ -32,9 +35,8 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     private UUID seasonId;
 
     /**
-     * Non-null only when this user pre-registered during the off-season window: the rankings
-     * snapshot (after their one-time 0-5 swaps) at the moment of pre-registration. Null means
-     * this prediction was created through the normal in-season join flow.
+     * The table this user built before normal in-season swaps, kept for display and never scored.
+     * Null unless one was saved, so readers want {@link #currentRankings}.
      */
     private List<TeamRank> initialRankings;
 
@@ -49,6 +51,9 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     private int openingCommittedRound;
 
     private int atRoundNumber;
+
+    /** True until this user submits their one-time setup. False on rows created before setups existed. */
+    private boolean setupAvailable;
 
     // Populated by the database (defaults/triggers)
     private OffsetDateTime createDate;
@@ -70,13 +75,25 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         roundSwap.getChanges().add(change);
     }
 
-    /**
-     * True for the one-time pre-season registration row (created via the off-season 0-5 swap
-     * window, before predictions officially open) — mirrors the atRoundNumber==0 convention used
-     * by CreatePredictionUseCase's pre-season registration flow.
-     */
+    /** True for a row registered in pre-season whose owner hasn't saved a table in a round yet. */
     public boolean isPreSeasonRegistration() {
         return atRoundNumber == 0;
+    }
+
+    /**
+     * When the user last swapped, or null if they never have. Breaks leaderboard ties. Not
+     * {@link #getLastSwapAt}, which is null on older rows whose pre-season swaps are only in the
+     * history.
+     */
+    public Instant latestSwapAt() {
+        return Stream.concat(
+                        Stream.ofNullable(lastSwapAt),
+                        swaps.stream()
+                                .flatMap(roundSwap -> roundSwap.getChanges().stream())
+                                .map(SwapChange::timestamp))
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .orElse(null);
     }
 
     /** The round a swap made now applies to: the next one if this user joined it while the current was locked. */
@@ -89,8 +106,8 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         if (status != RoundStatus.OPEN) {
             return new SwapEligibility.RoundNotOpen(status);
         }
-        if (isPreSeasonRegistration()) {
-            return new SwapEligibility.PreSeasonMergeRequired();
+        if (setupAvailable) {
+            return new SwapEligibility.UseSetupFirst();
         }
         if (lastSwapAt == null) {
             return new SwapEligibility.FirstSwapFree();
@@ -109,8 +126,8 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         if (status != RoundStatus.OPEN) {
             return new SwapEligibility.RoundNotOpen(status);
         }
-        if (isPreSeasonRegistration()) {
-            return new SwapEligibility.PreSeasonMergeRequired();
+        if (setupAvailable) {
+            return new SwapEligibility.UseSetupFirst();
         }
         return isOpeningWindowOpen(round)
                 ? new SwapEligibility.OpeningWindowOpen()
@@ -143,25 +160,25 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     }
 
     /**
-     * Turns the pre-season registration into a prediction played from {@code round}. Merging
-     * consumes that round's opening window, as joining does. The first swap stays free only if no
-     * swap was made before or during the merge.
+     * Saves the one-time setup: any number of swaps, applied in order and left out of the history.
+     * It starts the cooldown and uses up {@code round}'s opening window. {@code round} is 0 in
+     * pre-season, which leaves the first gameweek's window open.
      */
-    public void mergePreSeason(int round, List<TeamRank> rankings, List<SwapChange> changes, Instant now) {
-        if (!isPreSeasonRegistration()) {
-            throw new IllegalStateException("Prediction " + getId() + " is not a pre-season registration");
+    public void saveSetup(List<TeamSwap> batch, int round, Instant now) {
+        if (!setupAvailable) {
+            throw new RuleViolationException("Setup already used");
         }
-        boolean hadSwaps = swaps.stream().anyMatch(s -> !s.getChanges().isEmpty());
-        atRoundNumber = round;
-        currentRankings = rankings;
-        changes.forEach(change -> addSwap(round, change));
-        lastSwapAt = hadSwaps || !changes.isEmpty() ? now : null;
+        batch.forEach(teams -> exchange(teams, now));
+        initialRankings = currentRankings;
+        setupAvailable = false;
         openingCommittedRound = round;
+        lastSwapAt = now;
+        atRoundNumber = round;
     }
 
     /**
-     * Join and merge stamp openingCommittedRound with the round they start in, so the window
-     * opens in every later round. Rows predating that column were backfilled to 0: for those,
+     * Joining and the setup stamp openingCommittedRound with the round they start in, so the
+     * window opens in every later round. Rows predating that column were backfilled to 0: for those,
      * already being at this round means the window was used.
      */
     private boolean isOpeningWindowOpen(int round) {

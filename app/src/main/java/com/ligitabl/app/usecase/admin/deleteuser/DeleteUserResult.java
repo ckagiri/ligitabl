@@ -11,7 +11,8 @@ public sealed interface DeleteUserResult
 
     record UserNotFound(UUID userId) implements DeleteUserResult {}
 
-    record NotEligible(UUID userId, int pastSeasonPredictions, int currentSeasonSwaps) implements DeleteUserResult {}
+    record NotEligible(UUID userId, int pastSeasonPredictions, int currentSeasonSwaps, boolean currentSeasonActed)
+            implements DeleteUserResult {}
 
     record OwnsContest(UUID userId) implements DeleteUserResult {}
 }

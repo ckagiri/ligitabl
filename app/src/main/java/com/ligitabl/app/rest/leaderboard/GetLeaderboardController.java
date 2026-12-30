@@ -71,6 +71,7 @@ public class GetLeaderboardController {
                                                 .maxScore(entry.maxScore())
                                                 .totalZeroes(entry.totalZeroes())
                                                 .totalSwaps(entry.totalSwaps())
+                                                .lastSwapAt(entry.lastSwapAt())
                                                 .joinedAtGw(entry.joinedAtGw())
                                                 .movement(entry.movement())
                                                 .build())

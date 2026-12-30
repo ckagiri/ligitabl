@@ -224,19 +224,12 @@ public class GetPublicPredictionUseCase {
 
     private PublicPredictionViewData buildCurrentView(Ctx ctx, SeasonPrediction prediction) {
         Season season = ctx.season();
-        List<TeamRank> predictedRanks;
-        StandingsData standingsData;
+        StandingsData standingsData = prediction.isPreSeasonRegistration()
+                ? StandingsData.fromBaseline(season.getInitialRankings())
+                : fetchStandingsData(season.getId(), ctx.currentRound())
+                        .orElseGet(() -> StandingsData.fromBaseline(season.getInitialRankings()));
 
-        if (prediction.isPreSeasonRegistration()) {
-            predictedRanks = prediction.getInitialRankings();
-            standingsData = StandingsData.fromBaseline(season.getInitialRankings());
-        } else {
-            predictedRanks = prediction.getCurrentRankings();
-            standingsData = fetchStandingsData(season.getId(), ctx.currentRound())
-                    .orElseGet(() -> StandingsData.fromBaseline(season.getInitialRankings()));
-        }
-
-        var sortedRanks = TeamRank.inPositionOrder(predictedRanks);
+        var sortedRanks = TeamRank.inPositionOrder(prediction.getCurrentRankings());
         Map<String, Team> teamsByCode =
                 teamsByCodeFromCodes(sortedRanks.stream().map(r -> r.getCode()).collect(Collectors.toSet()));
 

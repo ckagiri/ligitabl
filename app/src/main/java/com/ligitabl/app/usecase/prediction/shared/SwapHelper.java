@@ -103,7 +103,7 @@ public class SwapHelper {
             case SwapEligibility.Allowed allowed -> Either.right(null);
             case SwapEligibility.RoundNotOpen notOpen -> Either.left(
                     new SwapError.RoundNotOpen(notOpen.status().name()));
-            case SwapEligibility.PreSeasonMergeRequired p -> Either.left(new SwapError.PreSeasonMergeRequired(round));
+            case SwapEligibility.UseSetupFirst s -> Either.left(new SwapError.UseSetupFirst());
             case SwapEligibility.UseOpeningWindowFirst u -> Either.left(new SwapError.UseOpeningWindowFirst(round));
             case SwapEligibility.OpeningAlreadyUsed o -> Either.left(new SwapError.OpeningAlreadyUsed(round));
             case SwapEligibility.CooldownActive cooldown -> Either.left(new SwapError.CooldownActive(
@@ -113,11 +113,13 @@ public class SwapHelper {
     }
 
     public Set<String> resolveValidCodes(Season season, SeasonPrediction prediction) {
-        List<TeamRank> initialRankings =
-                season.getInitialRankings() != null ? season.getInitialRankings() : prediction.getInitialRankings();
-        return initialRankings == null
+        List<TeamRank> rankings = season.getInitialRankings();
+        if (rankings == null && prediction != null) {
+            rankings = prediction.getCurrentRankings();
+        }
+        return rankings == null
                 ? Set.of()
-                : initialRankings.stream().map(TeamRank::getCode).collect(Collectors.toSet());
+                : rankings.stream().map(TeamRank::getCode).collect(Collectors.toSet());
     }
 
     /** Checks the codes are two different teams in the season and the prediction. Swaps only permute positions, so a batch can check every pair up front. */
