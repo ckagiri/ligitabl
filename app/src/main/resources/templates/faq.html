@@ -72,7 +72,7 @@
                     Setting up is
                     <strong class="text-gray-900">unlimited</strong>,
                     but you only do it once. After that it&rsquo;s one swap every
-                    24 hours, plus one or two when a new gameweek opens.
+                    24 hours, plus up to two when a new gameweek opens.
                   </li>
                   <li>
                     This game is about
@@ -445,18 +445,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                When a new gameweek opens you can make one or two swaps in a
-                single update, even if your 24 hours aren&rsquo;t up. You get one
-                go at it per gameweek, and the 24-hour clock starts again
-                afterwards. The gameweek you save your one-time setup in has no
-                opening swaps: the setup takes their place.
-              </p>
+                <p class="mb-3">
+                  When a new gameweek opens you can make up to two swaps in a
+                  single update, once per gameweek. The 24-hour clock starts again
+                  afterwards.
+                </p>
+                <p>
+                  The gameweek you save your one-time setup in has no opening
+                  swaps: the setup takes their place.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -643,7 +647,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                As many as you like, in your one-time setup. After you save it you get one swap every 24 hours until gameweek 1 opens, when you get one or two opening swaps.
+                As many as you like, in your one-time setup. After you save it you get one swap every 24 hours until gameweek 1 opens, when you get up to two opening swaps.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">

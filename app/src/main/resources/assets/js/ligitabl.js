@@ -1093,6 +1093,7 @@ window.Ligitabl.predictionPage = function (el) {
             // Settle any deferred write now: on success _clearStorage runs, and a timer firing
             // after that would write the just-submitted state back.
             this._flushSave();
+            this.errorMessage = null;
             this.isSaving = true;
             const toast = document.getElementById("saving-toast");
             if (toast) toast.classList.remove("hidden");

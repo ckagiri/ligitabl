@@ -203,6 +203,18 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
+    @DisplayName("round locks before they save: the reason stays until they try again")
+    void refusedSaveSaysWhy() {
+        Season season = a.season().withCurrentRound(5).build();
+        MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
+
+        seasonProgress.lockCurrentRound(season);
+
+        myTable.actions().saveSetupExpectingRefusal("Matches are in progress.");
+        myTable.actions().assertSavingAgainClearsTheReason();
+    }
+
+    @Test
     @DisplayName("last round locked: too late to join")
     void tooLateInTheLastRound() {
         a.season().onLastRound(a.round().setPosition(5).locked()).build();

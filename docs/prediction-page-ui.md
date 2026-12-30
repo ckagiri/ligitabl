@@ -81,7 +81,7 @@ Once the setup (or an older player's next-swap bonus) is spent, each new round g
 - `openingCommittedRound == 0` marks rows older than that column. For those, the window is open when `rankingsRound` is not the target round.
 - The window ignores a 24h cooldown still running from the round before.
 
-- Allows **1 or 2 swaps** in a single Update; cooldown starts after.
+- Allows **up to 2 swaps** in a single Update; cooldown starts after.
 - `SeasonPrediction.swapEligibility` enforces ordering: after the setup and any bonus, the opening window must be used before cooldown swaps (`UseOpeningWindowFirst`), otherwise the 24h `CooldownActive` check applies.
 - Submitting commits `openingCommittedRound` to the target round, closing its window.
 
@@ -260,6 +260,8 @@ The shared wording is `copy` in `fragments/setup-copy.html`, which the locked an
 
 The setup can be saved at 0 swaps, as the table stands. Its button opens a confirmation first (`confirm-setup`), because there is only one: "Keep Editing" or "Save Setup".
 
+When a save is refused, the reason shows above the button (`submit-error`). It can't be dismissed: it stays until the next save starts or the page reloads.
+
 **"Start from the GWn standings"** (`start-from-latest`) sits above the table when `latestStandings` is set, and hides while the table already matches it. "undo last" then steps back as far as those standings, and "reset all" returns to the player's own table.
 
 ### 3. Next Swap Bonus Banner (green)
@@ -275,7 +277,7 @@ It doesn't check the round, so a user who has never swapped sees it on a locked 
 
 **Condition:** `editMode == 'OPENING'`
 
-"⚡ Opening Swap Available — Make 1 or 2 swaps and hit Update — cooldown starts after."
+"⚡ Opening Swap Available — Make up to 2 swaps and hit Update — cooldown starts after."
 
 ### 5. Swap Available Banner (green)
 
