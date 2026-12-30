@@ -267,7 +267,7 @@
                     </th>
                     <th
                       scope="col"
-                      title="When this player last swapped. Level on points, zeroes and best gameweek, the later swap ranks higher"
+                      title="When this player last swapped or saved their setup. Level on points, zeroes and best gameweek, the later one ranks higher"
                       class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-24"
                     >
                       Last swap
@@ -389,7 +389,7 @@
                       class="px-3 py-4 whitespace-nowrap text-right text-sm text-gray-500"
                     >
                       <th:block
-                        th:replace="~{fragments/stacked-time :: stackedTime(${entry.lastSwapAt}, ${effectiveToRound})}"
+                        th:replace="~{fragments/stacked-time :: dateOnly(${entry.lastSwapAt}, ${effectiveToRound})}"
                       ></th:block>
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap text-center text-sm">
@@ -500,7 +500,7 @@
                               >Last swap:</span
                             ><span class="text-sm text-gray-700"
                               ><th:block
-                                th:replace="~{fragments/stacked-time :: stackedTime(${userPosition.lastSwapAt}, ${effectiveToRound})}"
+                                th:replace="~{fragments/stacked-time :: dateOnly(${userPosition.lastSwapAt}, ${effectiveToRound})}"
                               ></th:block
                             ></span>
                           </div>
