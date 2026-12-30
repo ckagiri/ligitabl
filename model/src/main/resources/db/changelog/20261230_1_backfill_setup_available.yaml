@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261230_1_backfill_setup_available
+      author: system
+      changes:
+        # Players who registered in pre-season and haven't swapped since predictions opened.
+        - update:
+            tableName: t_season_prediction
+            schemaName: public
+            columns:
+              - column:
+                  name: c_setup_available
+                  valueBoolean: true
+            where: c_at_round_number = 0
