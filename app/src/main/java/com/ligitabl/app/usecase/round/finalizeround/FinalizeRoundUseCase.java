@@ -302,8 +302,7 @@ public class FinalizeRoundUseCase {
                         .zeroesCount(scoringResult.zeroesCount())
                         .swapCount(swapCount)
                         // A recompute keeps the original: the prediction may have moved since.
-                        .lastSwapAt(
-                                existing.isPresent() ? existing.get().getLastSwapAt() : prediction.latestSwapAt())
+                        .lastSwapAt(existing.isPresent() ? existing.get().getLastSwapAt() : prediction.latestSwapAt())
                         .userViewed(false)
                         .build();
 
