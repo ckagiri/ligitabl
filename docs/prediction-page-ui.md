@@ -108,7 +108,7 @@ The season has a derived 4-value phase, `SeasonState` (`Season.getSeasonState()`
 
 - 🛠️ **Setup mode** — `seasonInSetupMode && !isGuest`: "an admin is reconfiguring this season's fixtures. Swaps and new entries are paused."
 - 🛠️ **Inactive** — `!seasonInSetupMode && isInactive && !isGuest`: "This season isn't active right now."
-- ✅ **You're Registered!** (green) — `isPreSeason && !isGuest && joinedAtRound != null`: the setup copy while it can still be saved, otherwise "Your table is set for the new season", with the swap allowance and the time left on a cooldown. Both show when predictions open, with a countdown.
+- ✅ **You're Registered!** (green) — `isPreSeason && !isGuest && joinedAtRound != null`: the setup copy while it can still be saved, otherwise "Your table is set", with the swap allowance, or the time left on a cooldown. Both show when predictions open, with a countdown.
 - 🚀 **Pre-Season CTA** (indigo) — `isPreSeason` for everyone else, guests above all: sign up to save the table, with a countdown ("Competition starts in N days" via `daysToPredictions` / `predictionsAboutToStart`).
 - 🌙 **Off-Season** (slate) — `isOffSeason`: pre-season countdown (`daysToPreSeason` / `preSeasonAboutToStart`) or "dates haven't been announced yet."
 
@@ -144,7 +144,7 @@ Nobody is registered, by any route, when the season is completed, in setup mode,
 
 **Unsaved drafts.** The player's changes are kept in localStorage under `ligitabl.prediction.<userId>` until they are saved or the round changes. A read-only table ignores them and shows the saved order. Logging out clears them; an expired session doesn't.
 
-**Start from latest standings.** A player who registered some rounds ago has an older table than someone registering today would get. In `SETUP`, `latestStandings` holds that newer table when it is made of real standings and in a different order. The page then offers to start from it. `PreviewRankingsSupport.getPreviousRoundRankings` picks the starting table for registration and for this offer.
+**Starting again from newer standings.** A player who registered some rounds ago has an older table than someone registering today would get. In `SETUP`, `latestStandings` holds that newer table when it is made of real standings and in a different order. The page then offers to start from it. `PreviewRankingsSupport.getPreviousRoundRankings` picks the starting table for registration and for this offer.
 
 **After a pre-season setup.** The player gets one swap every 24 hours until predictions open, and can rearrange the table while the cooldown runs. When round 1 opens, they have the opening-round window like everyone else. A pre-season player who hasn't saved keeps the setup into round 1.
 
@@ -216,7 +216,7 @@ The prediction editor's data attributes, read by `predictionPage` in `assets/js/
 | `data-can-interact` | `canRearrange` | Whether taps move teams. The template uses the same flag to render the actions footer |
 | `data-round-open` | `isRoundOpenForPrediction` | Which "why you can't submit" notice shows |
 | `data-is-last-round` | `isLastRound` | Hides the "resumes when the next round opens" notice |
-| `data-latest-order` | `latestOrderJson` | The table "Start from latest standings" switches to |
+| `data-latest-order` | `latestOrderJson` | The table "Start from the GWn standings" switches to |
 
 `Ligitabl._EDIT_MODES` holds each mode's limit and endpoint. In `NONE` the limit is 1, for planning the next single swap. The guest page always uses `SETUP`, so it has no limit.
 
@@ -235,8 +235,8 @@ All access banners live in `fragments/access-banners.html` and render only when 
 
 **Condition:** `isGuest == true`. Message varies:
 
-- **Current round + open**: "Tap teams to swap them and arrange the table however you like. Sign up to save it. Your first save is a free, unlimited setup."
-- **Current round + locked/completed/finalized, not last round** (`isRoundLockedOrBeyond && notLastRound`): "👋 Matches In Progress — Tap teams to swap them… ready for the next gameweek. Sign up…"
+- **Current round + open**: "Tap teams to swap and build your table — no swap limit. Sign up to save and join the competition."
+- **Current round + locked/completed/finalized, not last round** (`isRoundLockedOrBeyond && notLastRound`): "👋 Matches In Progress — Tap teams to swap and build your table for the next gameweek. Sign up…"
 - **Current round is last + locked/completed/finalized** (`isCurrentRoundLast && isRoundLockedOrBeyond`): "This is the final round. Matches are in progress and the season is completing. Sign up to join future competitions."
 - **Current round + season completed**: "This season has completed. You can browse the results. Sign up to join future competitions."
 
@@ -244,12 +244,12 @@ All access banners live in `fragments/access-banners.html` and render only when 
 
 **Condition:** `editMode == 'SETUP' && roundState != 'locked'`. The locked banner has its own wording for the setup.
 
-"✨ One-Time Setup — You're in from Gameweek N! Rearrange your table as much as you like, for free. You only get this once, so save when you're happy with it."
+"✨ One-Time Setup — You're in from Gameweek N! Make as many swaps as you like, then save. You only get this once."
 
-- A player who joined in an earlier round sees "You've been playing since Gameweek N." instead.
-- With an imported guest draft (localStorage `ligitabl.guestPrediction`), it adds "We've brought over the table you made as a guest."
+- A player who joined in an earlier round doesn't see "You're in from Gameweek N!"
+- With an imported guest draft (localStorage `ligitabl.guestPrediction`), it adds "We've brought over your guest table."
 
-The wording lives in `fragments/setup-copy.html`: `joined(joinedAtRound, currentRound)` and `copy`. The locked banner and the pre-season banners use `copy` too. It expects an Alpine `imported` boolean in scope, and every caller declares it with the same `x-data`/`x-init`.
+The shared wording is `copy` in `fragments/setup-copy.html`, which the locked and pre-season banners use too. It expects an Alpine `imported` boolean in scope, and every caller declares it with the same `x-data`/`x-init`.
 
 **Submit button labels** (`fragments/prediction-actions.html`, shared `submit-button` fragment):
 
@@ -260,7 +260,7 @@ The wording lives in `fragments/setup-copy.html`: `joined(joinedAtRound, current
 
 The setup can be saved at 0 swaps, as the table stands. Its button opens a confirmation first (`confirm-setup`), because there is only one: "Keep Editing" or "Save Setup".
 
-**Start from latest standings** (`start-from-latest`) sits above the table when `latestStandings` is set, and hides while the table already matches it. "undo last" then steps back as far as those standings, and "reset all" returns to the player's own table.
+**"Start from the GWn standings"** (`start-from-latest`) sits above the table when `latestStandings` is set, and hides while the table already matches it. "undo last" then steps back as far as those standings, and "reset all" returns to the player's own table.
 
 ### 3. Next Swap Bonus Banner (green)
 
@@ -292,18 +292,18 @@ Variant selected via `lockedVariant`:
 | Variant            | Condition                                 | Style  | Message                                                                 |
 | ------------------ | ----------------------------------------- | ------ | ----------------------------------------------------------------------- |
 | `seasonCompleting` | `isLastRound`                             | yellow | "🔒 Season Completing — This is the final round. Matches are in progress and predictions are locked." |
-| `setup`            | `editMode == 'SETUP'`                     | blue   | "👋 Matches In Progress — Rearrange your table as much as you like, for free… It's scored from Gameweek N+1." |
+| `setup`            | `editMode == 'SETUP'`                     | blue   | "👋 Matches In Progress — Make as many swaps as you like, then save. You only get this once. It's scored from Gameweek N+1." |
 | `setupWaiting`     | `setupWaiting`                            | yellow | "🔒 Round Locked — Matches are in progress. Your one-time setup unlocks when Gameweek N+1 opens." |
 | `futureRoundSwap`  | `isFutureRoundPrediction && canRearrange` | blue   | "👋 Matches In Progress — Your prediction will be scored next round. You can still make swaps." |
 | `locked` (default) | otherwise                                 | yellow | "🔒 Round Locked — Matches are in progress. Predictions are locked until results are finalized." |
 
 ### 7. Scoring Banner (yellow)
 
-**Condition:** `!isGuest && isCurrentRound && (roundState == 'completed' || roundState == 'finalized') && !seasonCompleted`
+**Condition:** `!isGuest && isCurrentRound && (roundState == 'completed' || roundState == 'finalized') && !seasonCompleted && editMode != 'SETUP'`
 
 - Default: "⏳ Scoring — Scoring predictions. Points will be available shortly."
 - `setupWaiting` adds: "Your one-time setup unlocks when Gameweek N+1 opens."
-- `editMode == 'SETUP'`: "This gameweek is being scored. Your table plays from the next one." The setup banner shows above it.
+- In `SETUP` only the setup banner shows: it already says which gameweek the table is in from.
 
 ### 8. Historical Round Info Banner (blue)
 
@@ -359,7 +359,7 @@ Season phase?
         │      ├─ future-round prediction → "👋 Matches In Progress — can still swap" (blue)
         │      └─ otherwise → "🔒 Round Locked" (yellow)
         │
-        ├─ Current round + completed/finalized + season not complete?
+        ├─ Current round + completed/finalized + season not complete, and no setup to save?
         │  └─ YES → "⏳ Scoring" banner
         │
         └─ Historical round, or current round with season complete?
@@ -462,7 +462,7 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 ### 1. Guest, Current Round Open
 
-`isGuest`, `roundState = 'open'` → Guest Banner ("arrange the table however you like… Sign up"), interactive localStorage-backed table, comparison options, Sign Up CTA footer. No round navigation.
+`isGuest`, `roundState = 'open'` → Guest Banner ("build your table — no swap limit… Sign up"), interactive localStorage-backed table, comparison options, Sign Up CTA footer. No round navigation.
 
 ### 2. Pre-Season, Setup Not Used
 
@@ -519,7 +519,7 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 - `app/src/main/resources/templates/predictions.html` — page, header indicators, season-phase banners, navigation, table wiring
 - `app/src/main/resources/templates/fragments/access-banners.html` — all access banners + status indicator
 - `app/src/main/resources/templates/fragments/setup-copy.html` — the one-time setup wording, shared by the setup, locked and pre-season banners
-- `app/src/main/resources/templates/fragments/swap-instructions.html`, `fragments/prediction-actions.html` — swap-limit copy, submit button, setup confirmation, "Start from latest standings"
+- `app/src/main/resources/templates/fragments/swap-instructions.html`, `fragments/prediction-actions.html` — swap-limit copy, submit button, setup confirmation, "Start from the GWn standings"
 - `app/src/main/resources/templates/fragments/round-navigation.html`, `fragments/prediction-table.html`, `fragments/prediction-historical-view.html`
 
 **Controllers / Use Cases**

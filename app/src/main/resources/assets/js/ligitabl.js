@@ -1041,7 +1041,7 @@ window.Ligitabl.predictionPage = function (el) {
         // The swap stack starts again from here: "undo last" steps back to this table, and "reset
         // all" to the player's own.
         startFromLatest() {
-            if (this.getSwapCount() > 0 && !window.confirm("Replace the changes you've made with the latest standings?")) {
+            if (this.getSwapCount() > 0 && !window.confirm("Replace your changes with these standings?")) {
                 return;
             }
             const byCode = Object.fromEntries(this.teams.map((t) => [t.code, t]));

@@ -29,16 +29,16 @@
       <!--/* Two lines per state on mobile, so the second half isn't missed; inline from sm: up. */-->
       <div class="text-sm text-gray-600 space-y-1">
         <div th:if="${isGuest}" class="space-y-1 sm:space-y-0">
-          <p class="sm:inline">Click a team to select it.</p>
+          <p class="sm:inline">Tap a team to select it.</p>
           <p class="sm:inline sm:ml-1">
-            Then click another team to swap their positions.
+            Then tap another team to swap their positions.
           </p>
         </div>
         <template th:if="${!isGuest}" x-if="canSwap">
           <div class="space-y-1 sm:space-y-0">
-            <p class="sm:inline">Click a team to select it.</p>
+            <p class="sm:inline">Tap a team to select it.</p>
             <p class="sm:inline sm:ml-1">
-              Then click another team to swap their positions.
+              Then tap another team to swap their positions.
             </p>
           </div>
         </template>
@@ -91,7 +91,7 @@
           >
         </p>
         <p class="mt-0.5 sm:mt-0 sm:inline sm:ml-1">
-          Click another team to swap, or click again to deselect.
+          Tap another team to swap, or tap again to deselect.
         </p>
       </div>
     </div>

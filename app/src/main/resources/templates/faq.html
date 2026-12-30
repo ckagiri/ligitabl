@@ -70,7 +70,7 @@
                   </li>
                   <li>
                     Setting up is
-                    <strong class="text-gray-900">free and unlimited</strong>,
+                    <strong class="text-gray-900">unlimited</strong>,
                     but you only do it once. After that it&rsquo;s one swap every
                     24 hours, plus one or two when a new gameweek opens.
                   </li>
@@ -331,19 +331,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Your one chance to rearrange the whole table, with as many
-                swaps as you like, for free. It&rsquo;s yours until you save it,
-                however long that takes. If your gameweek has already kicked off
-                it waits for the next one to open. Saving uses it up, even if you
-                changed nothing, and the normal swap rules apply from then on. If you joined a while ago, you can start
-                from the latest standings instead of the table you were given.
-              </p>
+                <p class="mb-3">
+                  Your one chance to rearrange the whole table, with as many
+                  swaps as you like. If your gameweek has already kicked off, it
+                  waits for the next one to open.
+                </p>
+                <p>
+                  Saving uses it up, even if you changed nothing. After that, the
+                  normal swap rules apply.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -575,6 +578,42 @@
               >
                 Yes. Sign up during pre-season and save your one-time setup, and that becomes your table when predictions open &mdash; instead of the default baseline. If you don&rsquo;t get to it, the setup is still there once the season starts.
               </p>
+            </div>
+            <div class="py-1" x-data="{ open: false }">
+              <button
+                type="button"
+                @click="open = !open"
+                class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
+              >
+                <span>I signed up in the off-season. Am I in?</span>
+                <svg
+                  class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
+                  :class="open ? 'rotate-180' : ''"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </button>
+              <div
+                x-show="open"
+                x-transition
+                x-cloak
+                class="text-sm text-gray-600 pb-3"
+              >
+                <p class="mb-3">
+                  Not yet. Sign in once pre-season opens and you&rsquo;re entered.
+                </p>
+                <p>
+                  Missed pre-season? Sign in any time during the season to join.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button

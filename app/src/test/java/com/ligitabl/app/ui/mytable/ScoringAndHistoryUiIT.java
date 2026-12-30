@@ -48,8 +48,8 @@ class ScoringAndHistoryUiIT extends AbstractUiIT {
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        myTable.banners().assertShowing(SETUP, SCORING);
-        myTable.banners().assertText(SCORING, "Your table plays from the next one.");
+        myTable.banners().assertShowing(SETUP);
+        myTable.banners().assertText(SETUP, "You're in from Gameweek 6!");
         myTable.editor()
                 .assertFlags(
                         EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
