@@ -520,7 +520,10 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                                 .field("last_swap_at", OffsetDateTime.class)
                                 .desc()
                                 .nullsLast(),
-                        userStats.field("predicted_at", OffsetDateTime.class).desc().nullsLast(),
+                        userStats
+                                .field("predicted_at", OffsetDateTime.class)
+                                .desc()
+                                .nullsLast(),
                         userStats.field(T_USER.C_PUBLIC_ID).asc())
                 .as("position");
     }
