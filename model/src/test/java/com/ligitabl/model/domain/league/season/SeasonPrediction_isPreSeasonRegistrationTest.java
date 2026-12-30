@@ -13,22 +13,22 @@ import com.ligitabl.model.domain.prediction.SeasonPrediction;
 class SeasonPrediction_isPreSeasonRegistrationTest {
 
     @Test
-    void atRoundNumberZero_returnsTrue() {
+    void rankingsRoundZero_returnsTrue() {
         assertThat(prediction(0).isPreSeasonRegistration()).isTrue();
     }
 
     @Test
-    void atRoundNumberNonZero_returnsFalse() {
+    void rankingsRoundNonZero_returnsFalse() {
         assertThat(prediction(1).isPreSeasonRegistration()).isFalse();
         assertThat(prediction(5).isPreSeasonRegistration()).isFalse();
     }
 
-    private SeasonPrediction prediction(int atRoundNumber) {
+    private SeasonPrediction prediction(int rankingsRound) {
         return SeasonPrediction.builder()
                 .userId(UUID.randomUUID())
                 .seasonId(UUID.randomUUID())
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
-                .atRoundNumber(atRoundNumber)
+                .rankingsRound(rankingsRound)
                 .build();
     }
 }

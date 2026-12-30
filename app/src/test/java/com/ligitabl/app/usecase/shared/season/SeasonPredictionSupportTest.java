@@ -104,7 +104,7 @@ class SeasonPredictionSupportTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1), TeamRank.of("CHE", 2)))
-                .atRoundNumber(5)
+                .rankingsRound(5)
                 .build();
         Round round = Round.builder().id(roundId).seasonId(seasonId).position(5).build();
 
@@ -128,7 +128,7 @@ class SeasonPredictionSupportTest {
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
                 .initialRankings(null)
-                .atRoundNumber(0)
+                .rankingsRound(0)
                 .build();
         Round round = Round.builder().id(roundId).seasonId(seasonId).position(1).build();
 

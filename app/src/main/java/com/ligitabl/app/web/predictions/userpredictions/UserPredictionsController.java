@@ -334,7 +334,7 @@ public class UserPredictionsController {
         model.addAttribute("currentRound", data.currentRound());
         model.addAttribute("lastRound", data.lastRound());
         model.addAttribute("viewingRound", data.viewingRound());
-        model.addAttribute("atRoundNumber", data.atRoundNumber());
+        model.addAttribute("rankingsRound", data.rankingsRound());
         model.addAttribute("joinedAtRound", data.joinedAtRound());
         model.addAttribute("isCurrentRound", data.isCurrentRound());
         String roundStateValue = data.roundState().toLowerCase();
@@ -348,7 +348,7 @@ public class UserPredictionsController {
         boolean isLockedRoundState = roundStateValue.equals("locked");
         boolean isCompletedRoundState = roundStateValue.equals("completed");
         boolean isFinalizedRoundState = roundStateValue.equals("finalized");
-        boolean isFutureRoundPrediction = data.atRoundNumber() != null && data.atRoundNumber() > data.currentRound();
+        boolean isFutureRoundPrediction = data.rankingsRound() != null && data.rankingsRound() > data.currentRound();
         boolean isRoundOpenForPrediction = isOpenRoundState || isFutureRoundPrediction;
         boolean isLastRound = data.currentRound() == data.lastRound();
         boolean notLastRound = !isLastRound;

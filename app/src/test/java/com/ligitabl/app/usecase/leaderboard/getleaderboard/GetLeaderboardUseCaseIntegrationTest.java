@@ -632,7 +632,7 @@ class GetLeaderboardUseCaseIntegrationTest extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
 
         seasonPredictionRepo.save(prediction);

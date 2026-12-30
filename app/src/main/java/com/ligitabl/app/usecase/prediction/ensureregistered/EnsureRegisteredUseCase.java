@@ -52,7 +52,7 @@ public class EnsureRegisteredUseCase {
     private final PreviewRankingsSupport previewRankingsSupport;
     private final Clock clock;
 
-    private record StartingPoint(int atRoundNumber, List<TeamRank> rankings) {
+    private record StartingPoint(int rankingsRound, List<TeamRank> rankings) {
         boolean hasTable() {
             return rankings != null && !rankings.isEmpty();
         }
@@ -151,22 +151,22 @@ public class EnsureRegisteredUseCase {
                 .userId(userId)
                 .seasonId(season.getId())
                 .currentRankings(start.rankings())
-                .atRoundNumber(start.atRoundNumber())
+                .rankingsRound(start.rankingsRound())
                 // The round they start in has no opening swaps: the setup takes their place.
-                .openingCommittedRound(start.atRoundNumber())
+                .openingCommittedRound(start.rankingsRound())
                 .setupAvailable(true)
                 .build());
         entryRepo.save(Entry.builder()
                 .userId(userId)
                 .contestId(season.getMainContestId())
-                .joinedAtRound(start.atRoundNumber())
+                .joinedAtRound(start.rankingsRound())
                 .build());
         log.info(
-                "[REGISTERED] userId={} seasonId={} predictionId={} atRoundNumber={}",
+                "[REGISTERED] userId={} seasonId={} predictionId={} rankingsRound={}",
                 userId,
                 season.getId(),
                 prediction.getId(),
-                start.atRoundNumber());
+                start.rankingsRound());
         return new Registration(season, prediction);
     }
 }

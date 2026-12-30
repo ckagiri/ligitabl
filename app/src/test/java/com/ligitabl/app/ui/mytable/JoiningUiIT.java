@@ -251,7 +251,7 @@ class JoiningUiIT extends AbstractUiIT {
         myTable.actions().saveSetupAndAwaitReload();
 
         myTable.statusIndicator().assertCooldown("24h");
-        assertThat(the.predictionFor(player, season).getAtRoundNumber()).isEqualTo(1);
+        assertThat(the.predictionFor(player, season).getRankingsRound()).isEqualTo(1);
         assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, MCI, CHE, LIV, TOT, NEW, AVL, EVE);
     }
 
@@ -268,6 +268,6 @@ class JoiningUiIT extends AbstractUiIT {
         myTable.actions().submitAndAwaitReload();
 
         myTable.statusIndicator().assertCooldown("24h");
-        assertThat(the.predictionFor(player, season).getAtRoundNumber()).isEqualTo(1);
+        assertThat(the.predictionFor(player, season).getRankingsRound()).isEqualTo(1);
     }
 }

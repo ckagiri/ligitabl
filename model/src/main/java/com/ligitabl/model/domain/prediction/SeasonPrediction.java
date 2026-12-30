@@ -50,7 +50,12 @@ public class SeasonPrediction extends AbstractModel<UUID> {
 
     private int openingCommittedRound;
 
-    private int atRoundNumber;
+    /**
+     * The round {@link #currentRankings} belong to: 0 for a table not yet tied to one, or the next
+     * round for a player who joined while the current one was locked. The setup and every in-season
+     * swap move it, so it isn't when the user joined; that is {@code Entry.joinedAtRound}.
+     */
+    private int rankingsRound;
 
     /**
      * True until this user submits their one-time setup. False on rows that were already in a round
@@ -80,7 +85,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
 
     /** True for a row registered in pre-season whose owner hasn't saved a table in a round yet. */
     public boolean isPreSeasonRegistration() {
-        return atRoundNumber == 0;
+        return rankingsRound == 0;
     }
 
     /**
@@ -101,7 +106,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
 
     /** The round a swap made now applies to: the next one if this user joined it while the current was locked. */
     public int swapTargetRound(int currentRound) {
-        return atRoundNumber == currentRound + 1 ? atRoundNumber : currentRound;
+        return rankingsRound == currentRound + 1 ? rankingsRound : currentRound;
     }
 
     /** Whether a single swap may be made in {@code round}: the first is free, then the opening window, then the cooldown. */
@@ -148,7 +153,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         SwapChange change = exchange(teams, now);
         addSwap(round, change);
         lastSwapAt = now;
-        atRoundNumber = round;
+        rankingsRound = round;
         return change;
     }
 
@@ -175,7 +180,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         }
         openingCommittedRound = round;
         lastSwapAt = now;
-        atRoundNumber = round;
+        rankingsRound = round;
         return changes;
     }
 
@@ -193,7 +198,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
         setupAvailable = false;
         openingCommittedRound = round;
         lastSwapAt = now;
-        atRoundNumber = round;
+        rankingsRound = round;
     }
 
     /**
@@ -202,7 +207,7 @@ public class SeasonPrediction extends AbstractModel<UUID> {
      * already being at this round means the window was used.
      */
     private boolean isOpeningWindowOpen(int round) {
-        return openingCommittedRound == 0 ? atRoundNumber != round : openingCommittedRound < round;
+        return openingCommittedRound == 0 ? rankingsRound != round : openingCommittedRound < round;
     }
 
     private SwapEligibility cooldownEligibility(Instant now) {

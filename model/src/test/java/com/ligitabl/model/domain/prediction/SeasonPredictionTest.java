@@ -107,7 +107,7 @@ class SeasonPredictionTest {
         assertThat(change).isEqualTo(new SwapChange(NOW, "ARS:1→3", "MCI:3→1"));
         assertThat(prediction.getSwaps()).containsExactly(new RoundSwap(N, List.of(change)));
         assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
-        assertThat(prediction.getAtRoundNumber()).isEqualTo(N);
+        assertThat(prediction.getRankingsRound()).isEqualTo(N);
         assertThat(prediction.getOpeningCommittedRound()).isEqualTo(N - 1);
     }
 
@@ -142,7 +142,7 @@ class SeasonPredictionTest {
         assertThat(changes).extracting(SwapChange::teamA).containsExactly("ARS:1→2", "ARS:2→3");
         assertThat(prediction.getOpeningCommittedRound()).isEqualTo(N);
         assertThat(prediction.getLastSwapAt()).isEqualTo(NOW);
-        assertThat(prediction.getAtRoundNumber()).isEqualTo(N);
+        assertThat(prediction.getRankingsRound()).isEqualTo(N);
         assertThat(prediction.openingSwapEligibility(N, RoundStatus.OPEN))
                 .isInstanceOf(SwapEligibility.OpeningAlreadyUsed.class);
     }
@@ -185,7 +185,7 @@ class SeasonPredictionTest {
 
         prediction.saveSetup(List.of(), N, NOW);
 
-        assertThat(prediction.getAtRoundNumber()).isEqualTo(N);
+        assertThat(prediction.getRankingsRound()).isEqualTo(N);
         assertThat(prediction.swapEligibility(N, RoundStatus.OPEN, NOW))
                 .isInstanceOf(SwapEligibility.CooldownActive.class);
         assertThat(prediction.openingSwapEligibility(N, RoundStatus.OPEN))
@@ -247,7 +247,7 @@ class SeasonPredictionTest {
 
         assertThat(prediction.getInitialRankings()).isEqualTo(built);
         assertThat(prediction.getCurrentRankings()).isNotEqualTo(built);
-        assertThat(prediction.getAtRoundNumber()).isEqualTo(1);
+        assertThat(prediction.getRankingsRound()).isEqualTo(1);
     }
 
     @Test
@@ -258,8 +258,8 @@ class SeasonPredictionTest {
         assertThatThrownBy(() -> prediction.saveSetup(List.of(), N, NOW)).isInstanceOf(IllegalStateException.class);
     }
 
-    private static SeasonPrediction withSetup(int atRoundNumber) {
-        return prediction(atRoundNumber, atRoundNumber, null).toBuilder()
+    private static SeasonPrediction withSetup(int rankingsRound) {
+        return prediction(rankingsRound, rankingsRound, null).toBuilder()
                 .setupAvailable(true)
                 .build();
     }
@@ -285,7 +285,7 @@ class SeasonPredictionTest {
                 .currentRankings(rankings())
                 .swaps(new ArrayList<>())
                 .lastSwapAt(lastSwapAt)
-                .atRoundNumber(at)
+                .rankingsRound(at)
                 .openingCommittedRound(opening)
                 .build();
     }

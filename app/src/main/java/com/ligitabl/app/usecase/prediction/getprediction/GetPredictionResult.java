@@ -11,7 +11,7 @@ import com.ligitabl.model.domain.prediction.RoundSwap;
 public record GetPredictionResult(
         UUID predictionId,
         UUID seasonId,
-        Integer atRoundNumber,
+        Integer rankingsRound,
         int currentRoundNumber,
         String roundStatus,
         boolean seasonCompleted,

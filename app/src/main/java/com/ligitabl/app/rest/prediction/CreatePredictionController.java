@@ -44,14 +44,14 @@ public class CreatePredictionController {
                 "User joined successfully: prediction={}, entry={}, atRound={}",
                 result.predictionId(),
                 result.entryId(),
-                result.atRoundNumber());
+                result.rankingsRound());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of(
                         "success", true,
                         "prediction_id", result.predictionId(),
                         "entry_id", result.entryId(),
-                        "at_round_number", result.atRoundNumber(),
+                        "at_round_number", result.rankingsRound(),
                         "message", result.message()));
     }
 

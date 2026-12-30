@@ -487,7 +487,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
         var results = computeEntries(1, 10);
 
         assertThat(results).noneMatch(e -> e.displayName().equals("Dave"));
-        // Alice, Bob, Charlie (atRoundNumber=1 <= 10) still appear
+        // Alice, Bob, Charlie (rankingsRound=1 <= 10) still appear
         assertThat(results).hasSize(3);
     }
 
@@ -771,7 +771,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .build();
 
         seasonPredictionRepo.save(prediction);
@@ -783,13 +783,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     }
 
     private void createResult(
-            UUID userId,
-            UUID predictionId,
-            int roundPosition,
-            int score,
-            int zeroes,
-            int swaps,
-            Instant lastSwapAt) {
+            UUID userId, UUID predictionId, int roundPosition, int score, int zeroes, int swaps, Instant lastSwapAt) {
         ensureAdvancedRound(roundPosition);
         RoundSubmission submission = RoundSubmission.builder()
                 .userId(userId)

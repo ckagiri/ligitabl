@@ -101,7 +101,7 @@ class SeasonPredictionPersistenceAdapterIT extends AbstractPostgresIT {
                 .seasonId(seasonId)
                 .currentRankings(List.of())
                 .lastSwapAt(lastSwapAt)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
     }
 

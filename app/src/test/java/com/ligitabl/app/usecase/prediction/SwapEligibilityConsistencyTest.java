@@ -167,7 +167,7 @@ class SwapEligibilityConsistencyTest {
     }
 
     /**
-     * Current round is N. {@code at}/{@code opening} are {@code atRoundNumber} and
+     * Current round is N. {@code at}/{@code opening} are {@code rankingsRound} and
      * {@code openingCommittedRound}; {@code lastSwap} is how long ago, or {@code none}.
      *
      * <pre>
@@ -348,7 +348,7 @@ class SwapEligibilityConsistencyTest {
                 .currentRankings(rankings)
                 .swaps(new ArrayList<>())
                 .lastSwapAt(lastSwapAt)
-                .atRoundNumber(at)
+                .rankingsRound(at)
                 .openingCommittedRound(opening)
                 .build();
     }

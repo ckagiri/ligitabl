@@ -852,7 +852,7 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
                 .build());
     }
 
-    private void createPrediction(UUID userId, int atRoundNumber) {
+    private void createPrediction(UUID userId, int rankingsRound) {
         List<TeamRank> rankings =
                 List.of(TeamRank.of("ARS", 1), TeamRank.of("CHE", 2), TeamRank.of("LIV", 3), TeamRank.of("MCI", 4));
 
@@ -861,17 +861,17 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
                 .seasonId(seasonId)
                 .initialRankings(rankings)
                 .currentRankings(rankings)
-                .atRoundNumber(atRoundNumber)
+                .rankingsRound(rankingsRound)
                 .build());
     }
 
-    private void createPredictionWithEmptyInitial(UUID userId, int atRoundNumber, List<TeamRank> currentRankings) {
+    private void createPredictionWithEmptyInitial(UUID userId, int rankingsRound, List<TeamRank> currentRankings) {
         seasonPredictionRepo.save(SeasonPrediction.builder()
                 .userId(userId)
                 .seasonId(seasonId)
                 .initialRankings(List.of())
                 .currentRankings(currentRankings)
-                .atRoundNumber(atRoundNumber)
+                .rankingsRound(rankingsRound)
                 .build());
     }
 

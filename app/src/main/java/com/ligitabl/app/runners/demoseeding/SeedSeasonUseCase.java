@@ -324,7 +324,7 @@ public class SeedSeasonUseCase {
                     .currentRankings(new ArrayList<>(rankings))
                     .swaps(new ArrayList<>())
                     .lastSwapAt(null)
-                    .atRoundNumber(1)
+                    .rankingsRound(1)
                     .build();
 
             prediction = predictionRepo.save(prediction);
@@ -334,7 +334,7 @@ public class SeedSeasonUseCase {
             Entry entry = Entry.builder()
                     .userId(user.getId())
                     .contestId(defaultContestId)
-                    .joinedAtRound(prediction.getAtRoundNumber())
+                    .joinedAtRound(prediction.getRankingsRound())
                     .build();
             entryRepo.save(entry);
 
@@ -353,7 +353,7 @@ public class SeedSeasonUseCase {
             Instant lastSwapAt = null;
             List<TeamRank> replayedRankings = prediction.getCurrentRankings();
             Instant replayedLastSwapAt = prediction.getLastSwapAt();
-            int replayedRound = prediction.getAtRoundNumber();
+            int replayedRound = prediction.getRankingsRound();
 
             for (int roundIndex = 0; roundIndex < config.getFinishedRounds(); roundIndex++) {
                 Round round = rounds.get(roundIndex);
@@ -416,7 +416,7 @@ public class SeedSeasonUseCase {
             seeded.setValue(predictionRepo.save(prediction.toBuilder()
                     .currentRankings(replayedRankings)
                     .lastSwapAt(replayedLastSwapAt)
-                    .atRoundNumber(replayedRound)
+                    .rankingsRound(replayedRound)
                     .build()));
         }
 

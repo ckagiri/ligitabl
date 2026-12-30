@@ -171,7 +171,7 @@ public class GetUserPredictionUseCase {
             return Either.left(UseCaseErrors.notFound("Prediction not found"));
         }
 
-        // SeasonPrediction.atRoundNumber moves with swaps, so the stable join marker for round
+        // SeasonPrediction.rankingsRound moves with swaps, so the stable join marker for round
         // navigation is the main-contest Entry's joinedAtRound.
         UUID mainContestId = rc.season().getMainContestId();
         Integer joinedAtRound = mainContestId == null
@@ -246,7 +246,7 @@ public class GetUserPredictionUseCase {
                 .currentRound(rc.currentRound())
                 .lastRound(rc.lastRound())
                 .viewingRound(rc.viewingRound())
-                .atRoundNumber(seasonPrediction.getAtRoundNumber())
+                .rankingsRound(seasonPrediction.getRankingsRound())
                 .joinedAtRound(joinedAtRound)
                 .seasonCompleted(rc.seasonCompleted())
                 .roundState(rc.roundState())
@@ -297,10 +297,10 @@ public class GetUserPredictionUseCase {
                 .lastRound(rc.lastRound())
                 .viewingRound(rc.viewingRound())
                 // A setup moves the table to the round it is saved for, which may be later than it is at now.
-                .atRoundNumber(
+                .rankingsRound(
                         setupUnused
                                 ? seasonPrediction.swapTargetRound(rc.currentRound())
-                                : seasonPrediction.getAtRoundNumber())
+                                : seasonPrediction.getRankingsRound())
                 .joinedAtRound(joinedAtRound)
                 .seasonCompleted(rc.seasonCompleted())
                 .roundState(rc.roundState())
@@ -338,9 +338,9 @@ public class GetUserPredictionUseCase {
                         .mode()
                 : EditMode.NONE;
         // Same round as EnsureRegisteredUseCase would start them in
-        Integer atRoundNumber = null;
+        Integer rankingsRound = null;
         if (rc.isCurrentRound() && !rc.lastRoundClosed()) {
-            atRoundNumber = rc.currentRoundStatus() == RoundStatus.OPEN ? rc.currentRound() : rc.currentRound() + 1;
+            rankingsRound = rc.currentRoundStatus() == RoundStatus.OPEN ? rc.currentRound() : rc.currentRound() + 1;
         }
 
         PreviewRankingsSupport.RankingsWithSource rankingsWithSource =
@@ -358,7 +358,7 @@ public class GetUserPredictionUseCase {
                 .currentRound(rc.currentRound())
                 .lastRound(rc.lastRound())
                 .viewingRound(rc.viewingRound())
-                .atRoundNumber(atRoundNumber)
+                .rankingsRound(rankingsRound)
                 .seasonCompleted(rc.seasonCompleted())
                 .roundState(rc.roundState())
                 .isGuest(false)

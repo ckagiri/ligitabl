@@ -29,7 +29,7 @@ public record UserPredictionViewData(
         int currentRound,
         int lastRound,
         int viewingRound,
-        Integer atRoundNumber,
+        Integer rankingsRound,
         Integer joinedAtRound, // Main-contest Entry.joinedAtRound — stable join marker for round navigation
         boolean seasonCompleted,
         String roundState,

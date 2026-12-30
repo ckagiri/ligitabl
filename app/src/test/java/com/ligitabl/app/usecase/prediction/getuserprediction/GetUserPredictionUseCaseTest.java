@@ -173,7 +173,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         // findBySeasonAndRound keys matches by team code — the same match appears under both
         // ARS and LIV, with homeTeam/awayTeam NOT loaded, exactly like the real (team-less) finder.
@@ -221,7 +221,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(ownTable)
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .setupAvailable(true)
                 .build();
 
@@ -236,7 +236,7 @@ class GetUserPredictionUseCaseTest {
                 .get();
 
         assertEquals(expectedMode, data.editMode());
-        assertEquals(expectedRound, data.atRoundNumber());
+        assertEquals(expectedRound, data.rankingsRound());
         assertEquals(ownTable, data.rankings());
     }
 
@@ -381,7 +381,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .build();
     }
 
@@ -441,7 +441,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -495,7 +495,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -546,7 +546,7 @@ class GetUserPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
 
         stubActiveSeason(season);
@@ -652,7 +652,7 @@ class GetUserPredictionUseCaseTest {
         assertTrue(result.isRight());
         UserPredictionViewData data = result.get();
         assertEquals(EditMode.SETUP, data.editMode());
-        assertEquals(5, data.atRoundNumber());
+        assertEquals(5, data.rankingsRound());
         verify(seasonPredictionRepo, never()).save(any());
     }
 }

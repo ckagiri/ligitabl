@@ -101,9 +101,9 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
                 .currentRankings(RANKINGS)
                 .swaps(List.of())
                 .lastSwapAt(null)
-                .atRoundNumber(10)
+                .rankingsRound(10)
                 // Joining stamps the round joined at, so a real row is never 0 here while
-                // atRoundNumber is 10. Tests needing an unspent window override it explicitly.
+                // rankingsRound is 10. Tests needing an unspent window override it explicitly.
                 .openingCommittedRound(10)
                 .build();
 
@@ -164,7 +164,7 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
             assertThat(ars.getPosition()).isEqualTo(3);
             assertThat(liv.getPosition()).isEqualTo(2);
             assertThat(persisted.getLastSwapAt()).isEqualTo(MID_SEASON);
-            assertThat(persisted.getAtRoundNumber()).isEqualTo(10);
+            assertThat(persisted.getRankingsRound()).isEqualTo(10);
 
             assertThat(persisted.getSwaps()).hasSize(1);
             RoundSwap roundSwap = persisted.getSwaps().get(0);
@@ -177,12 +177,12 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
-        @DisplayName("should update atRoundNumber to the target round when it was stale")
-        void shouldUpdateAtRoundNumberToTargetRound() {
+        @DisplayName("should update rankingsRound to the target round when it was stale")
+        void shouldUpdateRankingsRoundToTargetRound() {
             SeasonPrediction prediction =
                     predictionRepo.findByUserAndSeason(userId, seasonId).orElseThrow();
             // stale from an earlier round, distinct from the target round (10)
-            prediction = prediction.toBuilder().atRoundNumber(5).build();
+            prediction = prediction.toBuilder().rankingsRound(5).build();
             predictionRepo.save(prediction);
 
             Either<SwapError, SwapResult> result = useCase.execute(userId, new SwapCommand("ARS", "LIV"));
@@ -191,7 +191,7 @@ class MakeSwapUseCaseIT extends AbstractPostgresIT {
 
             SeasonPrediction persisted =
                     predictionRepo.findByUserAndSeason(userId, seasonId).orElseThrow();
-            assertThat(persisted.getAtRoundNumber()).isEqualTo(10);
+            assertThat(persisted.getRankingsRound()).isEqualTo(10);
         }
 
         @Test
