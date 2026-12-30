@@ -1,7 +1,7 @@
 <!--/* Contextual Swap Instructions Banner Fragment */-->
 <div
-  th:fragment="instructions(isGuest, canSwap, isInitialPredictionEditable)"
-  th:if="${isGuest || canSwap || isInitialPredictionEditable}"
+  th:fragment="instructions(isGuest, canRearrange)"
+  th:if="${canRearrange}"
   class="px-6 pt-4"
 >
   <!--/* Initial state: No team selected, no swaps made */-->
@@ -34,7 +34,7 @@
             Then click another team to swap their positions.
           </p>
         </div>
-        <template th:if="${!isGuest}" x-if="canSwap || isInitialPrediction">
+        <template th:if="${!isGuest}" x-if="canSwap">
           <div class="space-y-1 sm:space-y-0">
             <p class="sm:inline">Click a team to select it.</p>
             <p class="sm:inline sm:ml-1">
@@ -122,9 +122,8 @@
         <p>
           <strong>Swap limit exceeded!</strong>
           You've made <span x-text="getSwapCount()"></span> swaps but
-          <span x-show="isInitialPrediction || isPreSeasonRegistration">the limit is 5.</span>
-          <span x-show="isOpeningRound">the limit is 2.</span>
-          <span x-show="!isInitialPrediction && !isPreSeasonRegistration && !isOpeningRound">only 1 is allowed per 24h.</span>
+          <span x-show="swapLimit > 1">the limit is <span x-text="swapLimit"></span>.</span>
+          <span x-show="swapLimit === 1">only 1 is allowed per 24h.</span>
         </p>
         <p class="mt-1">
           <span x-show="undoing" class="font-semibold text-red-500 animate-pulse"
@@ -174,10 +173,9 @@
             ><span x-text="getSwapCount()"></span>
             <span x-text="getSwapCount() === 1 ? 'swap' : 'swaps'"></span></strong
           >.
-          <span x-show="canSwap || isInitialPrediction">
+          <span x-show="canSwap">
             Review your changes, then
-            <span x-text="(isInitialPrediction || isPreSeasonRegistration) ? 'submit' : 'update'"></span>
-            to save.
+            <span x-text="isSetup ? 'save your setup' : 'update to save'"></span>.
           </span>
           <span x-show="roundAllowsEditing && !canSwap">
             <span x-show="isRoundOpen"
@@ -239,7 +237,7 @@
           <strong
             ><span x-text="getSwapCount()"></span>
             <span x-text="getSwapCount() === 1 ? 'swap' : 'swaps'"></span></strong
-          ><span x-show="getSwapCount() > 5 && !undoing"> — max 5 allowed to submit</span>.
+          >.
           Changes saved locally.
         </p>
         <p class="mt-1">

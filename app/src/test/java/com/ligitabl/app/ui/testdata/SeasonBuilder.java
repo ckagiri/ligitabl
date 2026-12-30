@@ -5,7 +5,9 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -23,9 +25,13 @@ import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.SeasonSlug;
 import com.ligitabl.model.domain.league.SeasonState;
+import com.ligitabl.model.domain.league.Standings;
+import com.ligitabl.model.domain.league.StandingsMetadata;
+import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.SeasonRepo;
+import com.ligitabl.model.repo.StandingsRepo;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
@@ -45,6 +51,7 @@ public class SeasonBuilder {
     private final CompetitionDefaults competitionDefaults;
     private final SeasonRepo seasonRepo;
     private final ContestRepo contestRepo;
+    private final StandingsRepo standingsRepo;
     private final Teams teams;
     private final ObjectProvider<RoundBuilder> roundBuilders;
     private final Clock clock;
@@ -61,6 +68,7 @@ public class SeasonBuilder {
 
     private SeasonState phase = SeasonState.IN_PLAY;
     private boolean setupMode;
+    private final Map<Integer, List<String>> standings = new HashMap<>();
 
     /** An open current round at {@code position}. */
     public SeasonBuilder withCurrentRound(int position) {
@@ -111,6 +119,12 @@ public class SeasonBuilder {
         return setSetupMode(true);
     }
 
+    /** The league table after {@code round}, by position only. Rounds without one have no standings. */
+    public SeasonBuilder withStandings(int round, String... codesInOrder) {
+        standings.put(round, List.of(codesInOrder));
+        return this;
+    }
+
     public Season build() {
         if (currentRound == null) {
             withCurrentRound(5);
@@ -131,6 +145,13 @@ public class SeasonBuilder {
                     .withFirstKickOffIn(RoundBuilder.OPEN_KICKOFF_IN.plusDays(7))
                     .buildIn(seasonId, createdTeams);
         }
+        standings.forEach((round, codes) -> standingsRepo.create(Standings.builder()
+                .seasonId(seasonId)
+                .roundPosition(round)
+                .rankings(unplayed(codes))
+                .finalised(true)
+                .finalisedAt(now())
+                .build()));
         Contest mainContest = contestRepo.save(Contest.builder()
                 .seasonId(seasonId)
                 .name("Main League")
@@ -158,6 +179,15 @@ public class SeasonBuilder {
             throw new IllegalStateException("Asked for " + phase + " but built " + state + " at " + clock.instant());
         }
         return season;
+    }
+
+    private static List<StandingsTeamRank> unplayed(List<String> codes) {
+        return Teams.ranked(codes).stream()
+                .map(rank -> StandingsTeamRank.builder()
+                        .ranking(rank)
+                        .metadata(StandingsMetadata.builder().build())
+                        .build())
+                .toList();
     }
 
     private OffsetDateTime now() {

@@ -35,7 +35,8 @@ class SwapAllowanceJourneyUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.banners().assertShowing(NEXT_SWAP);
-        myTable.table().swap(ARS, LIV);
+        // Taps that cancel out leave one net swap, which is the one to send.
+        myTable.table().swap(MCI, EVE).swap(MCI, EVE).swap(ARS, LIV);
         myTable.actions().submitAndAwaitReload();
 
         myTable.banners().assertShowing();

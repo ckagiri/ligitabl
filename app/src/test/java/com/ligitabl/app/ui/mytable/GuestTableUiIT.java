@@ -27,24 +27,21 @@ class GuestTableUiIT extends AbstractUiIT {
         GuestTablePage guestTable = app.guestTable().open();
 
         guestTable.banners().assertShowing(GUEST);
-        guestTable.banners().assertText(GUEST, "up to 5 swaps");
+        guestTable.banners().assertText(GUEST, "Your first save is a free, unlimited setup.");
         guestTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
         guestTable.assertSignUpOffered("Sign Up to Save Prediction");
         guestTable.assertNoRoundNavOrSubmit();
     }
 
     @Test
-    @DisplayName("a sixth swap is over the limit")
-    void sixthSwapIsOverTheLimit() {
+    @DisplayName("they can swap as much as they like")
+    void noSwapLimit() {
         a.season().withCurrentRound(5).build();
         GuestTablePage guestTable = app.guestTable().open();
 
-        guestTable.table().moveDown(MCI, 5);
-        guestTable.changes().assertWithinLimit(5);
-        guestTable.assertSignUpOffered("Sign Up to Save Prediction (5)");
-
-        guestTable.table().moveDown(MCI, 1);
-        guestTable.changes().assertOverLimit(5, "Max 5 swaps allowed");
+        guestTable.table().moveDown(MCI, 7);
+        guestTable.changes().assertNoLimit();
+        guestTable.assertSignUpOffered("Sign Up to Save Prediction (7)");
     }
 
     @Test

@@ -31,6 +31,7 @@ import org.mockito.quality.Strictness;
 import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.testsupport.TestCalendar;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.HierarchyValidator;
 import com.ligitabl.model.domain.contest.Contest;
@@ -107,7 +108,7 @@ class EnsureRegisteredUseCaseTest {
                 contestRepo,
                 predictionRepo,
                 entryRepo,
-                standingsRepo,
+                new PreviewRankingsSupport(seasonRepo, standingsRepo),
                 clock);
         when(contestRepo.findById(mainContest.getId())).thenReturn(Optional.of(mainContest));
         when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.empty());

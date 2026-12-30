@@ -5,6 +5,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.assertions.LocatorAssertions.ContainsTextOptions;
+import com.microsoft.playwright.options.AriaRole;
 
 import lombok.RequiredArgsConstructor;
 
@@ -13,6 +14,18 @@ import lombok.RequiredArgsConstructor;
 public class ChangesSummary {
 
     private final Page page;
+
+    public void resetAll() {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("reset all"))
+                .click();
+    }
+
+    public void assertNoLimit() {
+        assertThat(page.getByText("No limit", new Page.GetByTextOptions().setExact(true))
+                        .filter(new Locator.FilterOptions().setVisible(true)))
+                .hasCount(1);
+        assertThat(warning()).isHidden();
+    }
 
     public void assertWithinLimit(int limit) {
         assertThat(limitLabel(limit)).hasCount(1);

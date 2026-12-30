@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
+import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.contest.Entry;
@@ -18,7 +19,6 @@ import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.SeasonState;
-import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.ContestRepo;
@@ -26,7 +26,6 @@ import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 import com.ligitabl.model.repo.SeasonRepo;
-import com.ligitabl.model.repo.StandingsRepo;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +52,7 @@ public class EnsureRegisteredUseCase {
     private final ContestRepo contestRepo;
     private final SeasonPredictionRepo predictionRepo;
     private final EntryRepo entryRepo;
-    private final StandingsRepo standingsRepo;
+    private final PreviewRankingsSupport previewRankingsSupport;
     private final Clock clock;
 
     private record StartingPoint(int atRoundNumber, List<TeamRank> rankings) {}
@@ -152,19 +151,9 @@ public class EnsureRegisteredUseCase {
         if (atRoundNumber > season.getMaxRounds()) {
             return Either.left(new RegistrationError.Ended(current, season.getMaxRounds()));
         }
-        return Either.right(new StartingPoint(atRoundNumber, previousRoundRankings(season, current)));
-    }
-
-    private List<TeamRank> previousRoundRankings(Season season, int currentRoundPosition) {
-        if (currentRoundPosition < 3) {
-            return season.getInitialRankings();
-        }
-        return standingsRepo
-                .findBySeasonAndRoundPosition(season.getId(), currentRoundPosition - 2)
-                .map(standings -> standings.getRankings().stream()
-                        .map(StandingsTeamRank::getRanking)
-                        .toList())
-                .orElseGet(season::getInitialRankings);
+        return Either.right(new StartingPoint(
+                atRoundNumber,
+                previewRankingsSupport.getPreviousRoundRankings(season, current).rankings()));
     }
 
     private Registration register(UUID userId, Season season, Contest mainContest, StartingPoint start) {

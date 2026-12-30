@@ -19,6 +19,18 @@ public class App {
         return this;
     }
 
+    /** Follows the real link, so the page it lands on gets to clear the browser's storage. */
+    public App logOut() {
+        page.navigate("/auth/logout");
+        return this;
+    }
+
+    /** Signed out without visiting the logout page, so the browser's storage is left as it was. */
+    public App expireSession() {
+        page.context().clearCookies();
+        return this;
+    }
+
     /** A narrow phone. Call it before opening a page. */
     public App onPhone() {
         page.setViewportSize(360, 740);

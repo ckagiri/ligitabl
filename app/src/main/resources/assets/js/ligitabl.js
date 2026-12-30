@@ -14,8 +14,24 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
 });
 
 window.Ligitabl = window.Ligitabl || {};
-window.Ligitabl._MAX_INITIAL_SWAPS = 5;
-window.Ligitabl._MAX_OPENING_SWAPS = 2;
+
+// What the page can submit, keyed by the server's EditMode. swapLimit null means no limit. NONE
+// submits nothing, but the table can still be rearranged to plan the next regular swap.
+window.Ligitabl._EDIT_MODES = {
+    SETUP: {swapLimit: null, url: "/seasonprediction"},
+    OPENING: {swapLimit: 2, url: "/seasonprediction/opening-swaps"},
+    REGULAR: {swapLimit: 1, url: "/seasonprediction/swap"},
+    NONE: {swapLimit: 1, url: null},
+};
+
+window.Ligitabl._editModeState = function (editMode) {
+    return {
+        editMode,
+        canSwap: editMode !== "NONE",
+        isSetup: editMode === "SETUP",
+        swapLimit: Ligitabl._EDIT_MODES[editMode].swapLimit,
+    };
+};
 
 // Mirrors the CSS block in base.html that blanks .swapping / .selected-pulse on touch: where those
 // classes paint nothing, adding them and timing them out is work with no visible result.
@@ -272,7 +288,7 @@ window.Ligitabl._predictionBase = function (parsed, userId, roundId) {
         // 'inverted', the team climbing or dropping toward the pick.
         deltaMode: Ligitabl._readDeltaMode(savedPrefs),
         alwaysHoverable: false,
-        isInitialPrediction: false,
+        ...Ligitabl._editModeState("NONE"),
         showStandings: savedPrefs ? (savedPrefs.showStandings ?? true) : true,
         showFixtures: savedPrefs ? (savedPrefs.showFixtures ?? false) : false,
         showPoints: savedPrefs ? (savedPrefs.showPoints ?? false) : false,
@@ -463,9 +479,8 @@ window.Ligitabl._predictionBase = function (parsed, userId, roundId) {
             return swapCount;
         },
 
-        // Default: guests follow MAX_INITIAL_SWAPS limit. Overridden by predictionPage for authenticated users.
         exceedsLimit() {
-            return this.getSwapCount() > Ligitabl._MAX_INITIAL_SWAPS;
+            return this.swapLimit !== null && this.getSwapCount() > this.swapLimit;
         },
 
         getChangedTeams() {
@@ -763,22 +778,15 @@ window.Ligitabl._mapServerPredictions = function (predictions) {
 window.Ligitabl.predictionPage = function (el) {
     const parsed = Ligitabl._parseDataAttributes(el);
     const predictions = parsed.predictions;
-    const canSwapRaw = el?.dataset?.canSwap ?? "false";
     const canInteractRaw = el?.dataset?.canInteract ?? "false";
     const roundOpenRaw = el?.dataset?.roundOpen ?? "false";
     const isLastRoundRaw = el?.dataset?.isLastRound ?? "false";
-    const isInitialRaw = el?.dataset?.isInitialPrediction ?? "false";
-    const isOpeningRoundRaw = el?.dataset?.isOpeningRound ?? "false";
-    const isPreSeasonRegistrationRaw = el?.dataset?.isPreSeasonRegistration ?? "false";
-    const canSwap = canSwapRaw === "true" || canSwapRaw === "True";
     const canInteract = canInteractRaw === "true" || canInteractRaw === "True";
     const isRoundOpen = roundOpenRaw === "true" || roundOpenRaw === "True";
     const isLastRound = isLastRoundRaw === "true" || isLastRoundRaw === "True";
-    const isInitialPrediction = isInitialRaw === "true" || isInitialRaw === "True";
-    const isOpeningRound = isOpeningRoundRaw === "true" || isOpeningRoundRaw === "True";
-    const isPreSeasonRegistration = isPreSeasonRegistrationRaw === "true" || isPreSeasonRegistrationRaw === "True";
-    const MAX_INITIAL_SWAPS = Ligitabl._MAX_INITIAL_SWAPS;
-    const MAX_OPENING_SWAPS = Ligitabl._MAX_OPENING_SWAPS;
+    const editMode = el?.dataset?.editMode ?? "NONE";
+    // Team codes, best first. Empty unless the server offers a fresher table for the setup.
+    const latestOrder = Ligitabl._parseJSON(el?.dataset?.latestOrder ?? "[]", []);
 
     const userId = el?.dataset?.userId || 'unknown';
     const roundId = el?.dataset?.roundId || 'unknown';
@@ -874,7 +882,6 @@ window.Ligitabl.predictionPage = function (el) {
             const cleaned = (Array.isArray(pairs) ? pairs : [])
                 .filter((p) => p && p.teamACode && p.teamBCode && p.teamACode !== p.teamBCode)
                 .map((p) => ({teamACode: p.teamACode, teamBCode: p.teamBCode}));
-            if (cleaned.length === 0) return;
 
             const raw = localStorage.getItem(WHAT_IF_STORAGE_KEY);
             if (!raw) return;
@@ -912,52 +919,42 @@ window.Ligitabl.predictionPage = function (el) {
     }
 
     return Object.assign(base, {
-        canSwap,
+        ...Ligitabl._editModeState(editMode),
         // Raw server permission — Assigning canInteract here would clobber the getter.
         _canInteractRaw: canInteract,
         isRoundOpen,
         isLastRound,
-        isInitialPrediction,
-        isOpeningRound,
-        isPreSeasonRegistration,
         isSaving: false,
+        confirmingSetup: false,
         errorMessage: null,
         importedFromGuest: false,
         whatIfSwaps: [],
 
         init() {
             this._installSaveFlush();
-            if (isInitialPrediction || isOpeningRound || isPreSeasonRegistration) {
-                // 1. Auth localStorage first, pre-season registration included: the user has swapped
-                // since signing up. _validateSaved already drops stale rounds and team sets.
-                const authPrediction = loadAuthPrediction();
-                if (authPrediction) {
-                    this.teams = _extractTeams(authPrediction).map((t, idx) => ({...t, position: idx + 1}));
-                    this.swapStack = _extractSwapStack(authPrediction);
+            // 1. The table they built as a guest, which only the setup can take. It is newer than any
+            // draft of their own: every visit to this page clears guest storage.
+            if (this.isSetup) {
+                const guestPrediction = loadGuestPrediction();
+                if (guestPrediction) {
+                    this.teams = _extractTeams(guestPrediction).map((t, idx) => {
+                        const serverData = serverDataByCode[t.code];
+                        return {
+                            position: idx + 1,
+                            code: t.code,
+                            name: t.name,
+                            crestUrl: t.crestUrl,
+                            originalPosition: serverData ? serverData.position : idx + 1,
+                        };
+                    });
+                    this.swapStack = _extractSwapStack(guestPrediction);
+                    this.importedFromGuest = true;
                 }
+            }
 
-                // 2. No auth data — fall back to guest localStorage. Only for a genuine
-                // initial-prediction signup, never for pre-season registration or the
-                // opening round.
-                if (this.teams.length === 0 && isInitialPrediction && !isOpeningRound) {
-                    const guestPrediction = loadGuestPrediction();
-                    if (guestPrediction) {
-                        this.teams = _extractTeams(guestPrediction).map((t, idx) => {
-                            const serverData = serverDataByCode[t.code];
-                            return {
-                                position: idx + 1,
-                                code: t.code,
-                                name: t.name,
-                                crestUrl: t.crestUrl,
-                                originalPosition: serverData ? serverData.position : idx + 1,
-                            };
-                        });
-                        this.swapStack = _extractSwapStack(guestPrediction);
-                        this.importedFromGuest = true;
-                    }
-                }
-            } else {
-                // Non-initial: load auth localStorage only
+            // 2. This user's own unsaved changes. _validateSaved drops stale rounds and team sets. Not
+            // on a read-only table, which has no changes list or reset to show it isn't saved.
+            if (this.teams.length === 0 && canInteract) {
                 const authPrediction = loadAuthPrediction();
                 if (authPrediction) {
                     this.teams = _extractTeams(authPrediction).map((t, idx) => ({...t, position: idx + 1}));
@@ -974,6 +971,8 @@ window.Ligitabl.predictionPage = function (el) {
             // it is stale whichever branch populated this.teams.
             const hadGuestStorage = localStorage.getItem(GUEST_STORAGE_KEY) !== null;
             this._clearStorage(GUEST_STORAGE_KEY);
+            // The import is now this user's draft. Unsaved, it would be gone on the next page load.
+            if (this.importedFromGuest) this._saveToStorage(AUTH_STORAGE_KEY);
             if (hadGuestStorage && !this.importedFromGuest) {
                 // Banners set `imported` in their own x-init, which can run before this. The
                 // importedFromGuest case keeps its banner; reset()/submit clear it later.
@@ -1020,28 +1019,27 @@ window.Ligitabl.predictionPage = function (el) {
             this._saveToStorage(AUTH_STORAGE_KEY);
         },
 
+        // The setup may be saved as it stands; the other modes need something to submit.
         canUpdate() {
-            const swapCount = this.getSwapCount();
-            const treatAsInitial = this.isInitialPrediction || this.isPreSeasonRegistration;
-            if (!treatAsInitial && swapCount === 0) return false;
-            if (treatAsInitial) {
-                if (swapCount > MAX_INITIAL_SWAPS) return false;
-            } else if (this.isOpeningRound) {
-                if (swapCount > MAX_OPENING_SWAPS) return false;
-            } else {
-                if (swapCount > 1) return false;
-            }
-            return this.canSwap;
+            return this.canSwap && !this.exceedsLimit() && (this.isSetup || this.getSwapCount() > 0);
         },
 
-        exceedsLimit() {
-            if (this.isInitialPrediction || this.isPreSeasonRegistration) {
-                return this.getSwapCount() > MAX_INITIAL_SWAPS;
+        isLatestOrder() {
+            return this.teams.every((t, idx) => t.code === latestOrder[idx]);
+        },
+
+        // The swap stack starts again from here: "undo last" steps back to this table, and "reset
+        // all" to the player's own.
+        startFromLatest() {
+            if (this.getSwapCount() > 0 && !window.confirm("Replace the changes you've made with the latest standings?")) {
+                return;
             }
-            if (this.isOpeningRound) {
-                return this.getSwapCount() > MAX_OPENING_SWAPS;
-            }
-            return this.getSwapCount() > 1;
+            const byCode = Object.fromEntries(this.teams.map((t) => [t.code, t]));
+            if (latestOrder.length !== this.teams.length || !latestOrder.every((code) => byCode[code])) return;
+            this.teams = latestOrder.map((code, idx) => ({...byCode[code], position: idx + 1}));
+            this.selectedTeam = null;
+            this.swapStack = [];
+            this._saveToStorage(AUTH_STORAGE_KEY);
         },
 
         reset() {
@@ -1068,6 +1066,19 @@ window.Ligitabl.predictionPage = function (el) {
             }, 200);
         },
 
+        submit() {
+            if (this.isSetup) {
+                this.confirmingSetup = true;
+                return;
+            }
+            this.submitChanges();
+        },
+
+        confirmSetup() {
+            this.confirmingSetup = false;
+            this.submitChanges();
+        },
+
         submitChanges() {
             // Settle any deferred write now: on success _clearStorage runs, and a timer firing
             // after that would write the just-submitted state back.
@@ -1076,39 +1087,26 @@ window.Ligitabl.predictionPage = function (el) {
             const toast = document.getElementById("saving-toast");
             if (toast) toast.classList.remove("hidden");
 
-            let url, body;
-
-            // What reconcileWhatIfSwaps matches the sandbox against: the swaps actually tapped, in
-            // the {teamACode, teamBCode} shape the sandbox log records.
-            //
-            // Not _derivedSwaps: that minimal reconstruction reaches the same table with pairs the
-            // user never tapped, so once a team moves twice submitted swaps would survive as "not
-            // submitted". Sliced to what each branch sends: the batch endpoints take the whole
-            // stack, a standard swap only swapStack[0].
-            const _submittedStack =
-                this.isInitialPrediction || this.isPreSeasonRegistration || this.isOpeningRound
-                    ? this.swapStack
-                    : this.swapStack.slice(0, 1);
-            const submittedPairs = _submittedStack.map((s) => ({teamACode: s.a, teamBCode: s.b}));
-
             // Minimal pairs from the net permutation — swapStack may hold redundant taps. Same
             // helper the Changes Made card renders, so what the user sees listed is what is sent.
             const _derivedSwaps = Ligitabl._minimalSwapEntries(this.originalTeams, this.teams)
                 .map((e) => ({teamACode: e.teamACode, teamBCode: e.teamBCode}));
 
-            if (this.isInitialPrediction || this.isPreSeasonRegistration) {
-                url = "/seasonprediction";
+            // What reconcileWhatIfSwaps matches the sandbox against: the swaps actually tapped, in
+            // the {teamACode, teamBCode} shape the sandbox log records. Not _derivedSwaps, which
+            // reaches the same table with pairs the user may never have tapped. A regular swap sends
+            // one pair, so there the two are the same.
+            const submittedPairs = this.editMode === "REGULAR"
+                ? _derivedSwaps
+                : this.swapStack.map((s) => ({teamACode: s.a, teamBCode: s.b}));
+
+            let url = Ligitabl._EDIT_MODES[this.editMode].url;
+            if (this.isSetup) {
                 const _next = new URLSearchParams(window.location.search).get('next');
                 if (_next) url += '?next=' + encodeURIComponent(_next);
-                body = {swaps: _derivedSwaps};
-            } else if (this.isOpeningRound) {
-                url = "/seasonprediction/opening-swaps";
-                body = {swaps: _derivedSwaps};
-            } else {
-                const entry = this.swapStack[0];
-                url = "/seasonprediction/swap";
-                body = {teamACode: entry.a, teamBCode: entry.b};
             }
+            // The swap endpoint takes a bare pair. canUpdate() leaves exactly one here.
+            const body = this.editMode === "REGULAR" ? _derivedSwaps[0] : {swaps: _derivedSwaps};
 
             fetch(url, {
                 method: "POST",
@@ -1119,13 +1117,11 @@ window.Ligitabl.predictionPage = function (el) {
                 .then((data) => {
                     if (data.success) {
                         this._clearStorage(AUTH_STORAGE_KEY);
-                        if (this.importedFromGuest || ((this.isInitialPrediction || this.isPreSeasonRegistration) && !this.isOpeningRound)) {
-                            this._clearStorage(GUEST_STORAGE_KEY);
-                        }
+                        if (this.isSetup) this._clearStorage(GUEST_STORAGE_KEY);
                         // Only on success: a failed submit leaves the plan intact to retry from.
                         // this.teams is what was just submitted, so it's the new real table the
                         // surviving sandbox swaps get replayed onto.
-                        reconcileWhatIfSwaps(submittedPairs, this.teams);
+                        if (_derivedSwaps.length > 0) reconcileWhatIfSwaps(submittedPairs, this.teams);
                         if (data.nextUrl) {
                             window.location.href = data.nextUrl;
                             return;
@@ -1292,9 +1288,8 @@ window.Ligitabl.guestPredictionPage = function (el) {
 
     return Object.assign(base, {
         alwaysHoverable: true,
-        isInitialPrediction: true,
-        isOpeningRound: false,
-        isPreSeasonRegistration: false,
+        // Their first save, once they sign up, is the setup.
+        ...Ligitabl._editModeState("SETUP"),
 
         init() {
             this._installSaveFlush();

@@ -77,6 +77,8 @@ public class GetPredictionController {
         payload.put(
                 "last_swap_at",
                 result.lastSwapAt() == null ? null : result.lastSwapAt().toString());
+        payload.put("edit_mode", result.editMode().name());
+        payload.put("swap_limit", result.editMode().swapLimit());
         payload.put("can_swap", result.swapStatus().canSwap());
 
         if (result.swapStatus().blockedReason() != null) {

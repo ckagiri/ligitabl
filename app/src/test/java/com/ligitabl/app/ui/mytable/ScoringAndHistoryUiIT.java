@@ -1,8 +1,8 @@
 package com.ligitabl.app.ui.mytable;
 
-import static com.ligitabl.app.ui.pages.components.BannerKey.CREATE_ENTRY;
 import static com.ligitabl.app.ui.pages.components.BannerKey.HISTORICAL;
 import static com.ligitabl.app.ui.pages.components.BannerKey.SCORING;
+import static com.ligitabl.app.ui.pages.components.BannerKey.SETUP;
 import static com.ligitabl.app.ui.testdata.Teams.ARS;
 import static com.ligitabl.app.ui.testdata.Teams.AVL;
 import static com.ligitabl.app.ui.testdata.Teams.CHE;
@@ -41,24 +41,19 @@ class ScoringAndHistoryUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("matches finished, not joined: ready to join for the next round")
+    @DisplayName("matches finished, not joined: the setup is open, for the next round")
     void notJoinedWhileScoring() {
         a.season().withCurrentRound(a.round().setPosition(5).completed()).build();
         User player = a.player().build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        // Pins current code: both banners show, and they say much the same thing.
-        myTable.banners().assertShowing(CREATE_ENTRY, SCORING);
-        myTable.banners().assertText(SCORING, "Your table's ready for next round");
+        myTable.banners().assertShowing(SETUP, SCORING);
+        myTable.banners().assertText(SCORING, "Your table plays from the next one.");
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("CAN_CREATE_ENTRY")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .initialPrediction(true));
-        myTable.actions().assertSubmitEnabled("Submit Prediction to Join");
+                .assertFlags(
+                        EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
+        myTable.actions().assertSubmitEnabled("Save My Setup");
     }
 
     @Test
@@ -75,8 +70,7 @@ class ScoringAndHistoryUiIT extends AbstractUiIT {
         myTable.banners().assertText(HISTORICAL, "Gameweek 5 — You scored 30 points");
         myTable.roundState().assertShows("Finalized");
         myTable.historicalTable().assertScored();
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").lastRound(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").lastRound(true));
         myTable.actions().assertAbsent();
     }
 
@@ -128,8 +122,7 @@ class ScoringAndHistoryUiIT extends AbstractUiIT {
         myTable.banners().assertText(SCORING, "Points will be available shortly.");
         myTable.roundState().assertShows(roundState);
         myTable.statusIndicator().assertHidden();
-        myTable.editor()
-                .assertFlags(EditorFlags.builder().accessMode("READONLY").canInteract(true));
+        myTable.editor().assertFlags(EditorFlags.builder().editMode("NONE").canInteract(true));
         myTable.table().swap(ARS, LIV);
         myTable.actions().assertSubmitDisabled();
     }
