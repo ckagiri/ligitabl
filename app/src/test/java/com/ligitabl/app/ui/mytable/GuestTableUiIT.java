@@ -27,7 +27,7 @@ class GuestTableUiIT extends AbstractUiIT {
         GuestTablePage guestTable = app.guestTable().open();
 
         guestTable.banners().assertShowing(GUEST);
-        guestTable.banners().assertText(GUEST, "Your first save is a free, unlimited setup.");
+        guestTable.banners().assertText(GUEST, "Sign up to save and join the competition.");
         guestTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
         guestTable.assertSignUpOffered("Sign Up to Save Prediction");
         guestTable.assertNoRoundNavOrSubmit();

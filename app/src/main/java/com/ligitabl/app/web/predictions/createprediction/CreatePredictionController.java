@@ -111,7 +111,8 @@ public class CreatePredictionController {
             case CreatePredictionError.SeasonInSetupMode __ -> "Season is being reconfigured. Please try again "
                     + "shortly.";
             case CreatePredictionError.SeasonNotOpen __ -> "Predictions aren't open yet";
-            case CreatePredictionError.AlreadyJoined __ -> "You've already used your one-time setup";
+            case CreatePredictionError.AlreadyJoined
+            __ -> "You've already used your one-time setup. Reload to see your table.";
             case CreatePredictionError.MissingTeamCode __ -> "Choose two teams to swap";
             case CreatePredictionError.SameTeam __ -> "You must swap two different teams";
             case CreatePredictionError.InvalidTeamCode e -> "Team code not valid for this season: " + e.code();

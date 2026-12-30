@@ -44,7 +44,7 @@ class LoginGuestDraftUiIT extends AbstractUiIT {
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
         myTable.banners().assertShowing(SETUP);
-        myTable.banners().assertText(SETUP, "We've brought over the table you made as a guest.");
+        myTable.banners().assertText(SETUP, "We've brought over your guest table.");
         myTable.table().assertOrder(ARS, MCI, LIV, NEW, TOT, CHE, AVL, EVE);
         myTable.actions().assertSubmitEnabled("Save My Setup (2)");
 
@@ -71,7 +71,7 @@ class LoginGuestDraftUiIT extends AbstractUiIT {
                 userRepo.findByEmail(Email.create("new-player@example.com")).orElseThrow();
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(5);
         assertThat(the.predictionFor(player, season).isSetupAvailable()).isTrue();
-        myTable.banners().assertText(SETUP, "We've brought over the table you made as a guest.");
+        myTable.banners().assertText(SETUP, "We've brought over your guest table.");
         myTable.table().assertOrder(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
         myTable.actions().assertSubmitEnabled("Save My Setup (1)");
     }

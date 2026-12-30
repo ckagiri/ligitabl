@@ -238,20 +238,20 @@
                           <th:block
                             th:replace="~{fragments/setup-copy :: copy}"
                           ></th:block>
+                          You only get this once.
                         </th:block>
                         <th:block th:unless="${editMode == 'SETUP'}">
-                          Your table is set for the new season.
-                          <th:block
-                            th:if="${editMode == 'PRE_SEASON_SWAP' || cooldownRemaining != null}"
-                          >
-                            You can make 1 swap a day until Gameweek 1 opens, then 1 or 2 opening
-                            swaps.
-                            <th:block th:if="${cooldownRemaining != null}">
-                              Your next swap is in
-                              <strong th:text="${cooldownRemaining}">23h</strong>.
-                            </th:block>
+                          Your table is set.
+                          <th:block th:if="${editMode == 'PRE_SEASON_SWAP'}">
+                            You get 1 swap a day until Gameweek 1 opens.
+                          </th:block>
+                          <th:block th:if="${cooldownRemaining != null}">
+                            Next swap in
+                            <strong th:text="${cooldownRemaining}">23h</strong>.
                           </th:block>
                         </th:block>
+                        <!--/* An empty block, so whatever follows starts a new line */-->
+                        <span class="block mt-1"></span>
                         <th:block th:if="${predictionsOpenAt != null}">
                           Predictions open on
                           <strong
@@ -310,20 +310,21 @@
                       </p>
                       <p class="text-sm text-indigo-700 mt-1">
                         <th:block th:if="${isGuest}">
-                          Tap teams to swap them and arrange the table however
-                          you like.
-                          <a
-                            th:href="@{/auth/register}"
-                            class="underline font-medium hover:text-indigo-900"
-                            >Sign up</a
-                          >
-                          to save it. Your first save is a free, unlimited
-                          setup.
+                          Tap teams to swap and build your table — no swap limit.
+                          <span class="block mt-1">
+                            <a
+                              th:href="@{/auth/register}"
+                              class="underline font-medium hover:text-indigo-900"
+                              >Sign up</a
+                            >
+                            to save and join the competition.
+                          </span>
                         </th:block>
                         <th:block th:if="${editMode == 'SETUP'}">
                           <th:block
                             th:replace="~{fragments/setup-copy :: copy}"
                           ></th:block>
+                          <span class="block mt-1">You only get this once.</span>
                         </th:block>
                         <th:block th:if="${daysToPredictions != null}">
                           <span

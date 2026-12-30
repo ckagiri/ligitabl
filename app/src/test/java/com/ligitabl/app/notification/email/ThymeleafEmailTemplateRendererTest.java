@@ -216,7 +216,7 @@ class ThymeleafEmailTemplateRendererTest {
         assertThat(content.htmlBody())
                 .as("true whether or not they have used their setup")
                 .contains("one-time setup")
-                .contains("1 or 2 opening swaps");
+                .contains("up to 2 opening swaps");
         assertThat(content.htmlBody())
                 .as("names the deadline concretely; EnqueueSeasonInPlayUseCase guarantees round 1 is open")
                 .contains("Gameweek 1 is still open")

@@ -1041,7 +1041,7 @@ window.Ligitabl.predictionPage = function (el) {
         // The swap stack starts again from here: "undo last" steps back to this table, and "reset
         // all" to the player's own.
         startFromLatest() {
-            if (this.getSwapCount() > 0 && !window.confirm("Replace the changes you've made with the latest standings?")) {
+            if (this.getSwapCount() > 0 && !window.confirm("Replace your changes with these standings?")) {
                 return;
             }
             const byCode = Object.fromEntries(this.teams.map((t) => [t.code, t]));
@@ -1093,6 +1093,7 @@ window.Ligitabl.predictionPage = function (el) {
             // Settle any deferred write now: on success _clearStorage runs, and a timer firing
             // after that would write the just-submitted state back.
             this._flushSave();
+            this.errorMessage = null;
             this.isSaving = true;
             const toast = document.getElementById("saving-toast");
             if (toast) toast.classList.remove("hidden");

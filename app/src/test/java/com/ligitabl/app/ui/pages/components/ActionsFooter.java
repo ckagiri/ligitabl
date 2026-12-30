@@ -61,6 +61,22 @@ public class ActionsFooter {
                 .click();
     }
 
+    /** Saves the setup, expecting the server to refuse it and the page to say why, undismissibly. */
+    public void saveSetupExpectingRefusal(String reason) {
+        saveSetup();
+        assertThat(error()).containsText(reason);
+        assertThat(page.getByTestId("actions-footer")
+                        .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Dismiss")))
+                .hasCount(0);
+    }
+
+    /** Leaves the second save unanswered, so only starting it can have cleared the reason. */
+    public void assertSavingAgainClearsTheReason() {
+        page.route("**/seasonprediction", route -> {});
+        saveSetup();
+        assertThat(error()).isHidden();
+    }
+
     /** Presses submit, then backs out of saving the setup. */
     public void backOutOfSavingSetup() {
         submit().click();
@@ -88,9 +104,12 @@ public class ActionsFooter {
     }
 
     private String errorText() {
-        Locator error = page.getByTestId("submit-error");
-        assertThat(error).not().isEmpty();
-        return error.textContent();
+        assertThat(error()).not().isEmpty();
+        return error().textContent();
+    }
+
+    private Locator error() {
+        return page.getByTestId("submit-error");
     }
 
     private Locator submit() {

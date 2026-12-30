@@ -108,7 +108,7 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("an older table can start again from the latest standings, and go back")
+    @DisplayName("an older table can start again from newer standings, and go back")
     void startFromLatestStandings() {
         Season season = a.season()
                 .withCurrentRound(5)
@@ -122,7 +122,7 @@ class JoiningUiIT extends AbstractUiIT {
                 .withSetupAvailable()
                 .build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
-        myTable.banners().assertText(SETUP, "You've been playing since Gameweek 2.");
+        myTable.banners().assertText(SETUP, "✨ One-Time Setup Make as many swaps as you like");
         myTable.assertLatestOffered("GW3");
 
         myTable.startFromLatest();
@@ -140,7 +140,7 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("a new player already starts from the latest standings, so they aren't offered")
+    @DisplayName("a new player already starts from the newer standings, so they aren't offered")
     void latestNotOfferedToANewPlayer() {
         a.season()
                 .withCurrentRound(5)
@@ -200,6 +200,18 @@ class JoiningUiIT extends AbstractUiIT {
         myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
         myTable.statusIndicator().assertCooldown("24h");
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("round locks before they save: the reason stays until they try again")
+    void refusedSaveSaysWhy() {
+        Season season = a.season().withCurrentRound(5).build();
+        MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
+
+        seasonProgress.lockCurrentRound(season);
+
+        myTable.actions().saveSetupExpectingRefusal("Matches are in progress.");
+        myTable.actions().assertSavingAgainClearsTheReason();
     }
 
     @Test

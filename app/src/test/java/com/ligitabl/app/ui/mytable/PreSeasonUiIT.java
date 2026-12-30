@@ -48,7 +48,7 @@ class PreSeasonUiIT extends AbstractUiIT {
 
         assertThat(the.entryFor(player, season).getJoinedAtRound()).isZero();
         myTable.banners().assertShowing(REGISTERED);
-        myTable.banners().assertText(REGISTERED, "Rearrange your table as much as you like");
+        myTable.banners().assertText(REGISTERED, "Make as many swaps as you like");
         myTable.roundState().assertHidden();
         myTable.editor()
                 .assertFlags(
@@ -102,7 +102,7 @@ class PreSeasonUiIT extends AbstractUiIT {
         myTable.table().moveDown(LIV, 1);
         myTable.actions().submitAndAwaitReload();
 
-        myTable.banners().assertText(REGISTERED, "Your next swap is in 24h");
+        myTable.banners().assertText(REGISTERED, "Next swap in 24h");
         myTable.editor()
                 .assertFlags(
                         EditorFlags.builder().editMode("NONE").roundOpen(true).canInteract(true));
@@ -124,7 +124,7 @@ class PreSeasonUiIT extends AbstractUiIT {
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        myTable.banners().assertText(REGISTERED, "Your next swap is in 23h");
+        myTable.banners().assertText(REGISTERED, "Next swap in 23h");
         myTable.table().swap(ARS, LIV);
         myTable.actions().assertSubmitDisabled("Update Prediction (1)");
     }

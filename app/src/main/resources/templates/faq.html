@@ -70,9 +70,9 @@
                   </li>
                   <li>
                     Setting up is
-                    <strong class="text-gray-900">free and unlimited</strong>,
+                    <strong class="text-gray-900">unlimited</strong>,
                     but you only do it once. After that it&rsquo;s one swap every
-                    24 hours, plus one or two when a new gameweek opens.
+                    24 hours, plus up to two when a new gameweek opens.
                   </li>
                   <li>
                     This game is about
@@ -331,19 +331,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Your one chance to rearrange the whole table, with as many
-                swaps as you like, for free. It&rsquo;s yours until you save it,
-                however long that takes. If your gameweek has already kicked off
-                it waits for the next one to open. Saving uses it up, even if you
-                changed nothing, and the normal swap rules apply from then on. If you joined a while ago, you can start
-                from the latest standings instead of the table you were given.
-              </p>
+                <p class="mb-3">
+                  Your one chance to rearrange the whole table, with as many
+                  swaps as you like. If your gameweek has already kicked off, it
+                  waits for the next one to open.
+                </p>
+                <p>
+                  Saving uses it up, even if you changed nothing. After that, the
+                  normal swap rules apply.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -442,18 +445,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                When a new gameweek opens you can make one or two swaps in a
-                single update, even if your 24 hours aren&rsquo;t up. You get one
-                go at it per gameweek, and the 24-hour clock starts again
-                afterwards. The gameweek you save your one-time setup in has no
-                opening swaps: the setup takes their place.
-              </p>
+                <p class="mb-3">
+                  When a new gameweek opens you can make up to two swaps in a
+                  single update, once per gameweek. The 24-hour clock starts again
+                  afterwards.
+                </p>
+                <p>
+                  The gameweek you save your one-time setup in has no opening
+                  swaps: the setup takes their place.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -582,6 +589,42 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
+                <span>I signed up in the off-season. Am I in?</span>
+                <svg
+                  class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
+                  :class="open ? 'rotate-180' : ''"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </button>
+              <div
+                x-show="open"
+                x-transition
+                x-cloak
+                class="text-sm text-gray-600 pb-3"
+              >
+                <p class="mb-3">
+                  Not yet. Sign in once pre-season opens and you&rsquo;re entered.
+                </p>
+                <p>
+                  Missed pre-season? Sign in any time during the season to join.
+                </p>
+              </div>
+            </div>
+            <div class="py-1" x-data="{ open: false }">
+              <button
+                type="button"
+                @click="open = !open"
+                class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
+              >
                 <span>How many swaps do I get in pre-season?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
@@ -604,7 +647,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                As many as you like, in your one-time setup. After you save it you get one swap every 24 hours until gameweek 1 opens, when you get one or two opening swaps.
+                As many as you like, in your one-time setup. After you save it you get one swap every 24 hours until gameweek 1 opens, when you get up to two opening swaps.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
