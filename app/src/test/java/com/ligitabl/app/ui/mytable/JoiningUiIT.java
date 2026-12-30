@@ -78,18 +78,35 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("once the round locks, an unsaved setup gives way to the table being scored")
+    @DisplayName("once the last round locks, an unsaved setup gives way to the table being scored")
     void unsavedSetupIsNotShownAsTheirTable() {
-        Season season = a.season().withCurrentRound(5).build();
+        Season season = a.season().onLastRound(a.round().setPosition(5)).build();
         MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
         myTable.table().swap(MCI, ARS);
         seasonProgress.lockCurrentRound(season);
 
         myTable.reload();
 
-        myTable.banners().assertVariant(LOCKED, "setupWaiting");
+        myTable.banners().assertVariant(LOCKED, "seasonCompleting");
         myTable.actions().assertAbsent();
         myTable.table().assertOrder(MCI, ARS, LIV, CHE, TOT, NEW, AVL, EVE);
+    }
+
+    @Test
+    @DisplayName("the round locks while they build: the setup still saves, for the next round")
+    void roundLocksBeforeTheySave() {
+        Season season = a.season().withCurrentRound(5).build();
+        User player = a.player().build();
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+        myTable.table().swap(MCI, ARS);
+        seasonProgress.lockCurrentRound(season);
+
+        myTable.actions().saveSetupAndAwaitReload();
+
+        myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
+        myTable.banners().assertText(LOCKED, "Gameweek 5 keeps the table you had before.");
+        assertThat(the.predictionFor(player, season).getRankingsRound()).isEqualTo(6);
+        assertThat(the.savedOrderFor(player, season)).containsExactly(ARS, MCI, LIV, CHE, TOT, NEW, AVL, EVE);
     }
 
     @Test
@@ -203,14 +220,14 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("round locks before they save: the reason stays until they try again")
+    @DisplayName("the last round locks before they save: the reason stays until they try again")
     void refusedSaveSaysWhy() {
-        Season season = a.season().withCurrentRound(5).build();
+        Season season = a.season().onLastRound(a.round().setPosition(5)).build();
         MyTablePage myTable = app.loginAs(a.player().build()).myTable().open();
 
         seasonProgress.lockCurrentRound(season);
 
-        myTable.actions().saveSetupExpectingRefusal("Matches are in progress.");
+        myTable.actions().saveSetupExpectingRefusal("The final gameweek has locked, so it's too late to save a table.");
         myTable.actions().assertSavingAgainClearsTheReason();
     }
 
@@ -228,8 +245,8 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("locked round they are already playing: the setup waits for the next one")
-    void setupWaitsWhileLocked() {
+    @DisplayName("locked round they are already playing: the setup counts from the next one")
+    void setupWhileLocked() {
         Season season =
                 a.season().withCurrentRound(a.round().setPosition(5).locked()).build();
         User player = a.player().build();
@@ -238,10 +255,13 @@ class JoiningUiIT extends AbstractUiIT {
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.banners().assertShowing(LOCKED);
-        myTable.banners().assertVariant(LOCKED, "setupWaiting");
-        myTable.banners().assertText(LOCKED, "Your one-time setup unlocks when Gameweek 6 opens.");
-        myTable.actions().assertAbsent();
-        myTable.table().assertIgnoresSwap(ARS, LIV);
+        myTable.banners().assertVariant(LOCKED, "setup");
+        myTable.banners().assertText(LOCKED, "It's scored from Gameweek 6. Gameweek 5 keeps the table you have now.");
+        myTable.table().swap(ARS, LIV);
+        myTable.actions().saveSetupAndAwaitReload();
+
+        myTable.banners().assertVariant(LOCKED, "futureRoundSwap");
+        myTable.statusIndicator().assertCooldown("24h");
     }
 
     @Test

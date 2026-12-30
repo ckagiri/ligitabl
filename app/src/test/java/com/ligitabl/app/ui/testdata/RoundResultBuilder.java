@@ -57,7 +57,7 @@ public class RoundResultBuilder {
         return resultRepo.save(RoundResult.builder()
                 .roundSubmissionId(submission.getId())
                 .rankings(ranks)
-                .lastSwapAt(prediction.latestSwapAt())
+                .lastSwapAt(prediction.latestSwapAt(round))
                 .totalScore(totalScore != null ? totalScore : Teams.maxHitPoints() - hits)
                 .zeroesCount(
                         (int) ranks.stream().filter(rank -> rank.getHit() == 0).count())

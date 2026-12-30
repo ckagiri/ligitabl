@@ -28,4 +28,15 @@ public class RoundSubmission extends AbstractModel<UUID> {
 
     @NotNull
     private UUID seasonPredictionId;
+
+    /** The table {@code prediction} holds now, as the one {@code roundPosition} is scored on. */
+    public static RoundSubmission snapshotOf(SeasonPrediction prediction, int roundPosition) {
+        return RoundSubmission.builder()
+                .userId(prediction.getUserId())
+                .seasonId(prediction.getSeasonId())
+                .roundPosition(roundPosition)
+                .rankings(List.copyOf(prediction.getCurrentRankings()))
+                .seasonPredictionId(prediction.getId())
+                .build();
+    }
 }

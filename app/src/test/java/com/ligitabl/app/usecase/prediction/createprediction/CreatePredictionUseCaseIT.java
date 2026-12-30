@@ -37,6 +37,7 @@ import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.repo.EntryRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 
 @SpringBootTest
@@ -76,6 +77,9 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
 
     @Autowired
     EntryRepo entryRepo;
+
+    @Autowired
+    RoundSubmissionRepo submissionRepo;
 
     @Autowired
     Clock clock;
@@ -237,6 +241,28 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             assertThat(result.isRight()).isTrue();
             assertThat(result.get().rankingsRound()).isEqualTo(2);
             assertThat(result.get().message()).contains("Round 2");
+        }
+
+        @Test
+        @DisplayName("registered before the lock: the locked round keeps their table, the setup is for the next")
+        void keepsTheLockedRoundsTable() {
+            updateCurrentRoundStatus(RoundStatus.OPEN);
+            ensureRegistered.execute(userId);
+            updateCurrentRoundStatus(RoundStatus.LOCKED);
+
+            var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
+
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
+            assertThat(submissionRepo
+                            .findByUserAndSeasonAndRound(userId, seasonId, 1)
+                            .orElseThrow()
+                            .getRankings())
+                    .isEqualTo(INITIAL_RANKINGS);
+            assertThat(predictionRepo
+                            .findByUserAndSeason(userId, seasonId)
+                            .orElseThrow()
+                            .getCurrentRankings())
+                    .isNotEqualTo(INITIAL_RANKINGS);
         }
 
         @Test

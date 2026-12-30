@@ -196,7 +196,7 @@
             <th:block th:if="${isInPlay || isOffSeason}">
               <div
                 th:replace="~{fragments/access-banners :: banners(
-                  ${isGuest}, ${editMode}, ${canRearrange}, ${setupWaiting},
+                  ${isGuest}, ${editMode}, ${canRearrange},
                   ${nextSwapFree}, ${cooldownRemaining}, ${isCurrentRound}, ${roundState},
                   ${totalScore}, ${viewingRound}, ${hasRoundResult},
                   ${currentRound}, ${lastRound}, ${joinedAtRound}, ${seasonCompleted},
@@ -416,7 +416,7 @@
 roundState=[[${roundState}]]
 isCurrentRound=[[${isCurrentRound}]] viewingRound=[[${viewingRound}]] currentRound=[[${currentRound}]] lastRound=[[${lastRound}]]
 rankingsRound=[[${rankingsRound}]] joinedAtRound=[[${joinedAtRound}]] seasonCompleted=[[${seasonCompleted}]] hasRoundResult=[[${hasRoundResult}]]
-editMode=[[${editMode}]] canRearrange=[[${canRearrange}]] setupWaiting=[[${setupWaiting}]] cooldownRemaining=[[${cooldownRemaining}]]
+editMode=[[${editMode}]] canRearrange=[[${canRearrange}]] cooldownRemaining=[[${cooldownRemaining}]]
 isGuest=[[${isGuest}]]
 nextSwapFree=[[${nextSwapFree}]]
 isPreSeason=[[${isPreSeason}]] isOffSeason=[[${isOffSeason}]] isInPlay=[[${isInPlay}]] isInactive=[[${isInactive}]] daysToPredictions=[[${daysToPredictions}]] daysToPreSeason=[[${daysToPreSeason}]] predictionsAboutToStart=[[${predictionsAboutToStart}]] preSeasonAboutToStart=[[${preSeasonAboutToStart}]]

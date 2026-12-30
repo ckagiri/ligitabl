@@ -204,8 +204,8 @@ class GetUserPredictionUseCaseTest {
         "0, false, SETUP, 5",
         "3, false, SETUP, 5",
         "5, false, SETUP, 5",
-        "0, true, NONE, 5",
-        "5, true, NONE, 5",
+        "0, true, SETUP, 6",
+        "5, true, SETUP, 6",
         "6, true, SETUP, 6",
     })
     void unusedSetup_isOfferedOnTheUsersOwnTable(
@@ -245,19 +245,19 @@ class GetUserPredictionUseCaseTest {
     /** Round 5 is current, and round 6 is open. */
     @ParameterizedTest(name = "setup unused={0}, at round {1}, swapped {2}h ago, locked={3}, max rounds {4}")
     @CsvSource({
-        // unused, at, hoursAgo, locked, maxRounds | mode,    rearrange, cooldown h, free,  waiting
-        "true,     5,  ,         false,  20,         SETUP,   true,      ,           false, false",
-        "true,     5,  ,         true,   20,         NONE,    false,     ,           false, true",
-        "true,     5,  ,         true,   5,          NONE,    false,     ,           false, false",
-        "true,     6,  ,         true,   20,         SETUP,   true,      ,           false, false",
-        "false,    5,  ,         false,  20,         REGULAR, true,      ,           true,  false",
-        "false,    5,  1,        false,  20,         NONE,    true,      23,         false, false",
-        "false,    5,  25,       false,  20,         REGULAR, true,      ,           false, false",
-        "false,    4,  1,        false,  20,         OPENING, true,      ,           false, false",
-        "false,    4,  25,       true,   20,         NONE,    true,      ,           false, false",
-        "false,    4,  25,       true,   5,          NONE,    false,     ,           false, false",
-        "false,    6,  1,        true,   20,         NONE,    true,      23,         false, false",
-        "false,    6,  25,       true,   20,         REGULAR, true,      ,           false, false",
+        // unused, at, hoursAgo, locked, maxRounds | mode,    rearrange, cooldown h, free
+        "true,     5,  ,         false,  20,         SETUP,   true,      ,           false",
+        "true,     5,  ,         true,   20,         SETUP,   true,      ,           false",
+        "true,     5,  ,         true,   5,          NONE,    false,     ,           false",
+        "true,     6,  ,         true,   20,         SETUP,   true,      ,           false",
+        "false,    5,  ,         false,  20,         REGULAR, true,      ,           true",
+        "false,    5,  1,        false,  20,         NONE,    true,      23,         false",
+        "false,    5,  25,       false,  20,         REGULAR, true,      ,           false",
+        "false,    4,  1,        false,  20,         OPENING, true,      ,           false",
+        "false,    4,  25,       true,   20,         NONE,    true,      ,           false",
+        "false,    4,  25,       true,   5,          NONE,    false,     ,           false",
+        "false,    6,  1,        true,   20,         NONE,    true,      23,         false",
+        "false,    6,  25,       true,   20,         REGULAR, true,      ,           false",
     })
     void currentRound_saysWhatCanBeDone(
             boolean setupUnused,
@@ -268,8 +268,7 @@ class GetUserPredictionUseCaseTest {
             EditMode mode,
             boolean canRearrange,
             Integer cooldownHours,
-            boolean nextSwapFree,
-            boolean setupWaiting) {
+            boolean nextSwapFree) {
         stubActiveSeason(createSeason(maxRounds));
         stubCurrentRound(5, locked);
         lenient()
@@ -289,7 +288,6 @@ class GetUserPredictionUseCaseTest {
         assertEquals(canRearrange, data.canRearrange());
         assertEquals(cooldownHours == null ? null : Duration.ofHours(cooldownHours), data.cooldownRemaining());
         assertEquals(nextSwapFree, data.nextSwapFree());
-        assertEquals(setupWaiting, data.setupWaiting());
     }
 
     @ParameterizedTest(name = "setup unused={0}, round locked={1}, last swap {2}h ago")
@@ -323,7 +321,6 @@ class GetUserPredictionUseCaseTest {
         assertEquals(hoursLeft == null ? null : Duration.ofHours(hoursLeft), data.cooldownRemaining());
         assertTrue(data.canRearrange());
         assertFalse(data.nextSwapFree());
-        assertFalse(data.setupWaiting());
     }
 
     // ── Latest standings, to start the setup from ────────────────────────────

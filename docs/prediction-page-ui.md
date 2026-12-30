@@ -52,7 +52,7 @@ Signing up or in registers the player (see [Registration](#registration)). Their
 - `POST /seasonprediction` (`CreatePredictionUseCase`) saves the setup. It takes any number of swaps, including none, and records none of them in the swap history.
 - Saving sets `lastSwapAt = now`, even with no swaps, so the 24h cooldown starts.
 - It also makes the saved table the player's `initialRankings`, sets `rankingsRound` and `openingCommittedRound` to the round it is first scored in (0 in pre-season), and clears `setupAvailable`.
-- That round must still be open. A player already in the current round can't save once it locks (`RoundNotOpen`) and waits for the next one. A player who registered after the lock is in the next round already, so they can save straight away.
+- That round is the current one while it is open, and the next one once it has locked: see [Registration](#registration).
 - Until it is saved, opening and regular swaps are refused with `UseSetupFirst`.
 - An untouched setup doesn't stop the table playing: it is scored as it stands.
 
@@ -77,7 +77,7 @@ Once the setup (or an older player's next-swap bonus) is spent, each new round g
 
 **Condition:** the user has swapped before, the **target round** is `OPEN`, and `openingCommittedRound < targetRound` (`SeasonPrediction.openingSwapEligibility`, asked through `EditModeResolver`).
 
-- The target round (`SeasonPrediction.swapTargetRound`) is the next round for a user who joined while the current one was locked, and the current round for everyone else.
+- The target round (`SeasonPrediction.swapTargetRound`) is the next round for a user who joined, or saved their setup, while the current one was locked, and the current round for everyone else.
 - `openingCommittedRound == 0` marks rows older than that column. For those, the window is open when `rankingsRound` is not the target round.
 - The window ignores a 24h cooldown still running from the round before.
 
@@ -140,7 +140,9 @@ Nobody is registered, by any route, when the season is completed, in setup mode,
 
 **Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `rankingsRound <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `rankingsRound` forward), so a pre-season table is fully scored from the first finalized round. If the player never returns, it plays as it is.
 
-**The setup on the page.** `GetUserPredictionUseCase.buildCurrentRoundView` shows the player's own table. The edit mode is `SETUP` when the setup can be saved now, and `NONE` when its round has locked. In that second case `setupWaiting` is true and the table is read-only. A guest draft is imported only in `SETUP`, and login clears it once the setup is used. It replaces any unsaved draft of the player's own, because it is always newer.
+**Saving the setup while the round is locked.** It counts from the next round (`SeasonPrediction.setupRound`). If the player is already in the locked round, `CreatePredictionUseCase` first stores the table they have as that round's `RoundSubmission`. `FinalizeRoundUseCase` scores a stored submission rather than taking a new one, so the locked round's score can't change. Until it is scored, the public page and the leaderboard's player details show the stored table, and the player's own page shows the new one. Once the last round has locked the setup is refused (`Ended`).
+
+**The setup on the page.** `GetUserPredictionUseCase.buildCurrentRoundView` shows the player's own table. The edit mode is `SETUP` until it is saved. Once the last round has locked there is no round left for it, so the mode is `NONE` and the table is read-only. A guest draft is imported only in `SETUP`, and login clears it once the setup is used. It replaces any unsaved draft of the player's own, because it is always newer.
 
 **Unsaved drafts.** The player's changes are kept in localStorage under `ligitabl.prediction.<userId>` until they are saved or the round changes. A read-only table ignores them and shows the saved order. Logging out clears them; an expired session doesn't.
 
@@ -159,7 +161,7 @@ An open round locks at its first kickoff, even while the feed still reports the 
 | State       | Description                          | User Actions                                              |
 | ----------- | ------------------------------------ | --------------------------------------------------------- |
 | `open`      | Round open for predictions           | Create prediction, swap (subject to cooldown/windows)     |
-| `locked`    | First match has kicked off           | Setup and swaps only for players in the next round. Others can rearrange the table but not submit, except a player with an unused setup, whose table is read-only |
+| `locked`    | First match has kicked off           | The setup can be saved, for the next round. Swaps only for players in the next round. Others can rearrange the table but not submit |
 | `completed` | Matches finished, scoring pending    | Same as locked                                            |
 | `finalized` | Results scored, pointer not yet moved | Same as locked; brief transitional state                  |
 | `advanced`  | Pointer moved on (mid-season) or season complete (last round) | Read-only                        |
@@ -200,10 +202,9 @@ boolean seasonCompleted = currentRoundStatus == RoundStatus.ADVANCED && currentR
 
 `EditModeResolver` decides it, for this page and for `GET /api/seasonprediction`. It covers the season's phase and setup mode as well as the round and the cooldown, so nothing downstream gates it again. It also says why a regular swap is refused, and when a cooldown ends. `SwapEligibilityConsistencyTest` checks that it agrees with the use cases that take the submission.
 
-`UserPredictionViewData` carries the mode with three more answers:
+`UserPredictionViewData` carries the mode with two more answers:
 
 - `canRearrange`: taps move teams. True in every mode but `NONE`. In `NONE` it is still true for a player whose setup is used, while the season is in pre-season or in play, out of setup mode and its last round hasn't closed, so **they can rearrange the table during a cooldown or a locked round, with submit disabled**.
-- `setupWaiting`: the setup is unused, but its round has locked.
 - `nextSwapFree`: see [Next Swap Bonus](#next-swap-bonus).
 
 ## What the Script Is Told
@@ -247,6 +248,7 @@ All access banners live in `fragments/access-banners.html` and render only when 
 "✨ One-Time Setup — You're in from Gameweek N! Make as many swaps as you like, then save. You only get this once."
 
 - A player who joined in an earlier round doesn't see "You're in from Gameweek N!"
+- Once the round is completed, before the next one opens, a player already in round N sees "It's scored from Gameweek N+1. Gameweek N keeps the table you have now." instead of "You're in from Gameweek N!"
 - With an imported guest draft (localStorage `ligitabl.guestPrediction`), it adds "We've brought over your guest table."
 
 The shared wording is `copy` in `fragments/setup-copy.html`, which the locked and pre-season banners use too. It expects an Alpine `imported` boolean in scope, and every caller declares it with the same `x-data`/`x-init`.
@@ -294,9 +296,8 @@ Variant selected via `lockedVariant`:
 | Variant            | Condition                                 | Style  | Message                                                                 |
 | ------------------ | ----------------------------------------- | ------ | ----------------------------------------------------------------------- |
 | `seasonCompleting` | `isLastRound`                             | yellow | "🔒 Season Completing — This is the final round. Matches are in progress and predictions are locked." |
-| `setup`            | `editMode == 'SETUP'`                     | blue   | "👋 Matches In Progress — Make as many swaps as you like, then save. You only get this once. It's scored from Gameweek N+1." |
-| `setupWaiting`     | `setupWaiting`                            | yellow | "🔒 Round Locked — Matches are in progress. Your one-time setup unlocks when Gameweek N+1 opens." |
-| `futureRoundSwap`  | `isFutureRoundPrediction && canRearrange` | blue   | "👋 Matches In Progress — Your prediction will be scored next round. You can still make swaps." |
+| `setup`            | `editMode == 'SETUP'`                     | blue   | "👋 Matches In Progress — Make as many swaps as you like, then save. You only get this once. It's scored from Gameweek N+1." A player already in round N also sees "Gameweek N keeps the table you have now." |
+| `futureRoundSwap`  | `isFutureRoundPrediction && canRearrange` | blue   | "👋 Matches In Progress — Your prediction will be scored next round. You can still make swaps." After a setup saved during the lock: "Gameweek N keeps the table you had before." |
 | `locked` (default) | otherwise                                 | yellow | "🔒 Round Locked — Matches are in progress. Predictions are locked until results are finalized." |
 
 ### 7. Scoring Banner (yellow)
@@ -304,8 +305,7 @@ Variant selected via `lockedVariant`:
 **Condition:** `!isGuest && isCurrentRound && (roundState == 'completed' || roundState == 'finalized') && !seasonCompleted && editMode != 'SETUP'`
 
 - Default: "⏳ Scoring — Scoring predictions. Points will be available shortly."
-- `setupWaiting` adds: "Your one-time setup unlocks when Gameweek N+1 opens."
-- In `SETUP` only the setup banner shows: it already says which gameweek the table is in from.
+- In `SETUP` only the setup banner shows: it says which gameweek the setup counts from.
 
 ### 8. Historical Round Info Banner (blue)
 
@@ -403,9 +403,9 @@ otherwise                                 → CooldownElapsed (swap allowed)
 | After opening swaps             | `NONE`    | 🟡 Cooldown active         |
 | Cooldown expires                | `REGULAR` | ✅ Swap Available          |
 
-### Scenario Trace: Joined During Locked Round (Future-Round Prediction)
+### Scenario Trace: Setup Used During Locked Round (Future-Round Prediction)
 
-User registered for GW 23 during locked GW 22 (`rankingsRound = 23`, `currentRound = 22`, `roundState = 'locked'`):
+GW 22 is locked (`currentRound = 22`, `roundState = 'locked'`). The user registered during it (`rankingsRound = 23`), or before it and still has the setup, which moves them to 23 when saved:
 
 | Step                        | Edit mode | Banner                                    |
 | --------------------------- | --------- | ----------------------------------------- |
@@ -418,8 +418,6 @@ The table can be rearranged at every step.
 ### Scenario Trace: Own Prediction, Current Round Locked In
 
 `rankingsRound <= currentRound`, `roundState = 'locked'`: the edit mode is `NONE`, but the table can still be rearranged and the footer is there with submit disabled. No status indicator. The banner is the yellow "🔒 Round Locked", or "✨ Next Swap Available!" for a user who has never swapped.
-
-With the setup unused, the table is read-only and has no footer. The banner says the setup unlocks when the next round opens.
 
 On the last round the table is fixed and there is no footer.
 

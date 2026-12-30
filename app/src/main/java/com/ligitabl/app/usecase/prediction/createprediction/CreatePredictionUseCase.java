@@ -20,13 +20,14 @@ import com.ligitabl.app.usecase.prediction.shared.SwapHelper;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Round;
-import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.TeamRank;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.TeamSwap;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.RoundRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 
 import lombok.RequiredArgsConstructor;
@@ -50,6 +51,7 @@ public class CreatePredictionUseCase {
     private final RoundSupport roundSupport;
     private final SeasonPredictionRepo predictionRepo;
     private final EntryRepo entryRepo;
+    private final RoundSubmissionRepo submissionRepo;
     private final Clock clock;
 
     private record Ctx(Registration registration, Entry entry, List<TeamSwap> swaps) {
@@ -72,8 +74,8 @@ public class CreatePredictionUseCase {
                 .flatMap(registration -> validateSwaps(request.swaps(), registration.prediction())
                         .flatMap(swaps -> findEntry(userId, registration.season())
                                 .map(entry -> new Ctx(registration, entry, swaps))))
-                .flatMap(ctx -> resolveSetupRound(ctx.season(), ctx.prediction(), now)
-                        .map(round -> saveSetup(ctx, round, now)));
+                .flatMap(ctx -> resolveSetupTarget(ctx.season(), ctx.prediction(), now)
+                        .map(target -> saveSetup(ctx, target, now)));
     }
 
     private static Either<CreatePredictionError, Registration> requireSetupAvailable(Registration registration) {
@@ -116,29 +118,35 @@ public class CreatePredictionUseCase {
                 .orElseGet(() -> Either.left(new CreatePredictionError.MainContestNotFound()));
     }
 
-    /**
-     * The round the setup is first scored in, or 0 in pre-season. A user already playing a round
-     * can't change their table once it locks; one who joined after the lock is playing the next.
-     */
-    private Either<CreatePredictionError, Integer> resolveSetupRound(
+    /** Where the setup goes. {@code lockedRound} is a round the user is already playing, or null. */
+    private record SetupTarget(int round, Integer lockedRound) {}
+
+    /** The round the setup is first scored in, or 0 in pre-season. The last round has none after it. */
+    private Either<CreatePredictionError, SetupTarget> resolveSetupTarget(
             Season season, SeasonPrediction prediction, Instant now) {
         if (season.isPreSeason(now)) {
-            return Either.right(ROUND_ZERO);
+            return Either.right(new SetupTarget(ROUND_ZERO, null));
         }
         Optional<Round> found = roundRepo.findById(season.getCurrentRoundId());
         if (found.isEmpty()) {
             return Either.left(new CreatePredictionError.CurrentRoundNotFound(season.getId()));
         }
         int current = found.get().getPosition();
-        int target = prediction.swapTargetRound(current);
-        if (target == current && roundSupport.resolveJoinEligibilityStatus(found.get()) != RoundStatus.OPEN) {
-            return Either.left(new CreatePredictionError.RoundNotOpen(current));
+        int target = prediction.setupRound(current, roundSupport.resolveJoinEligibilityStatus(found.get()));
+        if (target > season.getMaxRounds()) {
+            return Either.left(new CreatePredictionError.Ended(current, season.getMaxRounds()));
         }
-        return Either.right(target);
+        boolean playingLockedRound = target > current && prediction.swapTargetRound(current) == current;
+        return Either.right(new SetupTarget(target, playingLockedRound ? current : null));
     }
 
-    private CreatePredictionResult saveSetup(Ctx ctx, int round, Instant now) {
+    private CreatePredictionResult saveSetup(Ctx ctx, SetupTarget target, Instant now) {
         SeasonPrediction prediction = ctx.prediction();
+        int round = target.round();
+        if (target.lockedRound() != null) {
+            // The locked round is scored on the table it locked with, so keep that before replacing it.
+            submissionRepo.save(RoundSubmission.snapshotOf(prediction, target.lockedRound()));
+        }
         prediction.saveSetup(ctx.swaps(), round, now);
         SeasonPrediction saved = predictionRepo.save(prediction);
         log.info(

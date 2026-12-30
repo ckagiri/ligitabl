@@ -89,14 +89,15 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     }
 
     /**
-     * When the user last swapped, or null if they never have. Breaks leaderboard ties. Not
-     * {@link #getLastSwapAt}, which is null on older rows whose pre-season swaps are only in the
-     * history.
+     * When the user last swapped in {@code round} or before, or null if they never have. Breaks
+     * leaderboard ties. Not {@link #getLastSwapAt}, which is null on older rows whose pre-season
+     * swaps are only in the history, and which belongs to a later round once the table has moved on.
      */
-    public Instant latestSwapAt() {
+    public Instant latestSwapAt(int round) {
         return Stream.concat(
-                        Stream.ofNullable(lastSwapAt),
+                        rankingsRound > round ? Stream.empty() : Stream.ofNullable(lastSwapAt),
                         swaps.stream()
+                                .filter(roundSwap -> roundSwap.getRound() <= round)
                                 .flatMap(roundSwap -> roundSwap.getChanges().stream())
                                 .map(SwapChange::timestamp))
                 .filter(Objects::nonNull)
@@ -107,6 +108,14 @@ public class SeasonPrediction extends AbstractModel<UUID> {
     /** The round a swap made now applies to: the next one if this user joined it while the current was locked. */
     public int swapTargetRound(int currentRound) {
         return rankingsRound == currentRound + 1 ? rankingsRound : currentRound;
+    }
+
+    /**
+     * The round a setup saved now applies to: once the current round has locked, the next one, even
+     * for a user already playing the current. Not for pre-season, which has no round.
+     */
+    public int setupRound(int currentRound, RoundStatus currentStatus) {
+        return currentStatus == RoundStatus.OPEN ? swapTargetRound(currentRound) : currentRound + 1;
     }
 
     /** Whether a single swap may be made in {@code round}: the first is free, then the opening window, then the cooldown. */

@@ -99,8 +99,9 @@ table.
 
 **The setup.** `c_setup_available` on the prediction says whether a player still has it. Swaps wait until it
 is saved. It starts the 24-hour cooldown, takes the place of that gameweek's opening swaps, and isn't
-recorded in the swap history. Someone who signs up while a gameweek is locked can save it straight away,
-and it counts from the next one.
+recorded in the swap history. It can be saved while a gameweek is locked, and then counts from the next
+one. A player already in the locked gameweek is still scored in it on the table they had: that table is
+stored before the new one replaces it. Once the final gameweek locks, it can't be saved.
 
 The setup stays unlimited in mid-season. A late joiner can copy the live table, but the table moves every
 gameweek, and building one gets them used to swapping.

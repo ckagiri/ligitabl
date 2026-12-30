@@ -23,6 +23,7 @@ import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.CompetitionRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -99,12 +100,18 @@ public class GetUserDetailUseCase {
             return Either.right(new UserPredictions(displayRound, null, List.of(), seasonSlug));
         }
 
-        // Only fall back to live prediction when viewing the current round
-        return Either.<UseCaseError, SeasonPrediction>ofOptional(
-                        seasonPredictionRepo.findByUserAndSeason(user.getId(), season.getId()),
+        // Only fall back to live prediction when viewing the current round. A setup saved after that
+        // round locked is for the next one, so the table it is scored on comes first.
+        return Either.<UseCaseError, List<TeamRank>>ofOptional(
+                        roundSubmissionRepo
+                                .findByUserAndSeasonAndRound(user.getId(), season.getId(), currentRound.getPosition())
+                                .map(RoundSubmission::getRankings)
+                                .or(() -> seasonPredictionRepo
+                                        .findByUserAndSeason(user.getId(), season.getId())
+                                        .map(SeasonPrediction::getCurrentRankings)),
                         () -> UseCaseErrors.notFound("No prediction found for user " + publicId))
-                .map(prediction -> new UserPredictions(
-                        displayRound, null, mapRankingsToPredictionTeams(prediction.getCurrentRankings()), seasonSlug));
+                .map(rankings ->
+                        new UserPredictions(displayRound, null, mapRankingsToPredictionTeams(rankings), seasonSlug));
     }
 
     private UserPredictions buildUserPredictionsFromResult(

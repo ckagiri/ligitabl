@@ -37,6 +37,7 @@ import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.league.TeamSlug;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.TeamSwap;
 import com.ligitabl.model.repo.MatchRepo;
@@ -142,6 +143,34 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
                 .isZero();
         assertThat(roundRepo.findById(round1.getId()).orElseThrow().isFinalized())
                 .isFalse();
+    }
+
+    @Test
+    @DisplayName("A setup saved while the round was locked doesn't touch that round's score or tiebreak")
+    void setupSavedDuringTheLockIsForTheNextRound() throws Exception {
+        insertSeason(2, 4);
+        Round round1 = createRound(1, false);
+        createRound(2, false);
+        setCurrentRound(round1.getId());
+        createFinishedMatch(round1, arsenal, chelsea, 2, 1);
+        createFinishedMatch(round1, liverpool, manCity, 1, 1);
+        createPrediction(aliceId, 1);
+        createPrediction(bobId, 1);
+        SeasonPrediction alice = seasonPredictionRepo.findByUserAndSeason(aliceId, seasonId).orElseThrow().toBuilder()
+                .setupAvailable(true)
+                .build();
+        roundSubmissionRepo.save(RoundSubmission.snapshotOf(alice, 1));
+        alice.saveSetup(List.of(new TeamSwap("ARS", "MCI")), 2, Instant.now());
+        seasonPredictionRepo.save(alice);
+
+        assertThat(finalizeRoundUseCase.execute(seasonId).get().resultsCalculated())
+                .isEqualTo(2);
+
+        RoundResult aliceResult = roundResultRepo.findByUserAndRound(aliceId, 1).orElseThrow();
+        RoundResult bobResult = roundResultRepo.findByUserAndRound(bobId, 1).orElseThrow();
+        assertThat(aliceResult.getRankings()).isEqualTo(bobResult.getRankings());
+        assertThat(aliceResult.getTotalScore()).isEqualTo(bobResult.getTotalScore());
+        assertThat(aliceResult.getLastSwapAt()).isNull();
     }
 
     @Test

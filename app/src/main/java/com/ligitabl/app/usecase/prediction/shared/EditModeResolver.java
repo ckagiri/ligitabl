@@ -60,8 +60,8 @@ public final class EditModeResolver {
     }
 
     /**
-     * A player already in the current round waits once it locks. One who joined after the lock is in
-     * the next round, so they needn't. Pre-season has no round to wait for.
+     * It can be saved whatever the round's state, for the next round if this one has locked. The last
+     * round has none after it. Pre-season has no round to look at.
      */
     private static EditState resolveSetup(
             Season season,
@@ -69,12 +69,16 @@ public final class EditModeResolver {
             int currentRound,
             IntFunction<RoundStatus> statusOf,
             Instant now) {
-        boolean waiting = !season.isPreSeason(now)
-                && prediction.swapTargetRound(currentRound) == currentRound
-                && statusOf.apply(currentRound) != RoundStatus.OPEN;
-        return waiting
-                ? EditState.of(EditMode.NONE, RegularSwapBlock.ROUND_NOT_OPEN)
-                : EditState.of(EditMode.SETUP, RegularSwapBlock.USE_SETUP_FIRST);
+        if (season.isPreSeason(now)) {
+            return EditState.of(EditMode.SETUP, RegularSwapBlock.USE_SETUP_FIRST);
+        }
+        RoundStatus currentStatus = statusOf.apply(currentRound);
+        boolean tooLate = prediction.setupRound(currentRound, currentStatus) > season.getMaxRounds();
+        boolean playingLockedRound =
+                currentStatus != RoundStatus.OPEN && prediction.swapTargetRound(currentRound) == currentRound;
+        return EditState.of(
+                tooLate ? EditMode.NONE : EditMode.SETUP,
+                playingLockedRound ? RegularSwapBlock.ROUND_NOT_OPEN : RegularSwapBlock.USE_SETUP_FIRST);
     }
 
     private static EditState resolvePreSeasonSwap(SeasonPrediction prediction, Instant now) {

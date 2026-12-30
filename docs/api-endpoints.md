@@ -63,7 +63,7 @@ Note: Getting by ID uses a query parameter (`id`) to avoid ambiguity with slug i
   - `edit_mode`: what they can submit now, one of `SETUP`, `PRE_SEASON_SWAP`, `OPENING`, `REGULAR` or `NONE`. REST has no endpoint for `PRE_SEASON_SWAP`
   - `swap_limit`: the most swaps that submission may hold, or `null` for no limit
   - `can_swap`: whether `POST /api/seasonprediction/swap` would accept a swap now. When false, `swap_blocked_reason` is one of `NO_PREDICTION`, `SEASON_COMPLETED`, `SEASON_NOT_IN_PLAY`, `SEASON_IN_SETUP_MODE`, `ROUND_NOT_OPEN`, `USE_SETUP_FIRST`, `USE_OPENING_WINDOW_FIRST` or `COOLDOWN_ACTIVE`
-- `POST /api/seasonprediction` — save the one-time setup (any number of swaps), registering the user first if needed
+- `POST /api/seasonprediction` — save the one-time setup (any number of swaps), registering the user first if needed. While the current round is locked it applies to the next one
 - `POST /api/seasonprediction/swap` — make a swap in current prediction
 
 ### Leaderboard
