@@ -21,10 +21,8 @@ public sealed interface CreatePredictionError {
 
     record InvalidTeamCode(String code) implements CreatePredictionError {}
 
+    /** The last round has locked, so there is none left to play. */
     record Ended(int currentRound, int maxRounds) implements CreatePredictionError {}
-
-    /** The setup waits for the next round to open. */
-    record RoundNotOpen(int round) implements CreatePredictionError {}
 
     record CurrentRoundNotFound(UUID seasonId) implements CreatePredictionError {}
 

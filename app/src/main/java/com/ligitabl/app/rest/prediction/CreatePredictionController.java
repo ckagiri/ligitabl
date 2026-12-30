@@ -110,12 +110,6 @@ public class CreatePredictionController {
                             "max_rounds",
                             e.maxRounds()));
 
-            case CreatePredictionError.RoundNotOpen e -> ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of(
-                            "error", "ROUND_NOT_OPEN",
-                            "message", "The setup can be saved when the next round opens",
-                            "current_round", e.round()));
-
             case CreatePredictionError.CurrentRoundNotFound e -> ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of(
                             "error", "CURRENT_ROUND_NOT_FOUND",

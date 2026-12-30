@@ -62,8 +62,8 @@ import com.ligitabl.model.repo.StandingsRepo;
  * edit mode ({@code GetUserPredictionUseCase}) and REST {@code can_swap}
  * ({@code GetPredictionUseCase}), whose own edit mode must be the page's. A rejection is the {@code SwapError} or blocked reason.
  *
- * <p>While the setup is unused neither swap is allowed, and the page offers the setup instead if the
- * round the user plays next is open. When both swaps are allowed the page offers the regular one.
+ * <p>While the setup is unused neither swap is allowed, and the page offers the setup instead, whether
+ * or not the round has locked. When both swaps are allowed the page offers the regular one.
  */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -187,9 +187,9 @@ class SwapEligibilityConsistencyTest {
     @CsvSource({
         // path,         at, opening, lastSwap, round,  make | opening | page | rest
         "setup unused,    0,  0,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | SETUP | USE_SETUP_FIRST'",
-        "setup unused,    0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "setup unused,    0,  0,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | SETUP | ROUND_NOT_OPEN'",
         "setup unused,   10, 10,      none,     OPEN,   'UseSetupFirst | UseSetupFirst | SETUP | USE_SETUP_FIRST'",
-        "setup unused,   10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "setup unused,   10, 10,      none,     LOCKED, 'RoundNotOpen | RoundNotOpen | SETUP | ROUND_NOT_OPEN'",
         "setup unused,   11, 11,      none,     LOCKED, 'UseSetupFirst | RoundNotOpen | SETUP | USE_SETUP_FIRST'",
         "pre-season,      0,  0,      1h,       OPEN,   'UseOpeningWindowFirst | OK | OPENING | USE_OPENING_WINDOW_FIRST'",
         "pre-season,      0,  0,      25h,      LOCKED, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
@@ -218,7 +218,7 @@ class SwapEligibilityConsistencyTest {
         "joined N+1,     11, 11,      none,     LOCKED, 'OK | RoundNotOpen | REGULAR | true'",
         "joined N+1,     11, 11,      1h,       LOCKED, 'CooldownActive | RoundNotOpen | NONE | COOLDOWN_ACTIVE'",
         "joined N+1,     11, 11,      25h,      LOCKED, 'OK | RoundNotOpen | REGULAR | true'",
-        "setup unused,    0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
+        "setup unused,    0,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | SETUP | ROUND_NOT_OPEN'",
         "legacy,          9,  0,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
         "joined N-1,      9,  9,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",
         "joined N,       10, 10,      none,     KICKED_OFF, 'RoundNotOpen | RoundNotOpen | NONE | ROUND_NOT_OPEN'",

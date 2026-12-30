@@ -19,7 +19,6 @@ import com.ligitabl.app.shared.errors.UseCaseErrors;
 import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.EditModeResolver;
 import com.ligitabl.app.usecase.prediction.shared.EditState;
-import com.ligitabl.app.usecase.prediction.shared.EditState.RegularSwapBlock;
 import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
@@ -285,9 +284,6 @@ public class GetUserPredictionUseCase {
                 .cooldownRemaining(edit.nextSwapAt() == null ? null : Duration.between(rc.now(), edit.nextSwapAt()))
                 .nextSwapFree(
                         canPlanSwaps && rc.season().isInPlay(rc.now()) && seasonPrediction.getLastSwapAt() == null)
-                .setupWaiting(setupUnused
-                        && edit.regularSwapBlock() == RegularSwapBlock.ROUND_NOT_OPEN
-                        && !rc.lastRoundClosed())
                 .latestStandings(edit.mode() == EditMode.SETUP ? latestStandings(rc, seasonPrediction) : null)
                 .matches(rc.currentRoundMatches())
                 .standingsMap(standingsMaps.positions())
@@ -296,10 +292,10 @@ public class GetUserPredictionUseCase {
                 .currentRound(rc.currentRound())
                 .lastRound(rc.lastRound())
                 .viewingRound(rc.viewingRound())
-                // A setup moves the table to the round it is saved for, which may be later than it is at now.
+                // Saving a setup moves the table to the round it counts from, so show that one.
                 .rankingsRound(
-                        setupUnused
-                                ? seasonPrediction.swapTargetRound(rc.currentRound())
+                        edit.mode() == EditMode.SETUP && !rc.season().isPreSeason(rc.now())
+                                ? seasonPrediction.setupRound(rc.currentRound(), rc.currentRoundStatus())
                                 : seasonPrediction.getRankingsRound())
                 .joinedAtRound(joinedAtRound)
                 .seasonCompleted(rc.seasonCompleted())

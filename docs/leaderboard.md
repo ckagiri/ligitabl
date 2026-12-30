@@ -85,7 +85,7 @@ Users with a scored round come before those without. `position()` holds this ord
 
 ### Last swap
 
-`t_round_result.c_last_swap_at` is copied from `SeasonPrediction.latestSwapAt()` when a round is first finalized.
+`t_round_result.c_last_swap_at` is copied from `SeasonPrediction.latestSwapAt(round)` when a round is first finalized. A setup saved while the round was locked belongs to the next round, so it isn't counted.
 
 - It is a copy so that a later swap can't reorder a past round or phase. The "Last swap" column therefore lags a new swap until the next round is finalized.
 - Recomputing a round keeps the original value, because the user may have swapped since.

@@ -39,7 +39,6 @@ public record UserPredictionViewData(
         Integer sprintBestScore, // Best single-GW score in viewingRound's sprint up to viewingRound
         String sprintLabel, // e.g. "Sprint 5"
         boolean isGuest, // Set from UserContext.isGuest() — not derivable from editMode alone
-        boolean setupWaiting, // The one-time setup is unused, but can't be saved until the next round opens
         LatestStandings latestStandings // A fresher table to start the setup from; null when there is none
         ) {
 

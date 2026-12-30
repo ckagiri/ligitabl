@@ -25,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -44,10 +45,12 @@ import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.TeamRank;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.MatchRepo;
 import com.ligitabl.model.repo.RoundRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,6 +82,9 @@ class CreatePredictionUseCaseTest {
     @Mock
     private EntryRepo entryRepo;
 
+    @Mock
+    private RoundSubmissionRepo submissionRepo;
+
     private final UUID userId = UUID.randomUUID();
     private final UUID roundId = UUID.randomUUID();
     private final UUID contestId = UUID.randomUUID();
@@ -91,7 +97,7 @@ class CreatePredictionUseCaseTest {
         RoundSupport roundSupport = new RoundSupport(
                 roundRepo, matchRepo, hierarchyValidator, new CompetitionDefaults("premier-league"), clock);
         useCase = new CreatePredictionUseCase(
-                ensureRegistered, roundRepo, roundSupport, predictionRepo, entryRepo, clock);
+                ensureRegistered, roundRepo, roundSupport, predictionRepo, entryRepo, submissionRepo, clock);
         when(entryRepo.findByUserAndContest(userId, contestId))
                 .thenReturn(Optional.of(Entry.builder().id(entryId).build()));
         when(predictionRepo.save(any())).thenAnswer(returnsFirstArg());
@@ -114,6 +120,7 @@ class CreatePredictionUseCaseTest {
         assertThat(prediction.getSwaps()).isEmpty();
         assertThat(prediction.getLastSwapAt()).isEqualTo(now);
         verify(predictionRepo).save(prediction);
+        verifyNoInteractions(submissionRepo);
     }
 
     @Test
@@ -162,12 +169,31 @@ class CreatePredictionUseCaseTest {
 
     @ParameterizedTest(name = "at round {0}")
     @CsvSource({"0", "4", "5"})
-    void roundLocked_aTableAlreadyInPlayWaitsForTheNextRound(int atRound) {
+    void roundLocked_aTableAlreadyInPlayIsKeptForItAndTheSetupGoesToTheNext(int atRound) {
         SeasonPrediction prediction = givenRegistered(inPlay(), atRound);
         givenCurrentRound(true);
 
-        assertRefused(swaps("LIV", "ARS"), new CreatePredictionError.RoundNotOpen(CURRENT_ROUND));
+        var result = useCase.execute(userId, swaps("LIV", "ARS")).get();
+
+        assertThat(result.rankingsRound()).isEqualTo(CURRENT_ROUND + 1);
+        assertThat(prediction.getCurrentRankings()).isNotEqualTo(TABLE);
+        assertThat(prediction.getOpeningCommittedRound()).isEqualTo(CURRENT_ROUND + 1);
+        ArgumentCaptor<RoundSubmission> kept = ArgumentCaptor.forClass(RoundSubmission.class);
+        verify(submissionRepo).save(kept.capture());
+        assertThat(kept.getValue().getRoundPosition()).isEqualTo(CURRENT_ROUND);
+        assertThat(kept.getValue().getRankings()).isEqualTo(TABLE);
+        assertThat(kept.getValue().getSeasonPredictionId()).isEqualTo(prediction.getId());
+    }
+
+    @Test
+    void lastRoundLocked_thereIsNoRoundLeftForTheSetup() {
+        SeasonPrediction prediction =
+                givenRegistered(inPlay().toBuilder().maxRounds(CURRENT_ROUND).build(), CURRENT_ROUND);
+        givenCurrentRound(true);
+
+        assertRefused(swaps("LIV", "ARS"), new CreatePredictionError.Ended(CURRENT_ROUND, CURRENT_ROUND));
         assertThat(prediction.isSetupAvailable()).isTrue();
+        verifyNoInteractions(submissionRepo);
     }
 
     @Test
@@ -178,6 +204,7 @@ class CreatePredictionUseCaseTest {
         var result = useCase.execute(userId, swaps("LIV", "ARS"));
 
         assertThat(result.get().rankingsRound()).isEqualTo(CURRENT_ROUND + 1);
+        verifyNoInteractions(submissionRepo);
     }
 
     @Test
@@ -225,6 +252,7 @@ class CreatePredictionUseCaseTest {
                 .id(UUID.randomUUID())
                 .currentRoundId(roundId)
                 .mainContestId(contestId)
+                .maxRounds(38)
                 .build();
     }
 

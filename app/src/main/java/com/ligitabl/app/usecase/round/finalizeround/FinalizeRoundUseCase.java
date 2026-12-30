@@ -245,20 +245,13 @@ public class FinalizeRoundUseCase {
         List<RoundSubmission> submissions = new ArrayList<>();
 
         for (SeasonPrediction prediction : predictions) {
-            // Check if submission already exists (idempotency)
+            // One exists already on a rerun, or if the user saved their setup after the round locked.
             Optional<RoundSubmission> existing = submissionRepo.findByUserAndSeasonAndRound(
                     prediction.getUserId(), ctx.season().getId(), ctx.round().getPosition());
 
             if (existing.isEmpty()) {
-                RoundSubmission submission = RoundSubmission.builder()
-                        .userId(prediction.getUserId())
-                        .seasonId(ctx.season().getId())
-                        .roundPosition(ctx.round().getPosition())
-                        .rankings(new ArrayList<>(prediction.getCurrentRankings())) // snapshot
-                        .seasonPredictionId(prediction.getId())
-                        .build();
-
-                submissions.add(submissionRepo.save(submission));
+                submissions.add(submissionRepo.save(
+                        RoundSubmission.snapshotOf(prediction, ctx.round().getPosition())));
             } else {
                 submissions.add(existing.get());
             }
@@ -302,7 +295,10 @@ public class FinalizeRoundUseCase {
                         .zeroesCount(scoringResult.zeroesCount())
                         .swapCount(swapCount)
                         // A recompute keeps the original: the prediction may have moved since.
-                        .lastSwapAt(existing.isPresent() ? existing.get().getLastSwapAt() : prediction.latestSwapAt())
+                        .lastSwapAt(
+                                existing.isPresent()
+                                        ? existing.get().getLastSwapAt()
+                                        : prediction.latestSwapAt(submission.getRoundPosition()))
                         .userViewed(false)
                         .build();
 

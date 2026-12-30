@@ -44,6 +44,7 @@ class TiedPlayersUiIT extends AbstractUiIT {
                 .with(player)
                 .with(season)
                 .withJoinRound(1)
+                .withOpeningWindowOpen()
                 .withLastSwapAgo(ago)
                 .build();
     }

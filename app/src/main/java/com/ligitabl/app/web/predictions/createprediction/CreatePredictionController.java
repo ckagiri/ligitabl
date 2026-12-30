@@ -98,7 +98,6 @@ public class CreatePredictionController {
             case CreatePredictionError.SameTeam __ -> 400;
             case CreatePredictionError.InvalidTeamCode __ -> 400;
             case CreatePredictionError.Ended __ -> 409;
-            case CreatePredictionError.RoundNotOpen __ -> 409;
             case CreatePredictionError.CurrentRoundNotFound __ -> 404;
             case CreatePredictionError.MainContestNotFound __ -> 404;
         };
@@ -116,9 +115,7 @@ public class CreatePredictionController {
             case CreatePredictionError.MissingTeamCode __ -> "Choose two teams to swap";
             case CreatePredictionError.SameTeam __ -> "You must swap two different teams";
             case CreatePredictionError.InvalidTeamCode e -> "Team code not valid for this season: " + e.code();
-            case CreatePredictionError.Ended __ -> "Cannot join - season has ended";
-            case CreatePredictionError.RoundNotOpen __ -> "Matches are in progress. You can save your setup when the "
-                    + "next gameweek opens.";
+            case CreatePredictionError.Ended __ -> "The final gameweek has locked, so it's too late to save a table.";
             case CreatePredictionError.CurrentRoundNotFound __ -> "Current round not found";
             case CreatePredictionError.MainContestNotFound __ -> "Default contest not found";
         };

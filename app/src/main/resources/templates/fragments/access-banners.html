@@ -3,7 +3,6 @@
      isGuest: Boolean - user is a guest
      editMode: String - the EditMode name: what can be submitted now
      canRearrange: Boolean - teams can be moved, whether or not that can be submitted now
-     setupWaiting: Boolean - the one-time setup is unused and its round has locked
      nextSwapFree: Boolean - has never swapped, so there is no cooldown to wait for
      cooldownRemaining: String (null unless the cooldown is what stops a swap) - e.g. '23h'
      isCurrentRound: Boolean - viewing current round
@@ -22,7 +21,7 @@
      isRoundLockedOrBeyond: Boolean - roundState in {locked, completed, finalized} (started, finished, or just finalized — not yet advanced)
 */-->
 <div x-cloak
-  th:fragment="banners(isGuest, editMode, canRearrange, setupWaiting, nextSwapFree, cooldownRemaining, isCurrentRound, roundState, totalScore, viewingRound, hasRoundResult, currentRound, lastRound, joinedAtRound, seasonCompleted, isFutureRoundPrediction, isLastRound, notLastRound, isCurrentRoundLast, isRoundLockedOrBeyond)"
+  th:fragment="banners(isGuest, editMode, canRearrange, nextSwapFree, cooldownRemaining, isCurrentRound, roundState, totalScore, viewingRound, hasRoundResult, currentRound, lastRound, joinedAtRound, seasonCompleted, isFutureRoundPrediction, isLastRound, notLastRound, isCurrentRoundLast, isRoundLockedOrBeyond)"
   class="mb-4 sm:mb-6 space-y-3">
   <!--/* Guest Banner */-->
   <div th:if="${isGuest}" data-testid="banner-guest" class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
@@ -99,10 +98,13 @@
           ✨ One-Time Setup
         </p>
         <p class="text-sm text-green-700 mt-1">
-          <th:block th:if="${joinedAtRound != null && joinedAtRound >= currentRound}">You're in from Gameweek
+          <th:block th:if="${joinedAtRound != null && (joinedAtRound > currentRound || (joinedAtRound == currentRound && !isRoundLockedOrBeyond))}">You're in from Gameweek
             <span th:text="${joinedAtRound}">9</span>!</th:block>
           <th:block th:replace="~{fragments/setup-copy :: copy}"></th:block>
           <span class="block mt-1">You only get this once.</span>
+          <th:block th:if="${isRoundLockedOrBeyond && (joinedAtRound == null || joinedAtRound <= currentRound)}">
+            <th:block th:replace="~{fragments/setup-copy :: counts-from(${currentRound}, ${joinedAtRound})}"></th:block>
+          </th:block>
         </p>
       </div>
     </div>
@@ -187,8 +189,7 @@
     data-testid="banner-locked"
     th:with="lockedVariant=${isLastRound ? 'seasonCompleting'
                : (editMode == 'SETUP' ? 'setup'
-               : (setupWaiting ? 'setupWaiting'
-               : ((isFutureRoundPrediction and canRearrange) ? 'futureRoundSwap' : 'locked')))}"
+               : ((isFutureRoundPrediction and canRearrange) ? 'futureRoundSwap' : 'locked'))}"
     th:attr="data-variant=${lockedVariant}"
     th:classappend="${lockedVariant == 'setup' || lockedVariant == 'futureRoundSwap' ? 'bg-blue-50 border-blue-200' : 'bg-yellow-50 border-yellow-200'}"
     class="border rounded-lg p-4" x-data="{ imported: false }"
@@ -214,7 +215,7 @@
           </p>
         </th:block>
 
-        <!--/* Playing from the next round, setup unused: it can be saved now */-->
+        <!--/* Setup unused: it can be saved now, for the next round */-->
         <th:block th:case="'setup'">
           <p class="text-sm font-medium text-blue-800">
             👋 Matches In Progress
@@ -222,19 +223,7 @@
           <p class="text-sm text-blue-700 mt-1">
             <th:block th:replace="~{fragments/setup-copy :: copy}"></th:block>
             You only get this once.
-            <span class="block mt-1">It's scored from Gameweek <span th:text="${currentRound + 1}">10</span>.</span>
-          </p>
-        </th:block>
-
-        <!--/* Playing this round, setup unused: it waits for the next one */-->
-        <th:block th:case="'setupWaiting'">
-          <p class="text-sm font-medium text-yellow-800">🔒 Round Locked</p>
-          <p class="text-sm text-yellow-700 mt-1">
-            Matches are in progress.
-            <span class="block mt-1">
-              Your one-time setup unlocks when Gameweek
-              <span th:text="${currentRound + 1}">10</span> opens.
-            </span>
+            <th:block th:replace="~{fragments/setup-copy :: counts-from(${currentRound}, ${joinedAtRound})}"></th:block>
           </p>
         </th:block>
 
@@ -245,6 +234,9 @@
           </p>
           <p class="text-sm text-blue-700 mt-1">
             Your prediction will be scored next round. You can still make swaps.
+            <span th:if="${joinedAtRound != null && joinedAtRound <= currentRound}" class="block mt-1">
+              Gameweek <span th:text="${currentRound}">9</span> keeps the table you had before.
+            </span>
           </p>
         </th:block>
 
@@ -276,10 +268,6 @@
         <p class="text-sm font-medium text-yellow-800">⏳ Scoring</p>
         <p class="text-sm text-yellow-700 mt-1">
           Scoring predictions. Points will be available shortly.
-          <span th:if="${setupWaiting}" class="block mt-1">
-            Your one-time setup unlocks when Gameweek
-            <span th:text="${currentRound + 1}">10</span> opens.
-          </span>
         </p>
       </div>
     </div>

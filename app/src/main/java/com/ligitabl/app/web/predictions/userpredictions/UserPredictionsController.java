@@ -368,7 +368,6 @@ public class UserPredictionsController {
 
         model.addAttribute("editMode", data.editMode().name());
         model.addAttribute("canRearrange", data.canRearrange());
-        model.addAttribute("setupWaiting", data.setupWaiting());
         model.addAttribute("nextSwapFree", data.nextSwapFree());
         model.addAttribute(
                 "cooldownRemaining",
