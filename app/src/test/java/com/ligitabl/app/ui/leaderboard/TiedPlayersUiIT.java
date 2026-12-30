@@ -19,12 +19,12 @@ import com.ligitabl.model.domain.prediction.SeasonPrediction;
 @DisplayName("Leaderboard: tied players")
 class TiedPlayersUiIT extends AbstractUiIT {
 
-    /** The page shows the server's clock. */
+    /** The page shows the date only, in the server's zone. */
     private static final DateTimeFormatter SHOWN =
-            DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.ENGLISH).withZone(ZoneId.systemDefault());
+            DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).withZone(ZoneId.systemDefault());
 
     @Test
-    @DisplayName("the later last swap ranks higher, and the table shows both times")
+    @DisplayName("the later last swap ranks higher, and the table shows both dates")
     void laterLastSwapRanksHigher() {
         Season season = a.season().withCurrentRound(17).build();
         SeasonPrediction ada = swappedAgo("Ada", season, Duration.ofHours(30));

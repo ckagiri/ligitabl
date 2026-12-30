@@ -30,9 +30,9 @@ public class LeaderboardTable {
         assertLoaded();
     }
 
-    /** The date and time each player last swapped, best-ranked player first. */
+    /** The date each player last swapped, best-ranked player first. */
     public void assertLastSwaps(String... expected) {
-        assertThat(content.locator("tbody").getByTestId("stacked-time")).hasText(expected);
+        assertThat(content.locator("tbody").getByTestId("last-swap")).hasText(expected);
     }
 
     /** Players are listed, but no round of this phase has been scored for any of them. */
