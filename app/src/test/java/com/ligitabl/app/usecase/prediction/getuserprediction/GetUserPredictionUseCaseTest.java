@@ -292,9 +292,16 @@ class GetUserPredictionUseCaseTest {
         assertEquals(setupWaiting, data.setupWaiting());
     }
 
-    @ParameterizedTest(name = "setup unused={0}, round locked={1}")
-    @CsvSource({"true, false, SETUP", "true, true, SETUP", "false, false, NONE"})
-    void preSeason_takesTheSetupAndThenNothing(boolean setupUnused, boolean locked, EditMode expected) {
+    @ParameterizedTest(name = "setup unused={0}, round locked={1}, last swap {2}h ago")
+    @CsvSource({
+        "true,  false, , SETUP, ",
+        "true,  true,  , SETUP, ",
+        "false, false, 25, PRE_SEASON_SWAP, ",
+        "false, true,  25, PRE_SEASON_SWAP, ",
+        "false, false, 1, NONE, 23",
+    })
+    void preSeason_takesTheSetupAndThenOneSwapADay(
+            boolean setupUnused, boolean locked, Integer swappedHoursAgo, EditMode expected, Integer hoursLeft) {
         OffsetDateTime atNow = OffsetDateTime.now(TestClock.FIXED);
         stubActiveSeason(createSeason(20).toBuilder()
                 .startDate(atNow.toLocalDate().plusDays(1))
@@ -302,12 +309,19 @@ class GetUserPredictionUseCaseTest {
                 .predictionsOpenAt(atNow.plusDays(30))
                 .build());
         stubCurrentRound(1, locked);
-        stubPrediction(prediction(0).toBuilder().setupAvailable(setupUnused).build());
+        stubPrediction(prediction(0).toBuilder()
+                .setupAvailable(setupUnused)
+                .lastSwapAt(
+                        swappedHoursAgo == null
+                                ? null
+                                : atNow.minusHours(swappedHoursAgo).toInstant())
+                .build());
 
         UserPredictionViewData data = viewCurrentRound();
 
         assertEquals(expected, data.editMode());
-        assertEquals(setupUnused, data.canRearrange());
+        assertEquals(hoursLeft == null ? null : Duration.ofHours(hoursLeft), data.cooldownRemaining());
+        assertTrue(data.canRearrange());
         assertFalse(data.nextSwapFree());
         assertFalse(data.setupWaiting());
     }

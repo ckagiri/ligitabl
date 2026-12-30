@@ -16,9 +16,10 @@ document.body.addEventListener("htmx:afterSwap", (event) => {
 window.Ligitabl = window.Ligitabl || {};
 
 // What the page can submit, keyed by the server's EditMode. swapLimit null means no limit. NONE
-// submits nothing, but the table can still be rearranged to plan the next regular swap.
+// submits nothing, but the table can still be rearranged to plan the next single swap.
 window.Ligitabl._EDIT_MODES = {
     SETUP: {swapLimit: null, url: "/seasonprediction"},
+    PRE_SEASON_SWAP: {swapLimit: 1, url: "/seasonprediction/preseason-swap"},
     OPENING: {swapLimit: 2, url: "/seasonprediction/opening-swaps"},
     REGULAR: {swapLimit: 1, url: "/seasonprediction/swap"},
     NONE: {swapLimit: 1, url: null},
@@ -30,6 +31,7 @@ window.Ligitabl._editModeState = function (editMode) {
         canSwap: editMode !== "NONE",
         isSetup: editMode === "SETUP",
         swapLimit: Ligitabl._EDIT_MODES[editMode].swapLimit,
+        isSingleSwap: Ligitabl._EDIT_MODES[editMode].swapLimit === 1,
     };
 };
 
@@ -1102,9 +1104,9 @@ window.Ligitabl.predictionPage = function (el) {
 
             // What reconcileWhatIfSwaps matches the sandbox against: the swaps actually tapped, in
             // the {teamACode, teamBCode} shape the sandbox log records. Not _derivedSwaps, which
-            // reaches the same table with pairs the user may never have tapped. A regular swap sends
+            // reaches the same table with pairs the user may never have tapped. A single swap sends
             // one pair, so there the two are the same.
-            const submittedPairs = this.editMode === "REGULAR"
+            const submittedPairs = this.isSingleSwap
                 ? _derivedSwaps
                 : this.swapStack.map((s) => ({teamACode: s.a, teamBCode: s.b}));
 
@@ -1113,8 +1115,8 @@ window.Ligitabl.predictionPage = function (el) {
                 const _next = new URLSearchParams(window.location.search).get('next');
                 if (_next) url += '?next=' + encodeURIComponent(_next);
             }
-            // The swap endpoint takes a bare pair. canUpdate() leaves exactly one here.
-            const body = this.editMode === "REGULAR" ? _derivedSwaps[0] : {swaps: _derivedSwaps};
+            // The single-swap endpoints take a bare pair. canUpdate() leaves exactly one here.
+            const body = this.isSingleSwap ? _derivedSwaps[0] : {swaps: _derivedSwaps};
 
             fetch(url, {
                 method: "POST",

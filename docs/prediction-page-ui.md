@@ -41,6 +41,7 @@ The browser tests in `app/src/test/java/com/ligitabl/app/ui/mytable/` pin the be
 | ------------------------------------ | ------------- | ------------------------------------------ |
 | One-time setup, in play              | any number | Never counted as swaps, but saving starts the cooldown |
 | One-time setup, pre-season           | any number | Never counted as swaps, but saving starts the cooldown |
+| Pre-season swap, after the setup     | 1             | Yes — 24h cooldown. Not in the swap history |
 | Opening-round window (each new round)| up to 2       | Yes — cooldown starts after                |
 | Regular swap                         | 1             | Yes — 24h cooldown                         |
 
@@ -54,6 +55,15 @@ Signing up or in registers the player (see [Registration](#registration)). Their
 - That round must still be open. A player already in the current round can't save once it locks (`RoundNotOpen`) and waits for the next one. A player who registered after the lock is in the next round already, so they can save straight away.
 - Until it is saved, opening and regular swaps are refused with `UseSetupFirst`.
 - An untouched setup doesn't stop the table playing: it is scored as it stands.
+
+### Pre-Season Swap
+
+**Condition:** the season is in pre-season, the setup is used and the cooldown is over (`SeasonPrediction.preSeasonSwapEligibility`)
+
+- `POST /seasonprediction/preseason-swap` (`PreSeasonSwapUseCase`) makes one swap and restarts the 24h cooldown.
+- It changes both `currentRankings` and `initialRankings`, and isn't recorded in the swap history.
+- The table stays at round 0, so the player still has round 1's opening window, even with a cooldown running.
+- It doesn't look at the rounds: they may not be configured yet.
 
 ### Next Swap Bonus
 
@@ -98,7 +108,7 @@ The season has a derived 4-value phase, `SeasonState` (`Season.getSeasonState()`
 
 - 🛠️ **Setup mode** — `seasonInSetupMode && !isGuest`: "an admin is reconfiguring this season's fixtures. Swaps and new entries are paused."
 - 🛠️ **Inactive** — `!seasonInSetupMode && isInactive && !isGuest`: "This season isn't active right now."
-- ✅ **You're Registered!** (green) — `isPreSeason && !isGuest && joinedAtRound != null`: the setup copy while it can still be saved, otherwise "Your table is set for the new season". Both show when predictions open, with a countdown.
+- ✅ **You're Registered!** (green) — `isPreSeason && !isGuest && joinedAtRound != null`: the setup copy while it can still be saved, otherwise "Your table is set for the new season", with the swap allowance and the time left on a cooldown. Both show when predictions open, with a countdown.
 - 🚀 **Pre-Season CTA** (indigo) — `isPreSeason` for everyone else, guests above all: sign up to save the table, with a countdown ("Competition starts in N days" via `daysToPredictions` / `predictionsAboutToStart`).
 - 🌙 **Off-Season** (slate) — `isOffSeason`: pre-season countdown (`daysToPreSeason` / `preSeasonAboutToStart`) or "dates haven't been announced yet."
 
@@ -136,7 +146,7 @@ Nobody is registered, by any route, when the season is completed, in setup mode,
 
 **Start from latest standings.** A player who registered some rounds ago has an older table than someone registering today would get. In `SETUP`, `latestStandings` holds that newer table when it is made of real standings and in a different order. The page then offers to start from it. `PreviewRankingsSupport.getPreviousRoundRankings` picks the starting table for registration and for this offer.
 
-**After a pre-season setup.** The table is fixed until predictions open: no footer, and taps do nothing. When round 1 opens, the player has the opening-round window like everyone else. A pre-season player who hasn't saved keeps the setup into round 1.
+**After a pre-season setup.** The player gets one swap every 24 hours until predictions open, and can rearrange the table while the cooldown runs. When round 1 opens, they have the opening-round window like everyone else. A pre-season player who hasn't saved keeps the setup into round 1.
 
 **Older rows.** Pre-season registrations once recorded their swaps under `round = 0` and left `lastSwapAt` null. `SeasonPrediction.latestSwapAt()` reads both.
 
@@ -183,15 +193,16 @@ boolean seasonCompleted = currentRoundStatus == RoundStatus.ADVANCED && currentR
 | Edit mode | Swap limit | Meaning |
 | --------- | ---------- | ------- |
 | `SETUP`   | none       | The one-time setup can be saved now. Also a signed-in user with no entry, viewing a current round that can still be joined |
+| `PRE_SEASON_SWAP` | 1  | Pre-season, with the setup used and the cooldown over |
 | `OPENING` | 2          | The opening window of the round they play next is unused |
 | `REGULAR` | 1          | The cooldown is over, or they have never swapped |
-| `NONE`    | 0          | Nothing can be submitted: cooldown active, target round not open, pre-season setup already used, season completed, not in play or in setup mode, or a historical round |
+| `NONE`    | 0          | Nothing can be submitted: cooldown active, target round not open, season completed, not in play or in setup mode, or a historical round |
 
-`EditModeResolver` decides it, for this page and for `GET /api/seasonprediction`. It covers the season's phase and setup mode as well as the round and the cooldown, so nothing downstream gates it again. With `NONE` it also says why a regular swap is refused, and when the cooldown ends. `SwapEligibilityConsistencyTest` checks that it agrees with the use cases that take the submission.
+`EditModeResolver` decides it, for this page and for `GET /api/seasonprediction`. It covers the season's phase and setup mode as well as the round and the cooldown, so nothing downstream gates it again. It also says why a regular swap is refused, and when a cooldown ends. `SwapEligibilityConsistencyTest` checks that it agrees with the use cases that take the submission.
 
 `UserPredictionViewData` carries the mode with three more answers:
 
-- `canRearrange`: taps move teams. True in every mode but `NONE`. In `NONE` it is still true for a player whose setup is used, while the season is in play, out of setup mode and its last round hasn't closed, so **they can rearrange the table during a cooldown or a locked round, with submit disabled**.
+- `canRearrange`: taps move teams. True in every mode but `NONE`. In `NONE` it is still true for a player whose setup is used, while the season is in pre-season or in play, out of setup mode and its last round hasn't closed, so **they can rearrange the table during a cooldown or a locked round, with submit disabled**.
 - `setupWaiting`: the setup is unused, but its round has locked.
 - `nextSwapFree`: see [Next Swap Bonus](#next-swap-bonus).
 
@@ -207,7 +218,7 @@ The prediction editor's data attributes, read by `predictionPage` in `assets/js/
 | `data-is-last-round` | `isLastRound` | Hides the "resumes when the next round opens" notice |
 | `data-latest-order` | `latestOrderJson` | The table "Start from latest standings" switches to |
 
-`Ligitabl._EDIT_MODES` holds each mode's limit and endpoint. In `NONE` the limit is 1, for planning the next regular swap. The guest page always uses `SETUP`, so it has no limit.
+`Ligitabl._EDIT_MODES` holds each mode's limit and endpoint. In `NONE` the limit is 1, for planning the next single swap. The guest page always uses `SETUP`, so it has no limit.
 
 Round flags, computed once in `UserPredictionsController.handleSuccess`:
 

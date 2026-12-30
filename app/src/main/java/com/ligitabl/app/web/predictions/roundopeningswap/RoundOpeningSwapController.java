@@ -79,6 +79,7 @@ public class RoundOpeningSwapController {
             case SwapError.InvalidTeamCode __ -> 400;
             case SwapError.TeamsNotFound __ -> 400;
             case SwapError.UseOpeningWindowFirst __ -> 500;
+            case SwapError.PreSeasonOver __ -> 500;
             case SwapError.CooldownActive __ -> 500;
         };
     }
@@ -101,6 +102,7 @@ public class RoundOpeningSwapController {
             case SwapError.TeamsNotFound e -> "Teams not found in your prediction: " + e.teamACode() + ", "
                     + e.teamBCode();
             case SwapError.UseOpeningWindowFirst __ -> "Something went wrong";
+            case SwapError.PreSeasonOver __ -> "Something went wrong";
             case SwapError.CooldownActive __ -> "Something went wrong";
         };
     }

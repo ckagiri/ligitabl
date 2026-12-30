@@ -31,6 +31,7 @@ import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionQu
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionUseCase;
 import com.ligitabl.app.usecase.prediction.makeswap.MakeSwapUseCase;
 import com.ligitabl.app.usecase.prediction.makeswap.SwapCommand;
+import com.ligitabl.app.usecase.prediction.preseasonswap.PreSeasonSwapUseCase;
 import com.ligitabl.app.usecase.prediction.roundopeningswap.RoundOpeningSwapCommand;
 import com.ligitabl.app.usecase.prediction.roundopeningswap.RoundOpeningSwapUseCase;
 import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
@@ -53,7 +54,7 @@ import com.ligitabl.model.repo.SeasonRepo;
 import com.ligitabl.model.repo.StandingsRepo;
 
 /**
- * The four places that ask "can this user swap?" all answer from {@code SeasonPrediction}'s
+ * The places that ask "can this user swap?" all answer from {@code SeasonPrediction}'s
  * eligibility. This pins them to one another for the same prediction state: REST {@code can_swap}
  * matches {@code /swap}, and the page's edit mode names a swap exactly when that swap would succeed.
  *
@@ -110,8 +111,11 @@ class SwapEligibilityConsistencyTest {
     private final UUID roundId = UUID.randomUUID();
     private final UUID nextRoundId = UUID.randomUUID();
 
+    private Season season;
+
     private MakeSwapUseCase makeSwap;
     private RoundOpeningSwapUseCase openingSwap;
+    private PreSeasonSwapUseCase preSeasonSwap;
     private GetUserPredictionUseCase page;
     private GetPredictionUseCase rest;
 
@@ -124,6 +128,7 @@ class SwapEligibilityConsistencyTest {
 
         makeSwap = new MakeSwapUseCase(roundRepo, predictionRepo, clock, swapHelper);
         openingSwap = new RoundOpeningSwapUseCase(predictionRepo, clock, swapHelper);
+        preSeasonSwap = new PreSeasonSwapUseCase(predictionRepo, clock, swapHelper);
         page = new GetUserPredictionUseCase(
                 competitionDefaults,
                 competitionRepo,
@@ -147,7 +152,7 @@ class SwapEligibilityConsistencyTest {
                 rankEnricher,
                 clock);
 
-        Season season = Season.builder()
+        season = Season.builder()
                 .id(seasonId)
                 .currentRoundId(roundId)
                 .maxRounds(38)
@@ -220,15 +225,8 @@ class SwapEligibilityConsistencyTest {
         "joined N+1,     11, 11,      none,     KICKED_OFF, 'OK | RoundNotOpen | REGULAR | true'",
     })
     void allFourAgree(String path, int at, int opening, String lastSwap, String roundStatus, String expected) {
-        Instant lastSwapAt =
-                switch (lastSwap) {
-                    case "none" -> null;
-                    case "1h" -> now.minus(Duration.ofHours(1));
-                    case "25h" -> now.minus(Duration.ofHours(25));
-                    default -> throw new IllegalArgumentException(lastSwap);
-                };
         when(predictionRepo.findByUserAndSeason(userId, seasonId))
-                .thenAnswer(i -> Optional.of(prediction(at, opening, lastSwapAt).toBuilder()
+                .thenAnswer(i -> Optional.of(prediction(at, opening, lastSwapAt(lastSwap)).toBuilder()
                         .setupAvailable(path.equals("setup unused"))
                         .build()));
         stubRoundStatus(roundStatus);
@@ -236,6 +234,49 @@ class SwapEligibilityConsistencyTest {
         String actual = String.join(" | ", makeSwap(), openingSwap(), page(), rest());
 
         assertEquals(expected, actual);
+    }
+
+    /** The same in pre-season, where only the pre-season swap can succeed, whatever the round says. */
+    @ParameterizedTest(name = "setup unused={0} lastSwap={1} {2} -> {3}")
+    @CsvSource({
+        // setup, lastSwap, round,  pre-season swap | make | opening | page | rest
+        "true,  none, OPEN,   'UseSetupFirst | SeasonNotInPlay | SeasonNotInPlay | SETUP | USE_SETUP_FIRST'",
+        "false, 25h,  OPEN,   'OK | SeasonNotInPlay | SeasonNotInPlay | PRE_SEASON_SWAP | SEASON_NOT_IN_PLAY'",
+        "false, 25h,  LOCKED, 'OK | SeasonNotInPlay | SeasonNotInPlay | PRE_SEASON_SWAP | SEASON_NOT_IN_PLAY'",
+        "false, 1h,   OPEN,   'CooldownActive | SeasonNotInPlay | SeasonNotInPlay | NONE | SEASON_NOT_IN_PLAY'",
+    })
+    void allAgreeInPreSeason(boolean setupUnused, String lastSwap, String roundStatus, String expected) {
+        var today = now.atOffset(ZoneOffset.UTC);
+        Season preSeason = season.toBuilder()
+                .startDate(today.toLocalDate().plusDays(10))
+                .preSeasonOpensAt(today.minusDays(5))
+                .predictionsOpenAt(today.plusDays(10))
+                .build();
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(preSeason));
+        when(predictionRepo.findByUserAndSeason(userId, seasonId))
+                .thenAnswer(i -> Optional.of(prediction(0, 0, lastSwapAt(lastSwap)).toBuilder()
+                        .setupAvailable(setupUnused)
+                        .build()));
+        stubRoundStatus(roundStatus);
+
+        String actual = String.join(" | ", preSeasonSwap(), makeSwap(), openingSwap(), page(), rest());
+
+        assertEquals(expected, actual);
+    }
+
+    private Instant lastSwapAt(String ago) {
+        return switch (ago) {
+            case "none" -> null;
+            case "1h" -> now.minus(Duration.ofHours(1));
+            case "25h" -> now.minus(Duration.ofHours(25));
+            default -> throw new IllegalArgumentException(ago);
+        };
+    }
+
+    private String preSeasonSwap() {
+        return preSeasonSwap
+                .execute(userId, new SwapCommand("ARS", "LIV"))
+                .fold(error -> error.getClass().getSimpleName(), ok -> "OK");
     }
 
     private String makeSwap() {

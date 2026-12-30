@@ -75,6 +75,7 @@ public class MakeSwapController {
             case SwapError.SeasonNotInPlay __ -> 409;
             case SwapError.SeasonInSetupMode __ -> 409;
             case SwapError.UseOpeningWindowFirst __ -> 409;
+            case SwapError.PreSeasonOver __ -> 500;
             case SwapError.OpeningAlreadyUsed __ -> 500;
             case SwapError.UseSetupFirst __ -> 409;
             case SwapError.BatchSizeInvalid __ -> 500;
@@ -99,6 +100,7 @@ public class MakeSwapController {
             case SwapError.UseOpeningWindowFirst e -> "Use your opening swaps for round " + e.round() + " first";
             case SwapError.UseSetupFirst __ -> "Save your one-time setup before swapping";
             case SwapError.OpeningAlreadyUsed __ -> "Something went wrong";
+            case SwapError.PreSeasonOver __ -> "Something went wrong";
             case SwapError.BatchSizeInvalid __ -> "Something went wrong";
         };
     }

@@ -241,6 +241,16 @@
                         </th:block>
                         <th:block th:unless="${editMode == 'SETUP'}">
                           Your table is set for the new season.
+                          <th:block
+                            th:if="${editMode == 'PRE_SEASON_SWAP' || cooldownRemaining != null}"
+                          >
+                            You can make 1 swap a day until Gameweek 1 opens, then 1 or 2 opening
+                            swaps.
+                            <th:block th:if="${cooldownRemaining != null}">
+                              Your next swap is in
+                              <strong th:text="${cooldownRemaining}">23h</strong>.
+                            </th:block>
+                          </th:block>
                         </th:block>
                         <th:block th:if="${predictionsOpenAt != null}">
                           Predictions open on
