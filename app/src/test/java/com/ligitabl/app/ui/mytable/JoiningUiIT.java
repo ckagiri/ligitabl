@@ -46,6 +46,23 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
+    @DisplayName("saving the setup on the way to another page: only a page of this site is followed")
+    void savingOnTheWayToAnotherPage() {
+        Season season = a.season().withCurrentRound(5).build();
+        User invited = a.player().build();
+        app.loginAs(invited).myTable().openWithNext("/faq").actions().saveSetupAndAwaitPage("/faq");
+
+        User misled = a.player().build();
+        MyTablePage myTable = app.loginAs(misled).myTable().openWithNext("//other.example/");
+        myTable.actions().saveSetupAndAwaitReload();
+
+        myTable.editor()
+                .assertFlags(
+                        EditorFlags.builder().editMode("NONE").roundOpen(true).canInteract(true));
+        assertThat(the.predictionFor(misled, season).isSetupAvailable()).isFalse();
+    }
+
+    @Test
     @DisplayName("the setup takes as many swaps as they like")
     void setupHasNoSwapLimit() {
         Season season = a.season().withCurrentRound(5).build();

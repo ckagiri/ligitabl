@@ -44,11 +44,21 @@ public class ActionsFooter {
 
     /** Saves the one-time setup, which asks first. */
     public void saveSetupAndAwaitReload() {
+        awaitSaved(this::saveSetup);
+    }
+
+    /** For a player on the way to another page, which the page opens instead of reloading. */
+    public void saveSetupAndAwaitPage(String path) {
+        saveSetup();
+        page.waitForURL("**" + path);
+    }
+
+    private void saveSetup() {
         submit().click();
         assertThat(confirmation()).isVisible();
-        awaitSaved(() -> confirmation()
+        confirmation()
                 .getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Save Setup"))
-                .click());
+                .click();
     }
 
     /** Presses submit, then backs out of saving the setup. */
