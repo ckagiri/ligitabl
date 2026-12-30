@@ -3,6 +3,7 @@ package com.ligitabl.app.web.predictions.createprediction;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +29,12 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 @RequestMapping("/seasonprediction")
 public class CreatePredictionController {
+    /**
+     * A path on this site. Browsers read {@code //} and {@code /\} as the start of another host, and
+     * drop tabs and newlines first.
+     */
+    private static final Pattern SITE_PATH = Pattern.compile("/(?!/)[^\\\\\\p{Cntrl}]*");
+
     private final CreatePredictionUseCase createPredictionUseCase;
 
     @PostMapping
@@ -73,7 +80,7 @@ public class CreatePredictionController {
                 },
                 created -> {
                     log.info("Created season prediction: {}", created.predictionId());
-                    if (nextUrl != null && !nextUrl.isBlank()) {
+                    if (nextUrl != null && SITE_PATH.matcher(nextUrl).matches()) {
                         return Map.of(
                                 "success", true, "message", "Prediction created successfully", "nextUrl", nextUrl);
                     }

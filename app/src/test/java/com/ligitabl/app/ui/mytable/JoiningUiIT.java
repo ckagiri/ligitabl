@@ -49,6 +49,21 @@ class JoiningUiIT extends AbstractUiIT {
     }
 
     @Test
+    @DisplayName("joining on the way to another page: only a page of this site is followed")
+    void joiningOnTheWayToAnotherPage() {
+        Season season = a.season().withCurrentRound(5).build();
+        User invited = a.player().build();
+        app.loginAs(invited).myTable().openWithNext("/faq").actions().submitAndAwaitPage("/faq");
+
+        User misled = a.player().build();
+        MyTablePage myTable = app.loginAs(misled).myTable().openWithNext("//other.example/");
+        myTable.actions().submitAndAwaitReload();
+
+        myTable.banners().assertShowing(NEXT_SWAP);
+        assertThat(the.entryFor(misled, season).getJoinedAtRound()).isEqualTo(5);
+    }
+
+    @Test
     @DisplayName("a sixth swap blocks the submit")
     void sixthSwapIsOverTheLimit() {
         a.season().withCurrentRound(5).build();

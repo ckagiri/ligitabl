@@ -760,6 +760,14 @@ window.Ligitabl._mapServerPredictions = function (predictions) {
 
 // --- Authenticated Prediction Page ---
 
+window.Ligitabl._isSameOrigin = function (url) {
+    try {
+        return new URL(url, window.location.href).origin === window.location.origin;
+    } catch (e) {
+        return false;
+    }
+};
+
 window.Ligitabl.predictionPage = function (el) {
     const parsed = Ligitabl._parseDataAttributes(el);
     const predictions = parsed.predictions;
@@ -1126,7 +1134,8 @@ window.Ligitabl.predictionPage = function (el) {
                         // this.teams is what was just submitted, so it's the new real table the
                         // surviving sandbox swaps get replayed onto.
                         reconcileWhatIfSwaps(submittedPairs, this.teams);
-                        if (data.nextUrl) {
+                        // Pages of this site only: the value comes from this page's own query string.
+                        if (data.nextUrl && Ligitabl._isSameOrigin(data.nextUrl)) {
                             window.location.href = data.nextUrl;
                             return;
                         }

@@ -2,6 +2,8 @@ package com.ligitabl.app.ui.pages;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 import com.ligitabl.app.ui.pages.components.ActionsFooter;
@@ -29,6 +31,12 @@ public class MyTablePage extends BasePage {
 
     public MyTablePage open(int round) {
         goTo("/my-table?round=" + round);
+        return this;
+    }
+
+    /** With somewhere to go once the table is saved, as a contest invitation sends a new player. */
+    public MyTablePage openWithNext(String next) {
+        goTo("/my-table?next=" + URLEncoder.encode(next, StandardCharsets.UTF_8));
         return this;
     }
 

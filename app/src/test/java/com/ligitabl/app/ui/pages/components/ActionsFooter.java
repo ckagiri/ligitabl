@@ -36,6 +36,11 @@ public class ActionsFooter {
         assertThat(page.getByTestId("submit-prediction")).hasCount(0);
     }
 
+    public void submitAndAwaitPage(String path) {
+        submit().click();
+        page.waitForURL("**" + path);
+    }
+
     /** Submits, checks the server accepted it, then waits for the reload the page does itself. */
     public void submitAndAwaitReload() {
         page.evaluate("() => { window.beforeSubmit = true; }");
