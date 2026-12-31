@@ -8,7 +8,7 @@
 #
 # Usage:
 #   release-hold.sh status                      print the hold, what is live and what is waiting
-#   REASON="..." release-hold.sh hold           turn the hold on, or change its reason
+#   REASON="..." release-hold.sh hold           turn the hold on, or change its reason; REASON is optional
 #   BACKUP_TAKEN=true release-hold.sh release   turn it off and deploy what is waiting
 #   BACKUP_TAKEN=true release-hold.sh once      deploy main and leave the hold as it is
 #   release-hold.sh gate                        deploy.yml: write deploy=true or false to its output
@@ -103,7 +103,16 @@ start_deploy() {
 hold() {
   local text
   text=$(printf '%s' "${REASON:-}" | tr '\r\n' '  ' | sed 's/^ *//; s/ *$//')
-  if [[ -z "$text" ]]; then fail "Give a reason for the hold."; fi
+  if [[ -z "$text" ]]; then
+    held=$(git ls-remote origin "$TAG_REF")
+    if [[ -n "$held" ]]; then
+      load_state
+      report
+      echo "::notice::The hold was already on. Its reason hasn't changed."
+      return
+    fi
+    text="No reason given"
+  fi
   git fetch -q origin +refs/heads/main:refs/remotes/origin/main
   git tag -f -a deploy-hold -m "$text" origin/main > /dev/null
   git push -q -f origin "$TAG_REF"

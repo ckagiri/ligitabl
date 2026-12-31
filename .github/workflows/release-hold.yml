@@ -17,7 +17,7 @@ on:
           - Release and deploy
           - Deploy once, keep the hold
       reason:
-        description: Reason, for a hold (anyone can read it)
+        description: Reason for a hold (optional, anyone can read it)
         type: string
       backup_taken:
         description: Database backup taken (needed when migrations are waiting)
