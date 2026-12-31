@@ -33,6 +33,7 @@ import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.league.TeamSlug;
 import com.ligitabl.model.domain.prediction.ResultTeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.CompetitionRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -147,7 +148,7 @@ class GetUserDetailUseCaseTest {
 
         int effectiveToRound = 4;
 
-        var submission = com.ligitabl.model.domain.prediction.RoundSubmission.builder()
+        var submission = RoundSubmission.builder()
                 .id(submissionId)
                 .userId(userId)
                 .seasonId(seasonId)
@@ -270,7 +271,7 @@ class GetUserDetailUseCaseTest {
 
         int effectiveToRound = 4;
 
-        var submission = com.ligitabl.model.domain.prediction.RoundSubmission.builder()
+        var submission = RoundSubmission.builder()
                 .id(submissionId)
                 .userId(userId)
                 .seasonId(seasonId)
@@ -405,5 +406,39 @@ class GetUserDetailUseCaseTest {
         assertThat(payload.predictions())
                 .extracting(PredictionTeam::teamName, PredictionTeam::hit)
                 .containsExactly(Tuple.tuple("ARS", null), Tuple.tuple("MCI", null));
+    }
+
+    @Test
+    void current_round_shows_the_table_it_is_scored_on_when_a_setup_was_saved_for_the_next() {
+        UUID competitionId = UUID.randomUUID();
+        UUID roundId = UUID.randomUUID();
+        var season = Season.builder()
+                .id(UUID.randomUUID())
+                .competitionId(competitionId)
+                .slug(SeasonSlug.of("2024-25"))
+                .currentRoundId(roundId)
+                .build();
+        var user = User.builder()
+                .id(UUID.randomUUID())
+                .publicId(PublicId.create("23456789AF"))
+                .roles(Set.of())
+                .build();
+        given(competitionRepo.findBySlug(DEFAULT_COMPETITION_SLUG))
+                .willReturn(Optional.of(Competition.builder()
+                        .id(competitionId)
+                        .slug(CompetitionSlug.of(DEFAULT_COMPETITION_SLUG))
+                        .build()));
+        given(seasonRepo.findActiveSeason(competitionId)).willReturn(Optional.of(season));
+        given(roundRepo.findById(roundId))
+                .willReturn(Optional.of(Round.builder().id(roundId).position(9).build()));
+        given(userRepo.findByPublicId(any())).willReturn(Optional.of(user));
+        given(roundSubmissionRepo.findByUserAndSeasonAndRound(user.getId(), season.getId(), 9))
+                .willReturn(Optional.of(RoundSubmission.builder()
+                        .rankings(List.of(new TeamRank("MCI", 1), new TeamRank("ARS", 2)))
+                        .build()));
+
+        var payload = useCase.execute("23456789AF", null, null).get();
+
+        assertThat(payload.predictions()).extracting(PredictionTeam::teamName).containsExactly("MCI", "ARS");
     }
 }

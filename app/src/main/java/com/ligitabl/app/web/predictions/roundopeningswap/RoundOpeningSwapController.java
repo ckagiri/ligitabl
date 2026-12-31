@@ -68,7 +68,7 @@ public class RoundOpeningSwapController {
             case SwapError.RoundNotFound __ -> 404;
             case SwapError.RoundNotOpen __ -> 409;
             case SwapError.OpeningAlreadyUsed __ -> 409;
-            case SwapError.PreSeasonMergeRequired __ -> 409;
+            case SwapError.UseSetupFirst __ -> 409;
             case SwapError.SeasonCompleted __ -> 409;
             case SwapError.SeasonNotFound __ -> 404;
             case SwapError.SeasonNotInPlay __ -> 409;
@@ -79,6 +79,7 @@ public class RoundOpeningSwapController {
             case SwapError.InvalidTeamCode __ -> 400;
             case SwapError.TeamsNotFound __ -> 400;
             case SwapError.UseOpeningWindowFirst __ -> 500;
+            case SwapError.PreSeasonOver __ -> 500;
             case SwapError.CooldownActive __ -> 500;
         };
     }
@@ -89,7 +90,7 @@ public class RoundOpeningSwapController {
             case SwapError.RoundNotFound e -> "Round " + e.roundPosition() + " not found";
             case SwapError.RoundNotOpen e -> "Cannot swap when round is " + e.roundStatus();
             case SwapError.OpeningAlreadyUsed e -> "Opening swaps already used for round " + e.round();
-            case SwapError.PreSeasonMergeRequired __ -> "Submit your table for the season before swapping";
+            case SwapError.UseSetupFirst __ -> "Save your one-time setup before swapping";
             case SwapError.SeasonCompleted __ -> "Cannot swap in completed season";
             case SwapError.SeasonNotFound __ -> "No active season found";
             case SwapError.SeasonNotInPlay __ -> "Cannot swap when the season is not in play";
@@ -101,6 +102,7 @@ public class RoundOpeningSwapController {
             case SwapError.TeamsNotFound e -> "Teams not found in your prediction: " + e.teamACode() + ", "
                     + e.teamBCode();
             case SwapError.UseOpeningWindowFirst __ -> "Something went wrong";
+            case SwapError.PreSeasonOver __ -> "Something went wrong";
             case SwapError.CooldownActive __ -> "Something went wrong";
         };
     }

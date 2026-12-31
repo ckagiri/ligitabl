@@ -3,6 +3,8 @@ package com.ligitabl.app.rest.leaderboard;
 import static com.ligitabl.app.testsupport.TestIds.randomPublicId;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -239,188 +241,139 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
         assertThat(results.get(2).scored()).isFalse();
     }
 
+    // ─── Ranking order ─────────────────────────────────────────────────────────
+
+    private static final Instant EARLY = Instant.parse("2024-08-20T09:15:00Z");
+    private static final Instant LATE = Instant.parse("2024-08-22T21:07:00Z");
+
     @Test
-    @DisplayName("sorts by score desc, then zeroes desc, max score desc, swaps asc, public id")
-    void sortsWithTiebreakers() {
-        // Score DESC
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 5);
-        createResult(bobId, bobPredictionId, 1, 120, 12, 6);
-        createResult(charlieId, charliePredictionId, 1, 90, 9, 4);
+    @DisplayName("points rank first")
+    void ranksByPoints() {
+        createResult(aliceId, alicePredictionId, 1, 100, 12, 0, LATE);
+        createResult(bobId, bobPredictionId, 1, 120, 10, 0, EARLY);
 
-        var byScore = computeEntries(1, 1);
-        assertThat(byScore.get(0).displayName()).isEqualTo("Bob");
-        assertThat(byScore.get(1).displayName()).isEqualTo("Alice");
-        assertThat(byScore.get(2).displayName()).isEqualTo("Charlie");
+        assertThat(rankedNames(1, 1)).startsWith("Bob", "Alice");
+    }
 
-        PostgresTestDbCleaner.truncateAllDomainTables(jdbc);
-        insertCompetitionSeasonAndContest();
-        aliceId = insertUser("alice@example.com", "Alice");
-        bobId = insertUser("bob@example.com", "Bob");
-        charlieId = insertUser("charlie@example.com", "Charlie");
-        alicePredictionId = createPrediction(aliceId);
-        bobPredictionId = createPrediction(bobId);
-        charliePredictionId = createPrediction(charlieId);
-        entryRepo.save(Entry.builder()
-                .userId(aliceId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(bobId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(charlieId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
+    @Test
+    @DisplayName("level on points, more zeroes rank higher")
+    void breaksTiesByZeroes() {
+        createResult(aliceId, alicePredictionId, 1, 60, 5, 0, LATE);
+        createResult(aliceId, alicePredictionId, 2, 40, 5, 0, LATE);
+        createResult(bobId, bobPredictionId, 1, 50, 6, 0, EARLY);
+        createResult(bobId, bobPredictionId, 2, 50, 6, 0, EARLY);
 
-        // Zeroes DESC (score tied)
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 5);
-        createResult(bobId, bobPredictionId, 1, 100, 12, 5);
-        createResult(charlieId, charliePredictionId, 1, 100, 8, 5);
-        var byZeroes = computeEntries(1, 1);
-        assertThat(byZeroes.get(0).displayName()).isEqualTo("Bob");
-        assertThat(byZeroes.get(1).displayName()).isEqualTo("Alice");
-        assertThat(byZeroes.get(2).displayName()).isEqualTo("Charlie");
+        assertThat(rankedNames(1, 2)).startsWith("Bob", "Alice");
+    }
 
-        PostgresTestDbCleaner.truncateAllDomainTables(jdbc);
-        insertCompetitionSeasonAndContest();
-        aliceId = insertUser("alice@example.com", "Alice");
-        bobId = insertUser("bob@example.com", "Bob");
-        charlieId = insertUser("charlie@example.com", "Charlie");
-        alicePredictionId = createPrediction(aliceId);
-        bobPredictionId = createPrediction(bobId);
-        charliePredictionId = createPrediction(charlieId);
-        entryRepo.save(Entry.builder()
-                .userId(aliceId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(bobId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(charlieId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
+    @Test
+    @DisplayName("level on points and zeroes, the best single gameweek ranks higher, however early the last swap")
+    void breaksTiesByBestGameweek() {
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, LATE);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, LATE);
+        createResult(bobId, bobPredictionId, 1, 10, 1, 4, EARLY);
+        createResult(bobId, bobPredictionId, 2, 90, 9, 4, EARLY);
 
-        // Swaps ASC (score+zeroes tied)
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 5);
-        createResult(bobId, bobPredictionId, 1, 100, 10, 3);
-        createResult(charlieId, charliePredictionId, 1, 100, 10, 7);
-        var bySwaps = computeEntries(1, 1);
-        assertThat(bySwaps.get(0).displayName()).isEqualTo("Bob");
-        assertThat(bySwaps.get(1).displayName()).isEqualTo("Alice");
-        assertThat(bySwaps.get(2).displayName()).isEqualTo("Charlie");
+        assertThat(rankedNames(1, 2)).startsWith("Bob", "Alice");
+    }
 
-        PostgresTestDbCleaner.truncateAllDomainTables(jdbc);
-        insertCompetitionSeasonAndContest();
-        aliceId = insertUser("alice@example.com", "Alice");
-        bobId = insertUser("bob@example.com", "Bob");
-        alicePredictionId = createPrediction(aliceId);
-        bobPredictionId = createPrediction(bobId);
-        entryRepo.save(Entry.builder()
-                .userId(aliceId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(bobId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
+    @Test
+    @DisplayName("level on all of those, the latest swap ranks higher, however many swaps came before it")
+    void breaksTiesByLatestSwap() {
+        updateUserPublicId(aliceId, "alice");
+        updateUserPublicId(bobId, "bob");
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 0, EARLY);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 7, LATE);
 
-        // Swaps ASC (score+zeroes tied) should beat max score DESC
-        // - Alice: higher max score (100) but worse swaps (10)
-        // - Bob: lower max score (60) but better swaps (0)
-        // Expected ordering: Bob first (swaps precedes max score)
-        createResult(aliceId, alicePredictionId, 1, 100, 0, 10);
-        createResult(aliceId, alicePredictionId, 2, 0, 0, 0);
-        createResult(bobId, bobPredictionId, 1, 60, 0, 0);
-        createResult(bobId, bobPredictionId, 2, 40, 0, 0);
+        var results = computeEntries(1, 1);
 
-        var bySwapsThenMax = computeEntries(1, 2);
-        assertThat(bySwapsThenMax).hasSize(2);
-        assertThat(bySwapsThenMax.get(0).displayName()).isEqualTo("Bob");
-        assertThat(bySwapsThenMax.get(1).displayName()).isEqualTo("Alice");
+        assertThat(results).extracting(LeaderboardEntry::displayName).startsWith("Bob", "Alice");
+        assertThat(results.get(0).lastSwapAt()).isEqualTo(LATE);
+        assertThat(results.get(1).lastSwapAt()).isEqualTo(EARLY);
+    }
 
-        PostgresTestDbCleaner.truncateAllDomainTables(jdbc);
-        insertCompetitionSeasonAndContest();
-        aliceId = insertUser("alice@example.com", "Alice");
-        bobId = insertUser("bob@example.com", "Bob");
-        charlieId = insertUser("charlie@example.com", "Charlie");
-        alicePredictionId = createPrediction(aliceId);
-        bobPredictionId = createPrediction(bobId);
-        charliePredictionId = createPrediction(charlieId);
-        entryRepo.save(Entry.builder()
-                .userId(aliceId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(bobId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(charlieId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
+    @Test
+    @DisplayName("the time used is the latest one up to the end of the phase, so a later round can't reorder it")
+    void lastSwapCoversOnlyThePhase() {
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, EARLY);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 1, LATE);
+        createResult(bobId, bobPredictionId, 1, 50, 5, 0, EARLY.plusSeconds(1));
+        createResult(bobId, bobPredictionId, 2, 50, 5, 0, EARLY.plusSeconds(1));
 
-        // Max score DESC (score+zeroes+swaps tied)
-        createResult(aliceId, alicePredictionId, 1, 50, 5, 2);
-        createResult(aliceId, alicePredictionId, 2, 50, 5, 3); // max 50
+        assertThat(rankedNames(1, 1)).startsWith("Bob", "Alice");
+        assertThat(rankedNames(1, 2)).startsWith("Alice", "Bob");
+    }
 
-        createResult(bobId, bobPredictionId, 1, 10, 1, 1);
-        createResult(bobId, bobPredictionId, 2, 90, 9, 4); // max 90
+    @Test
+    @DisplayName("a player who has never swapped loses the tie to one who has, however late they joined")
+    void neverSwappedRanksBelowSwapped() {
+        updateUserPublicId(aliceId, "alice");
+        updateUserPublicId(bobId, "bob");
+        setPredictedAt(alicePredictionId, LATE);
+        setPredictedAt(bobPredictionId, EARLY);
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 0, null);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 0, EARLY);
 
-        createResult(charlieId, charliePredictionId, 1, 50, 5, 2);
-        createResult(charlieId, charliePredictionId, 2, 50, 5, 3); // max 50
+        assertThat(rankedNames(1, 1)).startsWith("Bob", "Alice");
+    }
 
-        var byMax = computeEntries(1, 2);
-        assertThat(byMax.get(0).displayName()).isEqualTo("Bob");
+    @Test
+    @DisplayName("between two players who have never swapped, the later to join ranks higher")
+    void neverSwappedTiesBreakByJoining() {
+        updateUserPublicId(aliceId, "alice");
+        updateUserPublicId(bobId, "bob");
+        setPredictedAt(alicePredictionId, EARLY);
+        setPredictedAt(bobPredictionId, LATE);
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 0, null);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 0, null);
 
-        PostgresTestDbCleaner.truncateAllDomainTables(jdbc);
-        insertCompetitionSeasonAndContest();
-        aliceId = insertUser("alice@example.com", "Alice");
-        bobId = insertUser("bob@example.com", "Bob");
-        charlieId = insertUser("charlie@example.com", "Charlie");
-        alicePredictionId = createPrediction(aliceId);
-        bobPredictionId = createPrediction(bobId);
-        charliePredictionId = createPrediction(charlieId);
-        entryRepo.save(Entry.builder()
-                .userId(aliceId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(bobId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
-        entryRepo.save(Entry.builder()
-                .userId(charlieId)
-                .contestId(contestId)
-                .joinedAtRound(1)
-                .build());
+        assertThat(rankedNames(1, 1)).startsWith("Bob", "Alice");
+    }
 
-        // Public id (everything tied)
+    @Test
+    @DisplayName("a user's own row and their movement use the same order as the page")
+    void ownRowAndMovementAgreeWithThePage() {
+        updateUserPublicId(aliceId, "alice");
+        updateUserPublicId(bobId, "bob");
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, EARLY);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, EARLY);
+        createResult(bobId, bobPredictionId, 1, 50, 5, 3, LATE);
+        createResult(bobId, bobPredictionId, 2, 50, 5, 0, LATE);
+
+        var response = leaderboardRepo.computeLeaderboard(contestId, seasonId, 1, 2, aliceId, 0, 1, true);
+
+        assertThat(response.entries()).extracting(LeaderboardEntry::displayName).containsExactly("Bob");
+        assertThat(response.entries().get(0).movement()).isZero();
+        assertThat(response.userEntry().position()).isEqualTo(2);
+        assertThat(response.userEntry().movement()).isZero();
+        assertThat(response.userEntry().lastSwapAt()).isEqualTo(EARLY);
+    }
+
+    @Test
+    @DisplayName("level on everything, public id decides")
+    void breaksTiesByPublicId() {
         updateUserPublicId(aliceId, "alice");
         updateUserPublicId(bobId, "bob");
         updateUserPublicId(charlieId, "charlie");
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 5);
-        createResult(bobId, bobPredictionId, 1, 100, 10, 5);
-        createResult(charlieId, charliePredictionId, 1, 100, 10, 5);
-        var byName = computeEntries(1, 1);
-        assertThat(byName.get(0).displayName()).isEqualTo("Alice");
-        assertThat(byName.get(1).displayName()).isEqualTo("Bob");
-        assertThat(byName.get(2).displayName()).isEqualTo("Charlie");
+        setPredictedAt(alicePredictionId, EARLY);
+        setPredictedAt(bobPredictionId, EARLY);
+        setPredictedAt(charliePredictionId, EARLY);
+        createResult(charlieId, charliePredictionId, 1, 100, 10, 0, EARLY);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 5, EARLY);
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 9, EARLY);
+
+        assertThat(rankedNames(1, 1)).containsExactly("Alice", "Bob", "Charlie");
+    }
+
+    private void setPredictedAt(UUID predictionId, Instant at) {
+        jdbc.update(
+                "UPDATE t_season_prediction SET c_create_date = ? WHERE pk_id = ?", Timestamp.from(at), predictionId);
+    }
+
+    private List<String> rankedNames(int fromRound, int toRound) {
+        return computeEntries(fromRound, toRound).stream()
+                .map(LeaderboardEntry::displayName)
+                .toList();
     }
 
     @Test
@@ -534,7 +487,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
         var results = computeEntries(1, 10);
 
         assertThat(results).noneMatch(e -> e.displayName().equals("Dave"));
-        // Alice, Bob, Charlie (atRoundNumber=1 <= 10) still appear
+        // Alice, Bob, Charlie (rankingsRound=1 <= 10) still appear
         assertThat(results).hasSize(3);
     }
 
@@ -818,7 +771,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .build();
 
         seasonPredictionRepo.save(prediction);
@@ -826,6 +779,11 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     }
 
     private void createResult(UUID userId, UUID predictionId, int roundPosition, int score, int zeroes, int swaps) {
+        createResult(userId, predictionId, roundPosition, score, zeroes, swaps, null);
+    }
+
+    private void createResult(
+            UUID userId, UUID predictionId, int roundPosition, int score, int zeroes, int swaps, Instant lastSwapAt) {
         ensureAdvancedRound(roundPosition);
         RoundSubmission submission = RoundSubmission.builder()
                 .userId(userId)
@@ -844,6 +802,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
                 .totalScore(score)
                 .zeroesCount(zeroes)
                 .swapCount(swaps)
+                .lastSwapAt(lastSwapAt)
                 .userViewed(false)
                 .build();
 

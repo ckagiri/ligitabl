@@ -53,8 +53,13 @@ public class DeleteUserUseCase {
                 .sumSwapCountsByUserIdsAndSeason(List.of(userId), currentSeasonId)
                 .getOrDefault(userId, 0);
 
-        if (pastPredictions > 0 || currentSeasonSwaps > 0) {
-            return new DeleteUserResult.NotEligible(userId, pastPredictions, currentSeasonSwaps);
+        // Some table changes record no swap, so the count alone would miss them.
+        boolean currentSeasonActed = seasonPredictionRepo
+                .findActedUserIds(List.of(userId), currentSeasonId)
+                .contains(userId);
+
+        if (pastPredictions > 0 || currentSeasonSwaps > 0 || currentSeasonActed) {
+            return new DeleteUserResult.NotEligible(userId, pastPredictions, currentSeasonSwaps, currentSeasonActed);
         }
 
         if (contestRepo.existsByOwnerId(userId)) {

@@ -2,6 +2,8 @@ package com.ligitabl.app.ui.pages;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
 import com.ligitabl.app.ui.pages.components.ActionsFooter;
@@ -13,7 +15,9 @@ import com.ligitabl.app.ui.pages.components.PredictionTable;
 import com.ligitabl.app.ui.pages.components.RoundNav;
 import com.ligitabl.app.ui.pages.components.RoundState;
 import com.ligitabl.app.ui.pages.components.StatusIndicator;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.AriaRole;
 
 /** {@code /my-table} for a logged-in player. */
 public class MyTablePage extends BasePage {
@@ -29,6 +33,12 @@ public class MyTablePage extends BasePage {
 
     public MyTablePage open(int round) {
         goTo("/my-table?round=" + round);
+        return this;
+    }
+
+    /** With somewhere to go once the table is saved, as a contest invitation sends a new player. */
+    public MyTablePage openWithNext(String next) {
+        goTo("/my-table?next=" + URLEncoder.encode(next, StandardCharsets.UTF_8));
         return this;
     }
 
@@ -95,6 +105,25 @@ public class MyTablePage extends BasePage {
     public void assertExactlyOneTable() {
         assertThat(page.getByTestId("prediction-table").or(page.getByTestId("historical-table")))
                 .hasCount(1);
+    }
+
+    /** Offered in the setup when the player's table is older than the one new players get. */
+    public MyTablePage startFromLatest() {
+        startFromLatestOffer().getByRole(AriaRole.BUTTON).click();
+        assertThat(startFromLatestOffer()).isHidden();
+        return this;
+    }
+
+    public void assertLatestOffered(String label) {
+        assertThat(startFromLatestOffer()).containsText(label);
+    }
+
+    public void assertLatestNotOffered() {
+        assertThat(startFromLatestOffer()).isHidden();
+    }
+
+    private Locator startFromLatestOffer() {
+        return page.getByTestId("start-from-latest");
     }
 
     public void assertGuestDraftCleared() {

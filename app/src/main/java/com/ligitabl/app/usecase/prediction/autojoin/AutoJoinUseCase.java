@@ -3,23 +3,25 @@ package com.ligitabl.app.usecase.prediction.autojoin;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ligitabl.app.usecase.prediction.createprediction.CreatePredictionUseCase;
-import com.ligitabl.app.usecase.prediction.createprediction.JoinLockedRoundCommand;
-import com.ligitabl.app.usecase.prediction.createprediction.RegisterDefaultTableCommand;
+import com.ligitabl.app.shared.Either;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegisterDefaultTableCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.Registration;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.outbox.OutboxEvent;
-import com.ligitabl.model.repo.ContestRepo;
 import com.ligitabl.model.repo.OutboxRepo;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonRepo;
@@ -48,16 +50,15 @@ public class AutoJoinUseCase {
 
     private final SeasonRepo seasonRepo;
     private final UserRepo userRepo;
-    private final ContestRepo contestRepo;
     private final RoundRepo roundRepo;
-    private final CreatePredictionUseCase createPredictionUseCase;
+    private final EnsureRegisteredUseCase ensureRegisteredUseCase;
     private final OutboxRepo outboxRepo;
     private final ObjectMapper objectMapper;
     private final UserJoinSavepoint userJoinSavepoint;
 
     /**
      * Joins users who registered after the pre-season window opened into the round that locked,
-     * as if they had submitted while it was open.
+     * as if they had signed in while it was open.
      */
     public void execute(RoundLockedPayload event) {
         Season season = findSeason(event.seasonId());
@@ -72,17 +73,39 @@ public class AutoJoinUseCase {
             return;
         }
 
-        for (UUID userId : unjoinedUserIds) {
+        joinAll(
+                "ROUND_LOCKED",
+                season,
+                unjoinedUserIds,
+                userId -> ensureRegisteredUseCase.execute(userId, command.get()));
+    }
+
+    /**
+     * A refusal is about the season, not the user, so the first one ends the batch.
+     *
+     * @return how many users were joined
+     */
+    private int joinAll(
+            String event,
+            Season season,
+            List<UUID> userIds,
+            Function<UUID, Either<RegistrationError, Registration>> join) {
+        int joined = 0;
+        for (UUID userId : userIds) {
             try {
-                userJoinSavepoint
-                        .call(() -> createPredictionUseCase.execute(userId, command.get()))
-                        .peekLeft(error -> log.warn("[ROUND_LOCKED] Auto-join skipped for user {}: {}", userId, error));
+                var outcome = userJoinSavepoint.call(() -> join.apply(userId));
+                if (outcome.isLeft()) {
+                    log.warn("[{}] Auto-join refused for season {}: {}", event, season.getId(), outcome.getLeft());
+                    return joined;
+                }
+                joined++;
             } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
                 throw e;
             } catch (Exception e) {
-                log.error("[ROUND_LOCKED] Auto-join failed for user {}", userId, e);
+                log.error("[{}] Auto-join failed for user {}", event, userId, e);
             }
         }
+        return joined;
     }
 
     /**
@@ -90,33 +113,18 @@ public class AutoJoinUseCase {
      * users join, so its status is deliberately not consulted.
      */
     private Optional<JoinLockedRoundCommand> lockedRoundJoin(Season season) {
-        Optional<Contest> mainContest = contestRepo.findById(season.getMainContestId());
-        if (mainContest.isEmpty()) {
-            log.warn("[ROUND_LOCKED] Skipping auto-join batch for season {}: main contest not found", season.getId());
-            return Optional.empty();
-        }
         Optional<Round> currentRound = roundRepo.findById(season.getCurrentRoundId());
         if (currentRound.isEmpty()) {
             log.warn("[ROUND_LOCKED] Skipping auto-join batch for season {}: current round not found", season.getId());
             return Optional.empty();
         }
-        int position = currentRound.get().getPosition();
-        if (position > season.getMaxRounds()) {
-            log.warn(
-                    "[ROUND_LOCKED] Skipping auto-join batch for season {}: round {} is past the last round {}",
-                    season.getId(),
-                    position,
-                    season.getMaxRounds());
-            return Optional.empty();
-        }
-        return Optional.of(new JoinLockedRoundCommand(season, mainContest.get(), position));
+        return Optional.of(new JoinLockedRoundCommand(season, currentRound.get().getPosition()));
     }
 
     /**
-     * Gives a round-0 pre-season registration to everyone who was around during pre-season and
-     * never submitted, then chains the welcome fan-out. Uses {@link RegisterDefaultTableCommand},
-     * not the mid-season {@code NewJoin} shape, which would cost them the guest-prediction import
-     * and most of their swap allowance.
+     * Gives a round-0 pre-season registration to everyone who was around during pre-season and has
+     * none, then chains the welcome fan-out. Uses {@link RegisterDefaultTableCommand}, so they are
+     * scored from the first round.
      */
     public void execute(SeasonInPlayPayload event) throws JsonProcessingException {
         Season season = findSeason(event.seasonId());
@@ -150,29 +158,10 @@ public class AutoJoinUseCase {
             return;
         }
 
-        Optional<Contest> mainContest = contestRepo.findById(season.getMainContestId());
-        if (mainContest.isEmpty()) {
-            log.warn("[SEASON_IN_PLAY] Skipping auto-join batch for season {}: main contest not found", season.getId());
-            return;
-        }
-        var command = new RegisterDefaultTableCommand(season, mainContest.get());
+        var command = new RegisterDefaultTableCommand(season);
 
-        int joined = 0;
-        for (UUID userId : eligibleUserIds) {
-            try {
-                if (userJoinSavepoint
-                        .call(() -> createPredictionUseCase.execute(userId, command))
-                        .peekLeft(
-                                error -> log.warn("[SEASON_IN_PLAY] Auto-join skipped for user {}: {}", userId, error))
-                        .isRight()) {
-                    joined++;
-                }
-            } catch (org.jooq.exception.DataAccessException | org.springframework.dao.DataAccessException e) {
-                throw e;
-            } catch (Exception e) {
-                log.error("[SEASON_IN_PLAY] Auto-join failed for user {}", userId, e);
-            }
-        }
+        int joined = joinAll(
+                "SEASON_IN_PLAY", season, eligibleUserIds, userId -> ensureRegisteredUseCase.execute(userId, command));
         log.info(
                 "[SEASON_IN_PLAY_AUTO_JOINED] seasonId={}, eligible={}, joined={}",
                 season.getId(),

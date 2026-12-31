@@ -327,7 +327,7 @@ class ContestPersistenceAdapterIT extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .build();
         predictionRepo.save(pred);
     }

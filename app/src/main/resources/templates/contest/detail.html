@@ -429,7 +429,7 @@
                         <span class="sm:hidden" title="Zeroes">&#x00D8;s</span>
                       </th>
                       <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Best</th>
-                      <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Swaps</th>
+                      <th title="When this player last swapped or saved their setup. Level on points, zeroes and best gameweek, the later one ranks higher" class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Last swap</th>
                       <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">Change</th>
                     </tr>
                   </thead>
@@ -472,7 +472,7 @@
                               hx-target="#user-detail-modal"
                               hx-swap="innerHTML"
                               hx-include="#effectiveToRound, #currentPhaseFrom"
-                              th:attr="hx-vals='js:{publicId: &quot;' + ${entry.publicId} + '&quot;, displayName: &quot;' + ${entry.displayName} + '&quot;, position: ' + ${entry.position} + ', totalScore: ' + ${entry.totalScore} + ', roundScore: ' + ${entry.roundScore} + ', maxScore: ' + ${entry.maxScore} + ', totalSwaps: ' + ${entry.totalSwaps} + ', movement: ' + ${entry.movement} + ', scored: ' + ${entry.scored} + ', joinedAtGw: ' + ${entry.joinedAtGw != null ? entry.joinedAtGw : 'null'} + ', seasonId: &quot;' + ${contest.seasonId} + '&quot;, from: &quot;contest:' + ${contest.id} + '&quot;}'"
+                              th:attr="hx-vals='js:{publicId: &quot;' + ${entry.publicId} + '&quot;, displayName: &quot;' + ${entry.displayName} + '&quot;, position: ' + ${entry.position} + ', totalScore: ' + ${entry.totalScore} + ', roundScore: ' + ${entry.roundScore} + ', maxScore: ' + ${entry.maxScore} + ', movement: ' + ${entry.movement} + ', scored: ' + ${entry.scored} + ', joinedAtGw: ' + ${entry.joinedAtGw != null ? entry.joinedAtGw : 'null'} + ', seasonId: &quot;' + ${contest.seasonId} + '&quot;, from: &quot;contest:' + ${contest.id} + '&quot;}'"
                               hx-on:click="document.getElementById('modal-loading').classList.remove('hidden')"
                               hx-on::after-request="document.getElementById('modal-loading').classList.add('hidden')"
                               class="inline-flex items-center gap-1 max-w-[8.5rem] max-[340px]:max-w-[7rem] sm:max-w-full text-sm font-medium hover:text-indigo-600 transition cursor-pointer text-left"
@@ -523,10 +523,9 @@
                         <span th:if="${!entry.scored}" class="text-gray-400">—</span>
                       </td>
 
-                      <!--/* Swaps */-->
+                      <!--/* Last swap */-->
                       <td class="px-3 py-4 whitespace-nowrap text-right text-sm text-gray-500">
-                        <span th:if="${entry.scored}" th:text="${entry.totalSwaps}">1</span>
-                        <span th:if="${!entry.scored}" class="text-gray-400">—</span>
+                        <th:block th:replace="~{fragments/stacked-time :: dateOnly(${entry.lastSwapAt}, ${effectiveToRound})}"></th:block>
                       </td>
 
                       <!--/* Change */-->

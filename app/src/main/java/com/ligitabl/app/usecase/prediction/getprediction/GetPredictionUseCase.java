@@ -11,6 +11,10 @@ import org.springframework.stereotype.Component;
 import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.prediction.getprediction.GetPredictionResult.SwapStatus;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
+import com.ligitabl.app.usecase.prediction.shared.EditModeResolver;
+import com.ligitabl.app.usecase.prediction.shared.EditState;
+import com.ligitabl.app.usecase.prediction.shared.EditState.RegularSwapBlock;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.model.domain.league.Round;
@@ -20,7 +24,6 @@ import com.ligitabl.model.domain.league.Standings;
 import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
-import com.ligitabl.model.domain.prediction.SwapEligibility;
 import com.ligitabl.model.repo.RoundRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 import com.ligitabl.model.repo.SeasonRepo;
@@ -63,14 +66,14 @@ public class GetPredictionUseCase {
 
     private GetPredictionResult buildResult(Season season, Round currentRound, PredictionSnapshot snapshot) {
         RoundStatus roundStatus = resolveRoundStatus(currentRound);
-        GetPredictionResult.SwapStatus swapStatus =
-                resolveSwapStatus(season, snapshot.prediction(), currentRound, roundStatus);
+        Instant now = clock.instant();
+        EditState edit = resolveEditState(season, snapshot.prediction(), currentRound, roundStatus, now);
         List<PredictionRankDto> enrichedRankings = rankEnricher.enrich(snapshot.rankings());
 
         return new GetPredictionResult(
                 snapshot.predictionId(),
                 season.getId(),
-                snapshot.atRoundNumber(),
+                snapshot.rankingsRound(),
                 currentRound.getPosition(),
                 roundStatus.name(),
                 season.isCompleted(),
@@ -78,7 +81,8 @@ public class GetPredictionUseCase {
                 enrichedRankings,
                 snapshot.swaps(),
                 snapshot.lastSwapAt(),
-                swapStatus);
+                edit.mode(),
+                toSwapStatus(edit, now));
     }
 
     private Either<GetPredictionError, Round> getCurrentRound(Season season) {
@@ -101,36 +105,39 @@ public class GetPredictionUseCase {
         return roundSupport.resolveStatus(currentRound);
     }
 
-    /** Answers for {@code /swap}, the only swap REST exposes, so it follows MakeSwapUseCase's target round. */
-    private SwapStatus resolveSwapStatus(
-            Season season, SeasonPrediction prediction, Round currentRound, RoundStatus currentRoundStatus) {
+    private EditState resolveEditState(
+            Season season,
+            SeasonPrediction prediction,
+            Round currentRound,
+            RoundStatus currentRoundStatus,
+            Instant now) {
+        int current = currentRound.getPosition();
         if (prediction == null) {
-            return SwapStatus.blocked("NO_PREDICTION");
+            return EditModeResolver.resolveUnregistered(season, current, currentRoundStatus, now);
         }
+        return EditModeResolver.resolve(
+                season,
+                prediction,
+                current,
+                position -> position == current
+                        ? currentRoundStatus
+                        : roundRepo
+                                .findBySeasonIdAndPosition(season.getId(), position)
+                                .map(this::resolveRoundStatus)
+                                .orElse(RoundStatus.UNKNOWN),
+                now);
+    }
 
-        if (season.isCompleted()) {
-            return SwapStatus.blocked("SEASON_COMPLETED");
+    /** Answers for {@code /swap}, the only swap REST exposes. The other modes are in the edit mode. */
+    private static SwapStatus toSwapStatus(EditState edit, Instant now) {
+        if (edit.mode() == EditMode.REGULAR) {
+            return SwapStatus.allowed();
         }
-
-        int target = prediction.swapTargetRound(currentRound.getPosition());
-        RoundStatus targetStatus = target == currentRound.getPosition()
-                ? currentRoundStatus
-                : roundRepo
-                        .findBySeasonIdAndPosition(season.getId(), target)
-                        .map(this::resolveRoundStatus)
-                        .orElse(RoundStatus.UNKNOWN);
-
-        Instant now = clock.instant();
-        return switch (prediction.swapEligibility(target, targetStatus, now)) {
-            case SwapEligibility.Allowed allowed -> SwapStatus.allowed();
-            case SwapEligibility.CooldownActive cooldown -> SwapStatus.cooldown(
-                    cooldown.nextSwapAt(),
-                    Duration.between(now, cooldown.nextSwapAt()).toMinutes() / 60.0);
-            case SwapEligibility.RoundNotOpen r -> SwapStatus.blocked("ROUND_NOT_OPEN");
-            case SwapEligibility.PreSeasonMergeRequired p -> SwapStatus.blocked("PRE_SEASON_MERGE_REQUIRED");
-            case SwapEligibility.UseOpeningWindowFirst u -> SwapStatus.blocked("USE_OPENING_WINDOW_FIRST");
-            case SwapEligibility.OpeningAlreadyUsed o -> SwapStatus.blocked("OPENING_ALREADY_USED");
-        };
+        return edit.regularSwapBlock() == RegularSwapBlock.COOLDOWN_ACTIVE
+                ? SwapStatus.cooldown(
+                        edit.nextSwapAt(),
+                        Duration.between(now, edit.nextSwapAt()).toMinutes() / 60.0)
+                : SwapStatus.blocked(edit.regularSwapBlock().name());
     }
 
     private Either<GetPredictionError, PredictionSnapshot> resolvePredictionSnapshot(
@@ -139,7 +146,7 @@ public class GetPredictionUseCase {
                 .findByUserAndSeason(userId, season.getId())
                 .map(prediction -> Either.<GetPredictionError, PredictionSnapshot>right(new PredictionSnapshot(
                         prediction.getId(),
-                        prediction.getAtRoundNumber(),
+                        prediction.getRankingsRound(),
                         RankingSource.USER_PREDICTION,
                         prediction.getCurrentRankings(),
                         prediction.getSwaps(),
@@ -181,7 +188,7 @@ public class GetPredictionUseCase {
 
     private record PredictionSnapshot(
             UUID predictionId,
-            Integer atRoundNumber,
+            Integer rankingsRound,
             RankingSource source,
             List<TeamRank> rankings,
             List<com.ligitabl.model.domain.prediction.RoundSwap> swaps,

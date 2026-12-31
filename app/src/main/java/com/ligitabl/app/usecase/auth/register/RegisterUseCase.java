@@ -78,7 +78,7 @@ public class RegisterUseCase implements UseCase<RegisterCommand, Either<UseCaseE
                     saved.getEmail().value(),
                     "email registration");
             return Either.right(new RegisterResult(
-                    saved.getPublicId(), saved.getEmail(), saved.getDisplayName(), saved.getRoles()));
+                    saved.getId(), saved.getPublicId(), saved.getEmail(), saved.getDisplayName(), saved.getRoles()));
         });
     }
 

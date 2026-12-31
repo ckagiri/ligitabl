@@ -69,9 +69,10 @@
                     when you&rsquo;re happy.
                   </li>
                   <li>
-                    Setting up, you get
-                    <strong class="text-gray-900">5 swaps</strong>. Once
-                    you&rsquo;re in, one every 24 hours.
+                    Setting up is
+                    <strong class="text-gray-900">unlimited</strong>,
+                    but you only do it once. After that it&rsquo;s one swap every
+                    24 hours, plus up to two when a new gameweek opens.
                   </li>
                   <li>
                     This game is about
@@ -271,11 +272,10 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Build your table — up to 5 swaps to reorder last season's (or
-                previous gameweek's) finish however you like — then submit.
-                <strong class="text-gray-900"
-                  >Submitting is what enters you</strong
-                >, even if you don't change anything.
+                <strong class="text-gray-900">Signing up enters you.</strong>
+                You get a ready-made table straight away, and it&rsquo;s scored
+                even if you never touch it. To make it your own, use your
+                one-time setup: rearrange it however you like, then save.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
@@ -315,7 +315,7 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
-                <span>What if I don't use all 5 setup swaps?</span>
+                <span>What is the one-time setup?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
                   :class="open ? 'rotate-180' : ''"
@@ -331,16 +331,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                They're use-it-or-lose-it. Whatever you don't use before you
-                submit simply doesn't carry forward — there's no penalty, and 0
-                of 5 used is a completely fine way to enter.
-              </p>
+                <p class="mb-3">
+                  Your one chance to rearrange the whole table, with as many
+                  swaps as you like. If the gameweek has already kicked off, it
+                  counts from the next one.
+                </p>
+                <p>
+                  Saving uses it up, even if you changed nothing. After that, the
+                  normal swap rules apply.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -411,9 +417,10 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                One swap every 24 hours. The clock is rolling, not fixed to a
-                time of day — it starts counting down the moment you use a swap,
-                and resets once that 24 hours is up.
+                Once you&rsquo;ve saved your one-time setup, one swap every 24
+                hours. The clock is rolling, not fixed to a time of day — it
+                starts counting down the moment you save your setup or use a
+                swap.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
@@ -422,10 +429,7 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
-                <span
-                  >What's the extra 2-swap allowance when a gameweek
-                  opens?</span
-                >
+                <span>What are opening swaps?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
                   :class="open ? 'rotate-180' : ''"
@@ -441,16 +445,22 @@
                   />
                 </svg>
               </button>
-              <p
+              <div
                 x-show="open"
                 x-transition
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Each time a new gameweek opens, you get an additional swap on
-                top of your regular allowance — useful if you need to reposition
-                more of your table than a single swap allows.
-              </p>
+                <p class="mb-3">
+                  When a new gameweek opens you can make up to two swaps in a
+                  single update, once per gameweek. The 24-hour clock starts again
+                  afterwards.
+                </p>
+                <p>
+                  The gameweek you save your one-time setup in has no opening
+                  swaps: the setup takes their place.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -482,8 +492,8 @@
               >
                 Nope! If you don't touch your table during a gameweek, it just
                 carries forward unchanged into the next round — no update
-                needed. You're more than welcome to submit your initial
-                prediction and ride it out for the whole season if you like
+                needed. You're more than welcome to
+                save your setup and ride it out for the whole season if you like
                 living dangerously... not recommended, but a perfectly valid way
                 to play.
               </p>
@@ -570,8 +580,44 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Yes. Register during pre-season and submit your table, and that becomes your table when predictions open &mdash; instead of the default baseline. It&rsquo;s the one chance to arrive at gameweek 1 with an order you chose rather than one you inherited.
+                Yes. Sign up during pre-season and save your one-time setup, and that becomes your table when predictions open &mdash; instead of the default baseline. If you don&rsquo;t get to it, the setup is still there once the season starts.
               </p>
+            </div>
+            <div class="py-1" x-data="{ open: false }">
+              <button
+                type="button"
+                @click="open = !open"
+                class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
+              >
+                <span>I signed up in the off-season. Am I in?</span>
+                <svg
+                  class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
+                  :class="open ? 'rotate-180' : ''"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </button>
+              <div
+                x-show="open"
+                x-transition
+                x-cloak
+                class="text-sm text-gray-600 pb-3"
+              >
+                <p class="mb-3">
+                  Not yet. Sign in once pre-season opens and you&rsquo;re entered.
+                </p>
+                <p>
+                  Missed pre-season? Sign in any time during the season to join.
+                </p>
+              </div>
             </div>
             <div class="py-1" x-data="{ open: false }">
               <button
@@ -601,7 +647,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Five &mdash; the same allowance you&rsquo;d get setting up a table for the first time once the season is open. You don&rsquo;t have to use them: submitting the baseline unchanged is a perfectly good starting position.
+                As many as you like, in your one-time setup. After you save it you get one swap every 24 hours until gameweek 1 opens, when you get up to two opening swaps.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
@@ -610,7 +656,7 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
-                <span>Does the pre-season table I submit still count once the season starts?</span>
+                <span>Does the pre-season table I save still count once the season starts?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
                   :class="open ? 'rotate-180' : ''"
@@ -632,7 +678,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                It becomes your live table when predictions open. From there the normal swap rules above apply &mdash; the pre-season allowance is for building the table, not a head start on playing the season.
+                It becomes your live table when predictions open. From there the normal swap rules above apply.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
@@ -1073,10 +1119,10 @@
                   </div>
                   <div>
                     <h4 class="font-semibold text-sm text-gray-900">
-                      Fewest Swaps Used
+                      Best Single Gameweek Score
                     </h4>
                     <p class="text-xs text-gray-600 mt-0.5">
-                      Total swaps used during the phase. Fewer swaps for the same score signals higher efficiency and wins the tiebreaker.
+                      Your highest scoring gameweek within the phase. Peak performance counts.
                     </p>
                   </div>
                 </div>
@@ -1090,10 +1136,10 @@
                   </div>
                   <div>
                     <h4 class="font-semibold text-sm text-gray-900">
-                      Best Single Gameweek Score
+                      Latest Swap
                     </h4>
                     <p class="text-xs text-gray-600 mt-0.5">
-                      Your highest scoring gameweek within the phase. Peak performance counts.
+                      If you&rsquo;re level on points, zeroes and best gameweek, the player who swapped most recently ranks higher. Saving your one-time setup counts as a swap. Players who have never swapped rank below those who have; between two of them, the one who joined most recently ranks higher.
                     </p>
                   </div>
                 </div>
@@ -1151,11 +1197,9 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Only as a tiebreaker, and only if you're tied with someone on
-                points and zeroes. Swapping more gives you more chances to
-                improve your table, but if two players end up dead even, the one
-                who used fewer swaps to get there wins the tie — using swaps
-                efficiently is its own small edge.
+                No, and it can help. The number of swaps you make never affects
+                your rank, but if you're level with someone on points, zeroes and
+                best gameweek, the player who swapped most recently ranks higher.
               </p>
             </div>
           </div>

@@ -1,0 +1,24 @@
+<!--/*
+  What the one-time setup is, shared by the banners that offer it in and before the season. Each
+  caller adds "You only get this once." where its own layout wants it.
+
+  Needs an Alpine `imported` boolean in scope; every caller declares x-data="{ imported: false }"
+  with the same localStorage init. ligitabl.js imports a guest's draft only for the setup, and
+  dispatches `guest-storage-cleared` for callers to reset it.
+*/-->
+<th:block th:fragment="copy">
+  <span x-show="imported">We've brought over your guest table.</span>
+  Make as many swaps as you like, then save.
+</th:block>
+
+<!--/*
+  When the setup starts counting, once the current gameweek has locked. A player already in that
+  gameweek is scored in it on the table they have now.
+*/-->
+<th:block th:fragment="counts-from(currentRound, joinedAtRound)">
+  <span class="block mt-1">
+    It's scored from Gameweek <span th:text="${currentRound + 1}">10</span>.
+    <th:block th:if="${joinedAtRound != null && joinedAtRound <= currentRound}">Gameweek
+      <span th:text="${currentRound}">9</span> keeps the table you have now.</th:block>
+  </span>
+</th:block>

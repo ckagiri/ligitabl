@@ -27,8 +27,8 @@ import com.ligitabl.app.scheduling.health.JobHeartbeat;
 import com.ligitabl.app.scheduling.health.ScheduledJobRunner;
 import com.ligitabl.app.testsupport.AbstractPostgresIT;
 import com.ligitabl.app.testsupport.InPlaySeasonFixture;
-import com.ligitabl.app.usecase.prediction.createprediction.CreatePredictionUseCase;
-import com.ligitabl.app.usecase.prediction.createprediction.JoinLockedRoundCommand;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.JoinLockedRoundCommand;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
@@ -77,7 +77,7 @@ class OutboxFailureIsolationIT extends AbstractPostgresIT {
      * observe that the loop <em>stopped</em>, which no database state can show.
      */
     @SpyBean
-    CreatePredictionUseCase createPredictionUseCase;
+    EnsureRegisteredUseCase ensureRegisteredUseCase;
 
     /** Lets one user's second write fail for a reason other than the database. */
     @SpyBean
@@ -167,7 +167,7 @@ class OutboxFailureIsolationIT extends AbstractPostgresIT {
 
         // The loop stopped at the user who actually threw, which no database state can show because
         // nothing was written either way.
-        verify(createPredictionUseCase, times(1)).execute(any(), any(JoinLockedRoundCommand.class));
+        verify(ensureRegisteredUseCase, times(1)).execute(any(), any(JoinLockedRoundCommand.class));
     }
 
     @Test

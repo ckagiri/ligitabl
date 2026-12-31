@@ -10,9 +10,10 @@ import com.ligitabl.model.query.LeaderboardResponse;
  * Tiebreaker order:
  * 1. total_score DESC
  * 2. total_zeroes DESC
- * 3. total_swaps ASC
- * 4. max_score DESC
- * 5. public_id ASC (unique, so no ties remain)
+ * 3. max_score DESC
+ * 4. last_swap_at DESC NULLS LAST (the later swap wins; never having swapped loses)
+ * 5. predicted_at DESC NULLS LAST (between two who never swapped, the later to join)
+ * 6. public_id ASC (unique, so no ties remain)
  */
 public interface LeaderboardRepo {
     /**

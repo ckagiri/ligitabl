@@ -32,10 +32,12 @@ import com.ligitabl.app.testsupport.AbstractPostgresIT;
 import com.ligitabl.app.testsupport.FixedClockConfig;
 import com.ligitabl.app.testsupport.PostgresTestDbCleaner;
 import com.ligitabl.app.testsupport.TestIds;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
 import com.ligitabl.model.domain.league.MatchStatus;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.repo.EntryRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
 
 @SpringBootTest
@@ -62,6 +64,9 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
     CreatePredictionUseCase useCase;
 
     @Autowired
+    EnsureRegisteredUseCase ensureRegistered;
+
+    @Autowired
     CompetitionDefaults competitionDefaults;
 
     @Autowired
@@ -72,6 +77,9 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
 
     @Autowired
     EntryRepo entryRepo;
+
+    @Autowired
+    RoundSubmissionRepo submissionRepo;
 
     @Autowired
     Clock clock;
@@ -135,7 +143,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             CreatePredictionResult joinResult = result.get();
             assertThat(joinResult.predictionId()).isNotNull();
             assertThat(joinResult.entryId()).isNotNull();
-            assertThat(joinResult.atRoundNumber()).isEqualTo(1);
+            assertThat(joinResult.rankingsRound()).isEqualTo(1);
             assertThat(joinResult.message()).contains("Welcome").contains("Round 1");
 
             var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
@@ -158,17 +166,14 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             assertThat(mci.getPosition()).isEqualTo(2); // ARS was at 2
             assertThat(ars.getPosition()).isEqualTo(1); // MCI was at 1
 
-            // initialRankings stays null for a normal (non pre-season) join
-            assertThat(prediction.get().getInitialRankings()).isNull();
-
-            // initial swap is recorded; a swap was used at signup, so the first-swap bonus is
-            // already consumed (lastSwapAt is set), matching CreatePredictionUseCaseTest
-            assertThat(prediction.get().getSwaps()).hasSize(1);
-            assertThat(prediction.get().getSwaps().get(0).getRound()).isEqualTo(1);
-            assertThat(prediction.get().getSwaps().get(0).getChanges()).hasSize(1);
+            // The setup is kept as the initial table and left out of the swap history.
+            assertThat(prediction.get().getInitialRankings())
+                    .isEqualTo(prediction.get().getCurrentRankings());
+            assertThat(prediction.get().getSwaps()).isEmpty();
+            assertThat(prediction.get().isSetupAvailable()).isFalse();
             assertThat(prediction.get().getLastSwapAt()).isEqualTo(MID_SEASON);
 
-            assertThat(prediction.get().getAtRoundNumber()).isEqualTo(1);
+            assertThat(prediction.get().getRankingsRound()).isEqualTo(1);
 
             var entry = entryRepo.findByUserAndContest(userId, contestId);
             assertThat(entry).isPresent();
@@ -176,8 +181,8 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
-        @DisplayName("should apply multiple swaps sequentially and record all changes")
-        void shouldApplyMultipleSwapsAndRecordAllChanges() {
+        @DisplayName("should apply multiple swaps sequentially")
+        void shouldApplyMultipleSwaps() {
             // Baseline: MCI=1, ARS=2, LIV=3
             // Swap 1: MCI ↔ ARS → ARS=1, MCI=2, LIV=3
             // Swap 2: LIV ↔ MCI → ARS=1, LIV=2, MCI=3
@@ -209,48 +214,67 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
             assertThat(liv.getPosition()).isEqualTo(2);
             assertThat(mci.getPosition()).isEqualTo(3);
 
-            // Both swap changes recorded under one RoundSwap; swaps were used at signup, so the
-            // first-swap bonus is already consumed (lastSwapAt is set)
-            assertThat(prediction.get().getSwaps()).hasSize(1);
-            assertThat(prediction.get().getSwaps().get(0).getChanges()).hasSize(2);
+            assertThat(prediction.get().getSwaps()).isEmpty();
             assertThat(prediction.get().getLastSwapAt()).isEqualTo(MID_SEASON);
         }
 
         @Test
         @DisplayName("should set at_round_number to current round when round is OPEN")
-        void shouldSetAtRoundNumberToCurrentWhenOpen() {
+        void shouldSetRankingsRoundToCurrentWhenOpen() {
             updateCurrentRoundStatus(RoundStatus.OPEN);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(1);
+            assertThat(result.get().rankingsRound()).isEqualTo(1);
         }
 
         @Test
         @DisplayName("should set at_round_number to next round when round is LOCKED")
-        void shouldSetAtRoundNumberToNextWhenLocked() {
+        void shouldSetRankingsRoundToNextWhenLocked() {
             updateCurrentRoundStatus(RoundStatus.LOCKED);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(2);
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
             assertThat(result.get().message()).contains("Round 2");
         }
 
         @Test
+        @DisplayName("registered before the lock: the locked round keeps their table, the setup is for the next")
+        void keepsTheLockedRoundsTable() {
+            updateCurrentRoundStatus(RoundStatus.OPEN);
+            ensureRegistered.execute(userId);
+            updateCurrentRoundStatus(RoundStatus.LOCKED);
+
+            var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
+
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
+            assertThat(submissionRepo
+                            .findByUserAndSeasonAndRound(userId, seasonId, 1)
+                            .orElseThrow()
+                            .getRankings())
+                    .isEqualTo(INITIAL_RANKINGS);
+            assertThat(predictionRepo
+                            .findByUserAndSeason(userId, seasonId)
+                            .orElseThrow()
+                            .getCurrentRankings())
+                    .isNotEqualTo(INITIAL_RANKINGS);
+        }
+
+        @Test
         @DisplayName("should set at_round_number to next round when round is COMPLETED")
-        void shouldSetAtRoundNumberToNextWhenCompleted() {
+        void shouldSetRankingsRoundToNextWhenCompleted() {
             updateCurrentRoundStatus(RoundStatus.COMPLETED);
 
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(2);
+            assertThat(result.get().rankingsRound()).isEqualTo(2);
         }
     }
 
@@ -268,23 +292,8 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
-        @DisplayName("should allow when 5 swaps are provided")
-        void shouldAllowWhenFiveSwapsProvided() {
-            Either<CreatePredictionError, CreatePredictionResult> result = useCase.execute(
-                    userId,
-                    multiSwap(List.of(
-                            new CreatePredictionCommand.SwapPair("MCI", "ARS"),
-                            new CreatePredictionCommand.SwapPair("LIV", "AVL"),
-                            new CreatePredictionCommand.SwapPair("CHE", "NEW"),
-                            new CreatePredictionCommand.SwapPair("MUN", "TOT"),
-                            new CreatePredictionCommand.SwapPair("BRE", "WHU"))));
-
-            assertThat(result.isRight()).isTrue();
-        }
-
-        @Test
-        @DisplayName("should reject when more than 5 swaps are provided")
-        void shouldRejectWhenTooManySwaps() {
+        @DisplayName("should allow any number of swaps")
+        void shouldAllowAnyNumberOfSwaps() {
             Either<CreatePredictionError, CreatePredictionResult> result = useCase.execute(
                     userId,
                     multiSwap(List.of(
@@ -293,14 +302,25 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
                             new CreatePredictionCommand.SwapPair("CHE", "NEW"),
                             new CreatePredictionCommand.SwapPair("MUN", "TOT"),
                             new CreatePredictionCommand.SwapPair("BRE", "WHU"),
-                            new CreatePredictionCommand.SwapPair("BOU", "EVE"))));
+                            new CreatePredictionCommand.SwapPair("BHA", "CRY"))));
 
-            assertThat(result.isLeft()).isTrue();
-            assertThat(result.getLeft()).isInstanceOf(CreatePredictionError.TooManySwaps.class);
-            assertThat(((CreatePredictionError.TooManySwaps) result.getLeft()).provided())
-                    .isEqualTo(6);
-            assertThat(((CreatePredictionError.TooManySwaps) result.getLeft()).max())
-                    .isEqualTo(5);
+            assertThat(result.isRight()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a rejected setup leaves the user registered with the setup unused")
+        void rejectedSetupStaysAvailable() {
+            assertThat(useCase.execute(userId, singleSwap("XXX", "ARS")).isLeft())
+                    .isTrue();
+
+            var prediction =
+                    predictionRepo.findByUserAndSeason(userId, seasonId).orElseThrow();
+            assertThat(prediction.isSetupAvailable()).isTrue();
+            assertThat(prediction.getInitialRankings()).isNull();
+            assertThat(useCase.execute(userId, singleSwap("MCI", "ARS")).isRight())
+                    .isTrue();
+            assertThat(countSeasonPredictionsForUser(userId)).isEqualTo(1);
+            assertThat(countEntriesForUser(userId)).isEqualTo(1);
         }
 
         @Test
@@ -352,7 +372,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(22);
+            assertThat(result.get().rankingsRound()).isEqualTo(22);
         }
 
         @Test
@@ -378,7 +398,7 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
 
         @BeforeEach
         void markSeasonAsPreSeason() {
-        // PRE_SEASON needs the season's start date in the future, but the class fixture is in play.
+            // PRE_SEASON needs the season's start date in the future, but the class fixture is in play.
             setSeasonWindow(
                     atNow().toLocalDate().plusDays(1), atNow().toLocalDate().plusMonths(9));
             setPreSeasonOpensAt(atNow().minusDays(1));
@@ -386,22 +406,22 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
-        @DisplayName("should register at round 0 with initialRankings populated as the permanent marker")
+        @DisplayName("should register at round 0 and keep the setup as the initial table")
         void shouldRegisterPreSeason() {
             Either<CreatePredictionError, CreatePredictionResult> result =
                     useCase.execute(userId, singleSwap("MCI", "ARS"));
 
             assertThat(result.isRight()).isTrue();
-            assertThat(result.get().atRoundNumber()).isEqualTo(0);
+            assertThat(result.get().rankingsRound()).isEqualTo(0);
 
             var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
             assertThat(prediction).isPresent();
-            assertThat(prediction.get().getAtRoundNumber()).isEqualTo(0);
+            assertThat(prediction.get().getRankingsRound()).isEqualTo(0);
             assertThat(prediction.get().getInitialRankings())
                     .isNotNull()
                     .isEqualTo(prediction.get().getCurrentRankings());
-            assertThat(prediction.get().getSwaps()).hasSize(1);
-            assertThat(prediction.get().getSwaps().get(0).getRound()).isEqualTo(0);
+            assertThat(prediction.get().getSwaps()).isEmpty();
+            assertThat(prediction.get().getLastSwapAt()).isEqualTo(MID_SEASON);
 
             var entry = entryRepo.findByUserAndContest(userId, contestId);
             assertThat(entry).isPresent();
@@ -421,6 +441,18 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
+        @DisplayName("should reject registering in the off-season, before pre-season opens")
+        void shouldRejectInTheOffSeason() {
+            setPreSeasonOpensAt(atNow().plusDays(1));
+
+            var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
+
+            assertThat(result.getLeft()).isInstanceOf(CreatePredictionError.SeasonNotOpen.class);
+            assertThat(countSeasonPredictionsForUser(userId)).isZero();
+            assertThat(countEntriesForUser(userId)).isZero();
+        }
+
+        @Test
         @DisplayName("should reject re-registration while still pre-season")
         void shouldRejectDoubleRegistration() {
             Either<CreatePredictionError, CreatePredictionResult> first =
@@ -435,75 +467,35 @@ class CreatePredictionUseCaseIT extends AbstractPostgresIT {
         }
 
         @Test
-        @DisplayName("should merge the pre-season row into a real entry once predictions open, without duplicating")
-        void shouldMergeIntoRealEntryOncePredictionsOpen() {
-            Either<CreatePredictionError, CreatePredictionResult> registration =
-                    useCase.execute(userId, singleSwap("MCI", "ARS"));
-            assertThat(registration.isRight()).isTrue();
-            UUID predictionId = registration.get().predictionId();
-            UUID entryId = registration.get().entryId();
-
-            setPredictionsOpenAt(atNow().minusMinutes(1));
-
-            Either<CreatePredictionError, CreatePredictionResult> merged =
-                    useCase.execute(userId, multiSwap(List.of()));
-
-            assertThat(merged.isRight()).isTrue();
-            assertThat(merged.get().predictionId()).isEqualTo(predictionId);
-            assertThat(merged.get().entryId()).isEqualTo(entryId);
-            assertThat(merged.get().atRoundNumber()).isEqualTo(1);
-
-            var prediction = predictionRepo.findByUserAndSeason(userId, seasonId);
-            assertThat(prediction).isPresent();
-            assertThat(prediction.get().getId()).isEqualTo(predictionId);
-            assertThat(prediction.get().getAtRoundNumber()).isEqualTo(1);
-            // permanent pre-registration marker is preserved, not cleared
-            assertThat(prediction.get().getInitialRankings()).isNotNull();
-
-            // No duplicate prediction/entry rows
-            assertThat(countSeasonPredictionsForUser(userId)).isEqualTo(1);
-            assertThat(countEntriesForUser(userId)).isEqualTo(1);
-        }
-
-        @Test
-        @DisplayName("should reject the merge when the round-0 row has lost its initialRankings marker")
-        void shouldRejectMergeWhenMarkerMissing() {
-        // The other half of "initialRankings is the permanent marker": every round-0 writer sets it,
-        // so this guard never fires.
+        @DisplayName("a setup saved in pre-season can't be saved again once predictions open")
+        void setupDoesNotCarryOverOnceUsed() {
             assertThat(useCase.execute(userId, singleSwap("MCI", "ARS")).isRight())
                     .isTrue();
-            jdbcTemplate.update(
-                    "UPDATE t_season_prediction SET c_initial_rankings = NULL WHERE fk_user_id = ?", userId);
-
-            setPredictionsOpenAt(atNow().minusMinutes(1));
-
-            Either<CreatePredictionError, CreatePredictionResult> merged =
-                    useCase.execute(userId, multiSwap(List.of()));
-
-            assertThat(merged.isLeft()).isTrue();
-            assertThat(merged.getLeft()).isInstanceOf(CreatePredictionError.CorruptPreSeasonRegistration.class);
-            assertThat(predictionRepo
-                            .findByUserAndSeason(userId, seasonId)
-                            .orElseThrow()
-                            .getAtRoundNumber())
-                    .as("a rejected merge must leave the row at round 0, not half-migrated")
-                    .isZero();
-        }
-
-        @Test
-        @DisplayName("should reject the merge when initialRankings is an empty list rather than null")
-        void shouldRejectMergeWhenMarkerEmpty() {
-            // The guard tests null OR empty; an empty jsonb array is the shape a bad migration or
-            // a partial write would leave behind, and it is not the same code path as null.
-            assertThat(useCase.execute(userId, singleSwap("MCI", "ARS")).isRight())
-                    .isTrue();
-            jdbcTemplate.update(
-                    "UPDATE t_season_prediction SET c_initial_rankings = '[]'::jsonb WHERE fk_user_id = ?", userId);
-
             setPredictionsOpenAt(atNow().minusMinutes(1));
 
             assertThat(useCase.execute(userId, multiSwap(List.of())).getLeft())
-                    .isInstanceOf(CreatePredictionError.CorruptPreSeasonRegistration.class);
+                    .isInstanceOf(CreatePredictionError.AlreadyJoined.class);
+        }
+
+        @Test
+        @DisplayName("an unused setup carries over into the season, on the same row")
+        void unusedSetupCarriesOverIntoTheSeason() {
+            UUID predictionId =
+                    ensureRegistered.execute(userId).get().prediction().getId();
+            setPredictionsOpenAt(atNow().minusMinutes(1));
+
+            var result = useCase.execute(userId, singleSwap("MCI", "ARS"));
+
+            assertThat(result.get().predictionId()).isEqualTo(predictionId);
+            assertThat(result.get().rankingsRound()).isEqualTo(1);
+            assertThat(countSeasonPredictionsForUser(userId)).isEqualTo(1);
+            assertThat(countEntriesForUser(userId)).isEqualTo(1);
+            assertThat(entryRepo
+                            .findByUserAndContest(userId, contestId)
+                            .orElseThrow()
+                            .getJoinedAtRound())
+                    .as("still marks when they registered")
+                    .isZero();
         }
     }
 

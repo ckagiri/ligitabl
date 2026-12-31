@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.prediction.makeswap.SwapCommand;
 import com.ligitabl.app.usecase.prediction.makeswap.SwapError;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.SwapHelper;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
@@ -26,7 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class RoundOpeningSwapUseCase {
 
     private static final int MIN_SWAPS = 1;
-    private static final int MAX_SWAPS = 2;
+    private static final int MAX_SWAPS = EditMode.OPENING.swapLimit();
 
     private final SeasonPredictionRepo predictionRepo;
     private final Clock clock;
@@ -36,11 +37,11 @@ public class RoundOpeningSwapUseCase {
 
     /**
      * <pre>
-     * path                        atRoundNumber  openingCommittedRound  at round N
-     * pre-season register         0              0                      merge first
-     * merged at N                 N              N                      already reshuffled
-     * new join at N               N              N                      already reshuffled
-     * joined/merged at N-1        N-1            N-1                    allowed — this is it
+     * path                        rankingsRound  openingCommittedRound  at round N
+     * setup unused                any            any                    setup first
+     * set up in pre-season        0              0                      allowed
+     * set up at N                 N              N                      already reshuffled
+     * set up at N-1               N-1            N-1                    allowed — this is it
      * free swap at N after N-1    N              N-1                    allowed
      * </pre>
      *

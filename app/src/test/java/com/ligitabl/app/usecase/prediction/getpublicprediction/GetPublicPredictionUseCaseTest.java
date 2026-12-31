@@ -27,10 +27,12 @@ import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.ResultTeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.MatchRepo;
 import com.ligitabl.model.repo.RoundResultRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.StandingsRepo;
 import com.ligitabl.model.repo.TeamRepo;
 import com.ligitabl.model.repo.UserRepo;
@@ -59,6 +61,9 @@ class GetPublicPredictionUseCaseTest {
     @Mock
     private EntryRepo entryRepo;
 
+    @Mock
+    private RoundSubmissionRepo roundSubmissionRepo;
+
     private GetPublicPredictionUseCase useCase;
 
     private UUID seasonId;
@@ -71,7 +76,14 @@ class GetPublicPredictionUseCaseTest {
     @BeforeEach
     void setUp() {
         useCase = new GetPublicPredictionUseCase(
-                seasonPredictionSupport, roundResultRepo, standingsRepo, matchRepo, userRepo, teamRepo, entryRepo);
+                seasonPredictionSupport,
+                roundResultRepo,
+                standingsRepo,
+                matchRepo,
+                userRepo,
+                teamRepo,
+                entryRepo,
+                roundSubmissionRepo);
 
         seasonId = UUID.randomUUID();
         roundId = UUID.randomUUID();
@@ -166,7 +178,7 @@ class GetPublicPredictionUseCaseTest {
     }
 
     @Test
-    void preSeasonRegistration_rendersInitialRankingsAgainstBaseline_withZeroDelta() {
+    void preSeasonRegistration_rendersCurrentRankingsAgainstBaseline_withZeroDelta() {
         Season season = createSeason(20);
         Round round = createRound(1, false);
         SeasonPrediction prediction = SeasonPrediction.builder()
@@ -174,8 +186,8 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .initialRankings(baselineRankings)
-                .atRoundNumber(0)
+                .initialRankings(null)
+                .rankingsRound(0)
                 .build();
 
         stubSeasonAndRound(season, round);
@@ -196,6 +208,31 @@ class GetPublicPredictionUseCaseTest {
     }
 
     @Test
+    void currentRound_showsTheTableItIsScoredOn_whenASetupWasSavedForTheNext() {
+        List<TeamRank> forNextRound = List.of(TeamRank.of("LIV", 1), TeamRank.of("ARS", 2));
+        SeasonPrediction prediction = SeasonPrediction.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .seasonId(seasonId)
+                .currentRankings(forNextRound)
+                .rankingsRound(6)
+                .build();
+        stubSeasonAndRound(createSeason(20), createRound(5, false));
+        when(userRepo.findByPublicId(PublicId.create(publicId))).thenReturn(Optional.of(createUser()));
+        when(seasonPredictionSupport.findPrediction(userId, seasonId)).thenReturn(Optional.of(prediction));
+        when(roundSubmissionRepo.findByUserAndSeasonAndRound(userId, seasonId, 5))
+                .thenReturn(Optional.of(
+                        RoundSubmission.builder().rankings(baselineRankings).build()));
+
+        var data = useCase.execute(new GetPublicPredictionQuery(publicId, seasonId, null))
+                .get();
+
+        assertEquals(
+                List.of("ARS", "LIV"),
+                data.rows().stream().map(row -> row.getTeamCode()).toList());
+    }
+
+    @Test
     void currentInPlayRound_comparesCurrentRankingsAgainstStandings() {
         Season season = createSeason(20);
         Round round = createRound(5, false);
@@ -204,7 +241,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(List.of(TeamRank.of("ARS", 1), TeamRank.of("LIV", 2)))
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         Standings standings = Standings.builder()
                 .id(UUID.randomUUID())
@@ -252,7 +289,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -301,7 +338,7 @@ class GetPublicPredictionUseCaseTest {
                 .userId(userId)
                 .seasonId(seasonId)
                 .currentRankings(baselineRankings)
-                .atRoundNumber(6)
+                .rankingsRound(6)
                 .build();
         RoundResult roundResult = RoundResult.builder()
                 .id(UUID.randomUUID())
@@ -326,7 +363,7 @@ class GetPublicPredictionUseCaseTest {
 
     /**
      * The nav floor comes from the main-contest {@code Entry.joinedAtRound}, not
-     * {@code SeasonPrediction.atRoundNumber}, which moves with every swap.
+     * {@code SeasonPrediction.rankingsRound}, which moves with every swap.
      */
     private void stubJoinedAtRound(int joinedAtRound) {
         when(entryRepo.findByUserAndContest(userId, mainContestId))

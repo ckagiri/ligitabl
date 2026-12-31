@@ -4,8 +4,11 @@ import static com.ligitabl.model.db.tables.TEntry.T_ENTRY;
 import static com.ligitabl.model.db.tables.TRound.T_ROUND;
 import static com.ligitabl.model.db.tables.TRoundResult.T_ROUND_RESULT;
 import static com.ligitabl.model.db.tables.TRoundSubmission.T_ROUND_SUBMISSION;
+import static com.ligitabl.model.db.tables.TSeasonPrediction.T_SEASON_PREDICTION;
 import static com.ligitabl.model.db.tables.TUser.T_USER;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +16,6 @@ import java.util.UUID;
 import org.jooq.CommonTableExpression;
 import org.jooq.DSLContext;
 import org.jooq.Field;
-import org.jooq.Record7;
 import org.jooq.impl.DSL;
 
 import com.ligitabl.model.query.LeaderboardEntry;
@@ -98,6 +100,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
             int maxScore,
             int totalZeroes,
             int totalSwaps,
+            Instant lastSwapAt,
             Integer joinedAtGw,
             boolean scored,
             boolean isFormerMember) {}
@@ -169,6 +172,10 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> totalSwaps = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_SWAP_COUNT), 0)
                 .cast(Integer.class)
                 .as("total_swaps");
+        Field<OffsetDateTime> lastSwapAt =
+                DSL.max(T_ROUND_RESULT.C_LAST_SWAP_AT).as("last_swap_at");
+        Field<OffsetDateTime> predictedAt =
+                DSL.max(T_SEASON_PREDICTION.C_CREATE_DATE).as("predicted_at");
         Field<Integer> maxScore = DSL.coalesce(DSL.max(T_ROUND_RESULT.C_SCORE), 0)
                 .cast(Integer.class)
                 .as("max_score");
@@ -192,6 +199,8 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         maxScore,
                         totalZeroes,
                         totalSwaps,
+                        lastSwapAt,
+                        predictedAt,
                         T_ENTRY.C_JOINED_AT_ROUND.as("joined_at_gw"),
                         isScored,
                         T_ENTRY.C_REMOVED_AT_ROUND.as("removed_at_round"))
@@ -206,6 +215,8 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.ge(
                                 DSL.greatest(DSL.inline(fromRound), T_ENTRY.C_JOINED_AT_ROUND)))
                         .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.le(scoringToRound)))
+                .leftJoin(T_SEASON_PREDICTION)
+                .on(T_SEASON_PREDICTION.PK_ID.eq(T_ROUND_SUBMISSION.FK_SEASON_PREDICTION_ID))
                 .leftJoin(T_ROUND_RESULT)
                 .on(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID.eq(T_ROUND_SUBMISSION.PK_ID))
                 .where(T_ENTRY.FK_CONTEST_ID.eq(contestId))
@@ -233,20 +244,12 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> maxScoreField = userStats.field("max_score", Integer.class);
         Field<Integer> totalZeroesField = userStats.field("total_zeroes", Integer.class);
         Field<Integer> totalSwapsField = userStats.field("total_swaps", Integer.class);
+        Field<OffsetDateTime> lastSwapAtField = userStats.field("last_swap_at", OffsetDateTime.class);
         Field<Integer> joinedAtGwField = userStats.field("joined_at_gw", Integer.class);
         Field<Integer> isScoredField = userStats.field("is_scored", Integer.class);
         Field<Integer> removedAtRoundField = userStats.field("removed_at_round", Integer.class);
 
-        Field<Integer> position = DSL.rowNumber()
-                .over()
-                .orderBy(
-                        isScoredField.desc(), // scored users ranked above unscored
-                        totalScoreField.desc(),
-                        totalZeroesField.desc(),
-                        totalSwapsField.asc(),
-                        maxScoreField.desc(),
-                        publicId.asc())
-                .as("position");
+        Field<Integer> position = position(userStats);
 
         return dsl.with(userStats)
                 .select(
@@ -259,6 +262,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         maxScoreField,
                         totalZeroesField,
                         totalSwapsField,
+                        lastSwapAtField,
                         joinedAtGwField,
                         isScoredField,
                         removedAtRoundField)
@@ -276,6 +280,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         r.get(maxScoreField),
                         r.get(totalZeroesField),
                         r.get(totalSwapsField),
+                        toInstant(r.get(lastSwapAtField)),
                         r.get(joinedAtGwField),
                         r.get(isScoredField) > 0,
                         r.get(removedAtRoundField) != null));
@@ -303,6 +308,10 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> totalSwaps = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_SWAP_COUNT), 0)
                 .cast(Integer.class)
                 .as("total_swaps");
+        Field<OffsetDateTime> lastSwapAt =
+                DSL.max(T_ROUND_RESULT.C_LAST_SWAP_AT).as("last_swap_at");
+        Field<OffsetDateTime> predictedAt =
+                DSL.max(T_SEASON_PREDICTION.C_CREATE_DATE).as("predicted_at");
         Field<Integer> maxScore = DSL.coalesce(DSL.max(T_ROUND_RESULT.C_SCORE), 0)
                 .cast(Integer.class)
                 .as("max_score");
@@ -326,6 +335,8 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         maxScore,
                         totalZeroes,
                         totalSwaps,
+                        lastSwapAt,
+                        predictedAt,
                         T_ENTRY.C_JOINED_AT_ROUND.as("joined_at_gw"),
                         isScored,
                         T_ENTRY.C_REMOVED_AT_ROUND.as("removed_at_round"))
@@ -340,6 +351,8 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.ge(
                                 DSL.greatest(DSL.inline(fromRound), T_ENTRY.C_JOINED_AT_ROUND)))
                         .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.le(scoringToRound)))
+                .leftJoin(T_SEASON_PREDICTION)
+                .on(T_SEASON_PREDICTION.PK_ID.eq(T_ROUND_SUBMISSION.FK_SEASON_PREDICTION_ID))
                 .leftJoin(T_ROUND_RESULT)
                 .on(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID.eq(T_ROUND_SUBMISSION.PK_ID))
                 .where(T_ENTRY.FK_CONTEST_ID.eq(contestId))
@@ -367,20 +380,12 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> maxScoreField = userStats.field("max_score", Integer.class);
         Field<Integer> totalZeroesField = userStats.field("total_zeroes", Integer.class);
         Field<Integer> totalSwapsField = userStats.field("total_swaps", Integer.class);
+        Field<OffsetDateTime> lastSwapAtField = userStats.field("last_swap_at", OffsetDateTime.class);
         Field<Integer> joinedAtGwField = userStats.field("joined_at_gw", Integer.class);
         Field<Integer> isScoredField = userStats.field("is_scored", Integer.class);
         Field<Integer> removedAtRoundField = userStats.field("removed_at_round", Integer.class);
 
-        Field<Integer> position = DSL.rowNumber()
-                .over()
-                .orderBy(
-                        isScoredField.desc(),
-                        totalScoreField.desc(),
-                        totalZeroesField.desc(),
-                        totalSwapsField.asc(),
-                        maxScoreField.desc(),
-                        publicId.asc())
-                .as("position");
+        Field<Integer> position = position(userStats);
 
         var rankedStats = dsl.select(
                         position.as("position"),
@@ -392,6 +397,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         maxScoreField.as("max_score"),
                         totalZeroesField.as("total_zeroes"),
                         totalSwapsField.as("total_swaps"),
+                        lastSwapAtField.as("last_swap_at"),
                         joinedAtGwField.as("joined_at_gw"),
                         isScoredField.as("is_scored"),
                         removedAtRoundField.as("removed_at_round"))
@@ -407,6 +413,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> rankedMaxScore = rankedStats.field("max_score", Integer.class);
         Field<Integer> rankedTotalZeroes = rankedStats.field("total_zeroes", Integer.class);
         Field<Integer> rankedTotalSwaps = rankedStats.field("total_swaps", Integer.class);
+        Field<OffsetDateTime> rankedLastSwapAt = rankedStats.field("last_swap_at", OffsetDateTime.class);
         Field<Integer> rankedJoinedAtGw = rankedStats.field("joined_at_gw", Integer.class);
         Field<Integer> rankedIsScored = rankedStats.field("is_scored", Integer.class);
         Field<Integer> rankedRemovedAtRound = rankedStats.field("removed_at_round", Integer.class);
@@ -424,6 +431,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         r.get(rankedMaxScore),
                         r.get(rankedTotalZeroes),
                         r.get(rankedTotalSwaps),
+                        toInstant(r.get(rankedLastSwapAt)),
                         r.get(rankedJoinedAtGw),
                         r.get(rankedIsScored) > 0,
                         r.get(rankedRemovedAtRound) != null));
@@ -445,15 +453,18 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> totalZeroes = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_ZEROES_COUNT), 0)
                 .cast(Integer.class)
                 .as("total_zeroes");
-        Field<Integer> totalSwaps = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_SWAP_COUNT), 0)
-                .cast(Integer.class)
-                .as("total_swaps");
+        Field<OffsetDateTime> lastSwapAt =
+                DSL.max(T_ROUND_RESULT.C_LAST_SWAP_AT).as("last_swap_at");
+        Field<OffsetDateTime> predictedAt =
+                DSL.max(T_SEASON_PREDICTION.C_CREATE_DATE).as("predicted_at");
         Field<Integer> maxScore = DSL.coalesce(DSL.max(T_ROUND_RESULT.C_SCORE), 0)
                 .cast(Integer.class)
                 .as("max_score");
 
-        CommonTableExpression<Record7<UUID, String, String, Integer, Integer, Integer, Integer>> userStats = DSL.name(
-                        "user_stats")
+        // The inner join below keeps only scored users.
+        Field<Integer> isScored = DSL.inline(1).as("is_scored");
+
+        CommonTableExpression<?> userStats = DSL.name("user_stats")
                 .as(dsl.select(
                                 T_USER.PK_ID,
                                 T_USER.C_PUBLIC_ID,
@@ -461,7 +472,9 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                                 totalScore,
                                 maxScore,
                                 totalZeroes,
-                                totalSwaps)
+                                lastSwapAt,
+                                predictedAt,
+                                isScored)
                         .from(T_ENTRY)
                         .join(T_USER)
                         .on(T_USER.PK_ID.eq(T_ENTRY.FK_USER_ID))
@@ -471,27 +484,15 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                                 .eq(T_ENTRY.FK_USER_ID)
                                 .and(T_ROUND_SUBMISSION.FK_SEASON_ID.eq(seasonId))
                                 .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.between(fromRound, toRound)))
+                        .join(T_SEASON_PREDICTION)
+                        .on(T_SEASON_PREDICTION.PK_ID.eq(T_ROUND_SUBMISSION.FK_SEASON_PREDICTION_ID))
                         .join(T_ROUND_RESULT)
                         .on(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID.eq(T_ROUND_SUBMISSION.PK_ID))
                         .where(T_ENTRY.FK_CONTEST_ID.eq(contestId))
                         .groupBy(T_USER.PK_ID, T_USER.C_PUBLIC_ID, T_USER.C_DISPLAY_NAME));
 
         Field<UUID> userIdField = userStats.field(T_USER.PK_ID);
-        Field<String> publicId = userStats.field(T_USER.C_PUBLIC_ID);
-        Field<Integer> totalScoreField = userStats.field("total_score", Integer.class);
-        Field<Integer> maxScoreField = userStats.field("max_score", Integer.class);
-        Field<Integer> totalZeroesField = userStats.field("total_zeroes", Integer.class);
-        Field<Integer> totalSwapsField = userStats.field("total_swaps", Integer.class);
-
-        Field<Integer> position = DSL.rowNumber()
-                .over()
-                .orderBy(
-                        totalScoreField.desc(),
-                        totalZeroesField.desc(),
-                        totalSwapsField.asc(),
-                        maxScoreField.desc(),
-                        publicId.asc())
-                .as("position");
+        Field<Integer> position = position(userStats);
 
         HashMap<UUID, Integer> positions = new HashMap<>();
         dsl.with(userStats)
@@ -504,6 +505,31 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                 });
 
         return positions;
+    }
+
+    /** Every ranking query orders by this, so a page, a user's own row and their movement agree. */
+    private static Field<Integer> position(CommonTableExpression<?> userStats) {
+        return DSL.rowNumber()
+                .over()
+                .orderBy(
+                        userStats.field("is_scored", Integer.class).desc(), // scored users ranked above unscored
+                        userStats.field("total_score", Integer.class).desc(),
+                        userStats.field("total_zeroes", Integer.class).desc(),
+                        userStats.field("max_score", Integer.class).desc(),
+                        userStats
+                                .field("last_swap_at", OffsetDateTime.class)
+                                .desc()
+                                .nullsLast(),
+                        userStats
+                                .field("predicted_at", OffsetDateTime.class)
+                                .desc()
+                                .nullsLast(),
+                        userStats.field(T_USER.C_PUBLIC_ID).asc())
+                .as("position");
+    }
+
+    private static Instant toInstant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
     }
 
     private LeaderboardEntry buildEntry(RankingWithPosition ranking, HashMap<UUID, Integer> previousPositions) {
@@ -523,6 +549,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                 ranking.maxScore(),
                 ranking.totalZeroes(),
                 ranking.totalSwaps(),
+                ranking.lastSwapAt(),
                 joinedAtGw,
                 movement,
                 ranking.scored(),

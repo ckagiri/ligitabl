@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.jooq.DSLContext;
@@ -122,6 +123,18 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
     }
 
     @Override
+    public Set<UUID> findActedUserIds(Collection<UUID> userIds, UUID seasonId) {
+        if (userIds == null || userIds.isEmpty() || seasonId == null) return Set.of();
+
+        return dsl.select(T_SEASON_PREDICTION.FK_USER_ID)
+                .from(T_SEASON_PREDICTION)
+                .where(T_SEASON_PREDICTION.FK_USER_ID.in(userIds))
+                .and(T_SEASON_PREDICTION.FK_SEASON_ID.eq(seasonId))
+                .and(T_SEASON_PREDICTION.C_LAST_SWAP_AT.isNotNull())
+                .fetchSet(T_SEASON_PREDICTION.FK_USER_ID);
+    }
+
+    @Override
     public void deleteByUserId(UUID userId) {
         dsl.deleteFrom(T_SEASON_PREDICTION)
                 .where(T_SEASON_PREDICTION.FK_USER_ID.eq(userId))
@@ -169,7 +182,8 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
                 .lastSwapAt(toInstant(record.getLastSwapAt()))
                 .openingCommittedRound(
                         record.getOpeningCommittedRound() != null ? record.getOpeningCommittedRound() : 0)
-                .atRoundNumber(record.getAtRoundNumber())
+                .rankingsRound(record.getAtRoundNumber())
+                .setupAvailable(record.getSetupAvailable())
                 .createDate(record.getCreateDate())
                 .updateDate(record.getUpdateDate())
                 .build();
@@ -184,7 +198,8 @@ public class SeasonPredictionPersistenceAdapter implements SeasonPredictionRepo 
         rec.setSwaps(writeJson(model.getSwaps()));
         rec.setLastSwapAt(toOffsetDateTime(model.getLastSwapAt()));
         rec.setOpeningCommittedRound(model.getOpeningCommittedRound());
-        rec.setAtRoundNumber(model.getAtRoundNumber());
+        rec.setAtRoundNumber(model.getRankingsRound());
+        rec.setSetupAvailable(model.isSetupAvailable());
     }
 
     private static Instant toInstant(OffsetDateTime value) {

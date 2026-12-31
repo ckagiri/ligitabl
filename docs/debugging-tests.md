@@ -748,7 +748,7 @@ assertThat(results.get(1).scored()).isFalse();
 **New tests to add** after a left-join refactor:
 - No results exist yet → participants appear with `scored=false`
 - Scored users always rank above unscored users
-- Eligibility filter (e.g. `atRoundNumber <= phaseToRound`) excludes late joiners from phases they missed
+- Eligibility filter (e.g. `joinedAtRound <= phaseToRound`) excludes late joiners from phases they missed
 
 ## What to collect when asking for help
 

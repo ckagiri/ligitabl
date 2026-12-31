@@ -211,9 +211,9 @@ class MakeSwapUseCaseTest {
     }
 
     @Test
-    void shouldUpdateAtRoundNumber_whenSwapApplied() {
+    void shouldUpdateRankingsRound_whenSwapApplied() {
         // stale from an earlier round, distinct from the target round
-        prediction = prediction.toBuilder().atRoundNumber(5).build();
+        prediction = prediction.toBuilder().rankingsRound(5).build();
         SwapCommand command = new SwapCommand("ARS", "LIV");
 
         when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
@@ -224,7 +224,7 @@ class MakeSwapUseCaseTest {
         Either<SwapError, SwapResult> result = useCase.execute(userId, command);
 
         assertTrue(result.isRight());
-        verify(predictionRepo).save(argThat(p -> p.getAtRoundNumber() == round.getPosition()));
+        verify(predictionRepo).save(argThat(p -> p.getRankingsRound() == round.getPosition()));
     }
 
     @Test
@@ -238,7 +238,7 @@ class MakeSwapUseCaseTest {
                 .name("Round 11")
                 .slug("round-11")
                 .build();
-        prediction = prediction.toBuilder().atRoundNumber(11).build();
+        prediction = prediction.toBuilder().rankingsRound(11).build();
         round = createRound(true, 10);
         season = season.toBuilder().currentRoundId(round.getId()).build();
 
@@ -254,7 +254,7 @@ class MakeSwapUseCaseTest {
         assertTrue(result.isRight());
         verify(matchRepo, never()).findByRoundId(round.getId());
         verify(matchRepo).findByRoundId(nextRound.getId());
-        verify(predictionRepo).save(argThat(p -> p.getAtRoundNumber() == nextRound.getPosition()));
+        verify(predictionRepo).save(argThat(p -> p.getRankingsRound() == nextRound.getPosition()));
     }
 
     @ParameterizedTest
@@ -313,7 +313,7 @@ class MakeSwapUseCaseTest {
                 .currentRankings(rankings)
                 .swaps(new ArrayList<>())
                 .lastSwapAt(null)
-                .atRoundNumber(10)
+                .rankingsRound(10)
                 .build();
     }
 }

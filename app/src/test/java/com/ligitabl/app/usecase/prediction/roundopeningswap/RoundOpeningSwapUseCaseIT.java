@@ -39,7 +39,7 @@ import com.ligitabl.model.repo.SeasonPredictionRepo;
  * The round-opening swap is a separate allowance from the ordinary swap: 1–2 swaps, once per
  * round, and — unlike {@code MakeSwapUseCase} — with no cooldown gate. It is spent by setting
  * {@code openingCommittedRound}, which is also what
- * {@code CreatePredictionUseCase.mergePreSeasonRegistration} sets.
+ * {@code SeasonPrediction.saveSetup} sets.
  */
 @SpringBootTest
 @Import(FixedClockConfig.class)
@@ -109,7 +109,7 @@ class RoundOpeningSwapUseCaseIT extends AbstractPostgresIT {
         return savePrediction(openingCommittedRound, lastSwapAt, ENTERED_AT_ROUND);
     }
 
-    private SeasonPrediction savePrediction(int openingCommittedRound, Instant lastSwapAt, int atRoundNumber) {
+    private SeasonPrediction savePrediction(int openingCommittedRound, Instant lastSwapAt, int rankingsRound) {
         jdbcTemplate.update("DELETE FROM t_season_prediction WHERE fk_user_id = ?", userId);
         SeasonPrediction prediction = SeasonPrediction.builder()
                 .userId(userId)
@@ -119,7 +119,7 @@ class RoundOpeningSwapUseCaseIT extends AbstractPostgresIT {
                 .swaps(List.of())
                 .lastSwapAt(lastSwapAt)
                 .openingCommittedRound(openingCommittedRound)
-                .atRoundNumber(atRoundNumber)
+                .rankingsRound(rankingsRound)
                 .build();
         return predictionRepo.save(prediction);
     }
@@ -161,7 +161,7 @@ class RoundOpeningSwapUseCaseIT extends AbstractPostgresIT {
                     .as("the window is spent by recording the round, not by a counter")
                     .isEqualTo(CURRENT_ROUND);
             assertThat(saved.getLastSwapAt()).isEqualTo(MID_SEASON);
-            assertThat(saved.getAtRoundNumber())
+            assertThat(saved.getRankingsRound())
                     .as("the window carries the table into this round")
                     .isEqualTo(CURRENT_ROUND);
         }
@@ -329,10 +329,9 @@ class RoundOpeningSwapUseCaseIT extends AbstractPostgresIT {
     class PreSeasonRegistrationInteraction {
 
         @Test
-        @DisplayName("merging at this round consumes its opening window")
-        void mergeConsumesTheOpeningWindow() {
-            // mergePreSeasonRegistration sets both atRoundNumber and openingCommittedRound to the
-            // merge round.
+        @DisplayName("a setup saved in this round uses up its opening window")
+        void setupConsumesTheOpeningWindow() {
+            // saveSetup stamps both rankingsRound and openingCommittedRound with the round.
             savePrediction(CURRENT_ROUND, MID_SEASON, CURRENT_ROUND);
 
             assertThat(swap("MCI", "ARS").getLeft()).isInstanceOf(SwapError.OpeningAlreadyUsed.class);
@@ -341,24 +340,30 @@ class RoundOpeningSwapUseCaseIT extends AbstractPostgresIT {
         @Test
         @DisplayName("a legacy row with openingCommittedRound 0 is still rejected at its join round")
         void legacyRowWithoutCommittedRoundIsStillRejected() {
-            // Rows predating openingCommittedRound (backfilled to 0) can have atRoundNumber == this
-            // round, so only the atRoundNumber half of the OR rejects here. Fresh joins stamp both.
+            // Rows predating openingCommittedRound (backfilled to 0) can have rankingsRound == this
+            // round, so only the rankingsRound half of the OR rejects here. Fresh joins stamp both.
             savePrediction(OPENING_UNUSED, MID_SEASON, CURRENT_ROUND);
 
             assertThat(swap("MCI", "ARS").getLeft()).isInstanceOf(SwapError.OpeningAlreadyUsed.class);
         }
 
         @Test
-        @DisplayName("an unmerged pre-season registration must merge before using the window")
-        void unmergedPreSeasonRegistrationMustMergeFirst() {
-            // The round-0 shape auto-registration writes. Allowing the swap would set atRoundNumber
-            // and quietly make it in-play, after which resolveJoinPlan reports AlreadyJoined.
+        @DisplayName("an unused setup comes before the window")
+        void unusedSetupComesFirst() {
             savePrediction(OPENING_UNUSED, null, ROUND_ZERO);
+            jdbcTemplate.update("UPDATE t_season_prediction SET c_setup_available = true WHERE fk_user_id = ?", userId);
 
-            assertThat(swap("MCI", "ARS").getLeft()).isInstanceOf(SwapError.PreSeasonMergeRequired.class);
-            assertThat(reload().getAtRoundNumber())
-                    .as("the row must stay a pre-season registration")
-                    .isZero();
+            assertThat(swap("MCI", "ARS").getLeft()).isInstanceOf(SwapError.UseSetupFirst.class);
+            assertThat(reload().getRankingsRound()).isZero();
+        }
+
+        @Test
+        @DisplayName("a table set up in pre-season gets the window, which moves it into this round")
+        void setUpInPreSeasonGetsTheWindow() {
+            savePrediction(OPENING_UNUSED, MID_SEASON, ROUND_ZERO);
+
+            assertThat(swap("MCI", "ARS").isRight()).isTrue();
+            assertThat(reload().getRankingsRound()).isEqualTo(CURRENT_ROUND);
         }
     }
 

@@ -4,39 +4,40 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
+import com.ligitabl.app.usecase.prediction.ensureregistered.EnsureRegisteredUseCase;
+import com.ligitabl.app.usecase.prediction.ensureregistered.Registration;
+import com.ligitabl.app.usecase.prediction.ensureregistered.RegistrationError;
 import com.ligitabl.app.usecase.prediction.shared.SwapHelper;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
-import com.ligitabl.model.domain.contest.Contest;
 import com.ligitabl.model.domain.contest.Entry;
 import com.ligitabl.model.domain.league.Round;
-import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
-import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
-import com.ligitabl.model.domain.prediction.RoundSwap;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
-import com.ligitabl.model.domain.prediction.SwapChange;
-import com.ligitabl.model.repo.*;
+import com.ligitabl.model.domain.prediction.TeamSwap;
+import com.ligitabl.model.repo.EntryRepo;
+import com.ligitabl.model.repo.RoundRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
+import com.ligitabl.model.repo.SeasonPredictionRepo;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Handles both normal in-season joining and pre-season registration (a one-time 0-5 swap
- * allowance before predictions open).
+ * Saves the one-time setup: a single submission with any number of swaps. Signing in normally
+ * registers the user first; this registers anyone that missed.
  *
- * <p>A pre-season registration is a SeasonPrediction with atRoundNumber=0 and initialRankings
- * populated, the permanent marker. Once predictions open, execute() for that user updates the
- * round-0 row in place with the real atRoundNumber instead of duplicating or rejecting it.
+ * <p>A rejected setup still leaves the user registered, with their setup unused.
  */
 @Component
 @RequiredArgsConstructor
@@ -44,134 +45,58 @@ import lombok.extern.slf4j.Slf4j;
 public class CreatePredictionUseCase {
 
     private static final int ROUND_ZERO = 0;
-    private static final int MAX_INITIAL_SWAPS = 5;
 
-    private final CompetitionDefaults competitionDefaults;
-    private final SeasonRepo seasonRepo;
+    private final EnsureRegisteredUseCase ensureRegistered;
     private final RoundRepo roundRepo;
     private final RoundSupport roundSupport;
-    private final ContestRepo contestRepo;
     private final SeasonPredictionRepo predictionRepo;
     private final EntryRepo entryRepo;
-    private final StandingsRepo standingsRepo;
-    private final SwapHelper swapHelper;
+    private final RoundSubmissionRepo submissionRepo;
     private final Clock clock;
 
-    private record Ctx(Season season, Contest mainContest, JoinPlan plan) {
-        Ctx(Season season) {
-            this(season, null, null);
+    private record Ctx(Registration registration, Entry entry, List<TeamSwap> swaps) {
+        Season season() {
+            return registration.season();
         }
-    }
 
-    private static final CreatePredictionCommand NO_SWAPS = new CreatePredictionCommand(List.of());
-
-    /**
-     * The auto-join overloads below are not {@code @Transactional}: they run inside the outbox
-     * processor's per-event transaction (docs/architecture.md, rule 5).
-     */
-    public Either<CreatePredictionError, CreatePredictionResult> execute(UUID userId, JoinLockedRoundCommand command) {
-        Season season = command.season();
-        return resolveJoinPlan(userId, season)
-                .flatMap(plan -> executeJoinPlan(
-                        userId,
-                        season,
-                        command.mainContest(),
-                        NO_SWAPS,
-                        plan,
-                        () -> Either.right(new RoundInfo(command.roundPosition(), command.roundPosition()))));
-    }
-
-    public Either<CreatePredictionError, CreatePredictionResult> execute(
-            UUID userId, RegisterDefaultTableCommand command) {
-        return registerPreSeason(userId, command.season(), command.mainContest(), NO_SWAPS);
+        SeasonPrediction prediction() {
+            return registration.prediction();
+        }
     }
 
     @Transactional
     public Either<CreatePredictionError, CreatePredictionResult> execute(UUID userId, CreatePredictionCommand request) {
-        log.info("User {} attempting to join contest", userId);
-
-        return getCurrentSeason()
-                .map(Ctx::new)
-                .flatMap(ctx -> resolveJoinPlan(userId, ctx.season())
-                        .map(plan -> new Ctx(ctx.season(), ctx.mainContest(), plan)))
-                .flatMap(ctx -> validateSwapTeams(request, ctx.season()).map(__ -> ctx))
-                .flatMap(
-                        ctx -> findMainContest(ctx.season()).map(contest -> new Ctx(ctx.season(), contest, ctx.plan())))
-                .flatMap(ctx -> executeJoinPlan(
-                        userId,
-                        ctx.season(),
-                        ctx.mainContest(),
-                        request,
-                        ctx.plan(),
-                        () -> determineAtRoundNumber(ctx.season())));
+        Instant now = clock.instant();
+        return ensureRegistered
+                .execute(userId)
+                .mapLeft(CreatePredictionUseCase::toError)
+                .flatMap(CreatePredictionUseCase::requireSetupAvailable)
+                .flatMap(registration -> validateSwaps(request.swaps(), registration.prediction())
+                        .flatMap(swaps -> findEntry(userId, registration.season())
+                                .map(entry -> new Ctx(registration, entry, swaps))))
+                .flatMap(ctx -> resolveSetupTarget(ctx.season(), ctx.prediction(), now)
+                        .map(target -> saveSetup(ctx, target, now)));
     }
 
-    // Rejects unless the active season is joinable: not completed, not in setup mode.
-    private Either<CreatePredictionError, Season> getCurrentSeason() {
-        return seasonRepo
-                .findActiveSeason(competitionDefaults.defaultCompetitionSlug())
-                .map(Either::<CreatePredictionError, Season>right)
-                .orElseGet(() -> Either.left(new CreatePredictionError.SeasonNotFound()))
-                .flatMap(season -> {
-                    if (season.isCompleted()) {
-                        return Either.left(new CreatePredictionError.Completed());
-                    }
-                    if (season.isInSetupMode()) {
-                        return Either.left(new CreatePredictionError.SeasonInSetupMode());
-                    }
-                    return Either.right(season);
-                });
+    private static Either<CreatePredictionError, Registration> requireSetupAvailable(Registration registration) {
+        SeasonPrediction prediction = registration.prediction();
+        return prediction.isSetupAvailable()
+                ? Either.right(registration)
+                : Either.left(new CreatePredictionError.AlreadyJoined(prediction.getId()));
     }
 
-    private sealed interface JoinPlan {
-        record NewJoin() implements JoinPlan {}
-
-        record NewPreSeasonRegistration() implements JoinPlan {}
-
-        record MergePreSeasonRegistration(SeasonPrediction existing) implements JoinPlan {}
-    }
-
-    private Either<CreatePredictionError, JoinPlan> resolveJoinPlan(UUID userId, Season season) {
-        return predictionRepo
-                .findByUserAndSeason(userId, season.getId())
-                .map(existing -> resolveExistingPrediction(season, existing))
-                .orElseGet(() -> Either.right(
-                        season.isPreSeason(clock.instant())
-                                ? new JoinPlan.NewPreSeasonRegistration()
-                                : new JoinPlan.NewJoin()));
-    }
-
-    private Either<CreatePredictionError, JoinPlan> resolveExistingPrediction(
-            Season season, SeasonPrediction existing) {
-        boolean isPreSeasonRegistrationRow = existing.getAtRoundNumber() == ROUND_ZERO;
-        boolean predictionsNowOpen = season.isInPlay(clock.instant());
-
-        if (isPreSeasonRegistrationRow && predictionsNowOpen) {
-            return Either.right(new JoinPlan.MergePreSeasonRegistration(existing));
-        }
-        return Either.left(new CreatePredictionError.AlreadyJoined(existing.getId()));
-    }
-
-    private Either<CreatePredictionError, Void> validateSwapTeams(CreatePredictionCommand cmd, Season season) {
-        List<CreatePredictionCommand.SwapPair> swaps = cmd.swaps();
-
-        if (swaps.isEmpty()) {
-            return Either.right(null);
-        }
-
-        if (swaps.size() > MAX_INITIAL_SWAPS) {
-            return Either.left(new CreatePredictionError.TooManySwaps(swaps.size(), MAX_INITIAL_SWAPS));
-        }
-
-        Set<String> validCodes = swapHelper.resolveValidCodes(season, null);
-
+    /** Swaps only permute positions, so every pair can be checked up front. */
+    private static Either<CreatePredictionError, List<TeamSwap>> validateSwaps(
+            List<CreatePredictionCommand.SwapPair> swaps, SeasonPrediction prediction) {
+        Set<String> validCodes =
+                prediction.getCurrentRankings().stream().map(TeamRank::getCode).collect(Collectors.toSet());
+        List<TeamSwap> batch = new ArrayList<>();
         for (CreatePredictionCommand.SwapPair swap : swaps) {
             if (SwapHelper.isMissing(swap.teamACode()) || SwapHelper.isMissing(swap.teamBCode())) {
                 return Either.left(new CreatePredictionError.MissingTeamCode());
             }
             String codeA = swap.teamACode().toUpperCase();
             String codeB = swap.teamBCode().toUpperCase();
-
             if (codeA.equals(codeB)) {
                 return Either.left(new CreatePredictionError.SameTeam());
             }
@@ -181,233 +106,76 @@ public class CreatePredictionUseCase {
             if (!validCodes.contains(codeB)) {
                 return Either.left(new CreatePredictionError.InvalidTeamCode(codeB));
             }
+            batch.add(new TeamSwap(codeA, codeB));
         }
-
-        return Either.right(null);
+        return Either.right(batch);
     }
 
-    private Either<CreatePredictionError, Contest> findMainContest(Season season) {
-        return contestRepo
-                .findById(season.getMainContestId())
-                .map(Either::<CreatePredictionError, Contest>right)
+    private Either<CreatePredictionError, Entry> findEntry(UUID userId, Season season) {
+        return entryRepo
+                .findByUserAndContest(userId, season.getMainContestId())
+                .map(Either::<CreatePredictionError, Entry>right)
                 .orElseGet(() -> Either.left(new CreatePredictionError.MainContestNotFound()));
     }
 
-    /**
-     * A {@link Supplier} rather than a resolved value: the pre-season branch must never touch
-     * {@code roundRepo}, nor run the Ended / last-round-must-be-OPEN checks that resolution performs.
-     */
-    private Either<CreatePredictionError, CreatePredictionResult> executeJoinPlan(
-            UUID userId,
-            Season season,
-            Contest mainContest,
-            CreatePredictionCommand request,
-            JoinPlan plan,
-            Supplier<Either<CreatePredictionError, RoundInfo>> roundInfo) {
-        return switch (plan) {
-            case JoinPlan.NewJoin __ -> roundInfo
-                    .get()
-                    .flatMap(info -> createPredictionAndEntry(
-                            userId, season, mainContest, request, info.atRoundNumber(), info.currentRoundPosition()));
-            case JoinPlan.NewPreSeasonRegistration __ -> registerPreSeason(userId, season, mainContest, request);
-            case JoinPlan.MergePreSeasonRegistration merge -> roundInfo
-                    .get()
-                    .flatMap(info -> mergePreSeasonRegistration(
-                            userId, mainContest, request, merge.existing(), info.atRoundNumber()));
+    /** Where the setup goes. {@code lockedRound} is a round the user is already playing, or null. */
+    private record SetupTarget(int round, Integer lockedRound) {}
+
+    /** The round the setup is first scored in, or 0 in pre-season. The last round has none after it. */
+    private Either<CreatePredictionError, SetupTarget> resolveSetupTarget(
+            Season season, SeasonPrediction prediction, Instant now) {
+        if (season.isPreSeason(now)) {
+            return Either.right(new SetupTarget(ROUND_ZERO, null));
+        }
+        Optional<Round> found = roundRepo.findById(season.getCurrentRoundId());
+        if (found.isEmpty()) {
+            return Either.left(new CreatePredictionError.CurrentRoundNotFound(season.getId()));
+        }
+        int current = found.get().getPosition();
+        int target = prediction.setupRound(current, roundSupport.resolveJoinEligibilityStatus(found.get()));
+        if (target > season.getMaxRounds()) {
+            return Either.left(new CreatePredictionError.Ended(current, season.getMaxRounds()));
+        }
+        boolean playingLockedRound = target > current && prediction.swapTargetRound(current) == current;
+        return Either.right(new SetupTarget(target, playingLockedRound ? current : null));
+    }
+
+    private CreatePredictionResult saveSetup(Ctx ctx, SetupTarget target, Instant now) {
+        SeasonPrediction prediction = ctx.prediction();
+        int round = target.round();
+        if (target.lockedRound() != null) {
+            // The locked round is scored on the table it locked with, so keep that before replacing it.
+            submissionRepo.save(RoundSubmission.snapshotOf(prediction, target.lockedRound()));
+        }
+        prediction.saveSetup(ctx.swaps(), round, now);
+        SeasonPrediction saved = predictionRepo.save(prediction);
+        log.info(
+                "[SETUP_SAVED] userId={} predictionId={} swaps={} rankingsRound={}",
+                saved.getUserId(),
+                saved.getId(),
+                ctx.swaps().size(),
+                round);
+        return new CreatePredictionResult(saved.getId(), ctx.entry().getId(), round, message(round));
+    }
+
+    private static String message(int round) {
+        return switch (round) {
+            case ROUND_ZERO -> "You're registered! Your table is set for when predictions open.";
+            case 1 -> "Welcome! Your prediction is active from Round 1";
+            default -> "Welcome! Your prediction will be active from Round " + round;
         };
     }
 
-    private record RoundInfo(int atRoundNumber, int currentRoundPosition) {}
-
-    private Either<CreatePredictionError, RoundInfo> determineAtRoundNumber(Season season) {
-        var currentRoundOpt = roundRepo.findById(season.getCurrentRoundId());
-        if (currentRoundOpt.isEmpty()) {
-            return Either.left(new CreatePredictionError.CurrentRoundNotFound(season.getId()));
-        }
-        Round currentRound = currentRoundOpt.get();
-
-        RoundStatus roundStatus = roundSupport.resolveJoinEligibilityStatus(currentRound);
-
-        int atRoundNumber;
-        if (roundStatus == RoundStatus.OPEN) {
-            atRoundNumber = currentRound.getPosition();
-        } else {
-            atRoundNumber = currentRound.getPosition() + 1;
-        }
-
-        // Check if season has ended
-        if (atRoundNumber > season.getMaxRounds()) {
-            return Either.left(new CreatePredictionError.Ended(currentRound.getPosition(), season.getMaxRounds()));
-        }
-
-        // Special case: Last round must be OPEN to join
-        if (currentRound.getPosition() == season.getMaxRounds() && roundStatus != RoundStatus.OPEN) {
-            return Either.left(new CreatePredictionError.Ended(currentRound.getPosition(), season.getMaxRounds()));
-        }
-
-        return Either.right(new RoundInfo(atRoundNumber, currentRound.getPosition()));
-    }
-
-    private record SwapResult(List<TeamRank> rankings, List<SwapChange> changes) {}
-
-    private SwapResult applySwaps(List<TeamRank> baseline, List<CreatePredictionCommand.SwapPair> swaps, Instant now) {
-        List<TeamRank> currentRankings = new ArrayList<>(baseline);
-        List<SwapChange> swapChanges = new ArrayList<>();
-
-        // Apply each swap sequentially from the baseline; record each as a SwapChange
-        for (CreatePredictionCommand.SwapPair swap : swaps) {
-            String codeA = swap.teamACode().toUpperCase();
-            String codeB = swap.teamBCode().toUpperCase();
-            TeamRank rankA = findByCode(currentRankings, codeA);
-            TeamRank rankB = findByCode(currentRankings, codeB);
-            swapChanges.add(swapHelper.applySwap(currentRankings, rankA, rankB, now));
-        }
-
-        return new SwapResult(currentRankings, swapChanges);
-    }
-
-    private TeamRank findByCode(List<TeamRank> rankings, String code) {
-        return rankings.stream()
-                .filter(t -> t.getCode().equals(code))
-                .findFirst()
-                .orElseThrow();
-    }
-
-    private Either<CreatePredictionError, CreatePredictionResult> createPredictionAndEntry(
-            UUID userId,
-            Season season,
-            Contest mainContest,
-            CreatePredictionCommand request,
-            int atRoundNumber,
-            int currentRoundPosition) {
-        Instant now = clock.instant();
-        SwapResult swapResult =
-                applySwaps(getPreviousRoundRankings(season, currentRoundPosition), request.swaps(), now);
-
-        SeasonPrediction prediction = SeasonPrediction.builder()
-                .userId(userId)
-                .seasonId(season.getId())
-                .currentRankings(swapResult.rankings())
-                .swaps(new ArrayList<>(List.of(new RoundSwap(atRoundNumber, swapResult.changes()))))
-                .lastSwapAt(request.swaps().isEmpty() ? null : now) // bonus only if no swaps used at signup
-                .atRoundNumber(atRoundNumber)
-                // The commitment belongs to the round the user starts playing. Joining a locked
-                // round places them at the next one and consumes its opening window, so they get
-                // cooldown there, not an opening swap.
-                .openingCommittedRound(atRoundNumber)
-                .build();
-
-        SeasonPrediction savedPrediction = predictionRepo.save(prediction);
-        log.info("Created prediction {} for user {} at round {}", savedPrediction.getId(), userId, atRoundNumber);
-
-        Entry entry = Entry.builder()
-                .userId(userId)
-                .contestId(mainContest.getId())
-                .joinedAtRound(atRoundNumber)
-                .build();
-
-        Entry savedEntry = entryRepo.save(entry);
-        log.info("Created entry {} for user {} in default contest {}", savedEntry.getId(), userId, mainContest.getId());
-
-        String message = atRoundNumber == 1
-                ? "Welcome! Your prediction is active from Round 1"
-                : String.format("Welcome! Your prediction will be active from Round %d", atRoundNumber);
-
-        return Either.right(
-                new CreatePredictionResult(savedPrediction.getId(), savedEntry.getId(), atRoundNumber, message));
-    }
-
-    // The one-time 0-5 swap shot, stored at atRoundNumber=0. The prediction is scored once rounds
-    // finalize, but its swaps are recorded under round 0, which countSwapsInRound (round >= 1)
-    // never counts into a RoundResult.swapCount.
-    private Either<CreatePredictionError, CreatePredictionResult> registerPreSeason(
-            UUID userId, Season season, Contest mainContest, CreatePredictionCommand request) {
-        Instant now = clock.instant();
-        SwapResult swapResult = applySwaps(season.getInitialRankings(), request.swaps(), now);
-
-        SeasonPrediction prediction = SeasonPrediction.builder()
-                .userId(userId)
-                .seasonId(season.getId())
-                .initialRankings(swapResult.rankings()) // permanent marker: this user pre-registered
-                .currentRankings(swapResult.rankings())
-                .swaps(new ArrayList<>(List.of(new RoundSwap(ROUND_ZERO, swapResult.changes()))))
-                .lastSwapAt(null)
-                .atRoundNumber(ROUND_ZERO)
-                .openingCommittedRound(ROUND_ZERO)
-                .build();
-
-        SeasonPrediction savedPrediction = predictionRepo.save(prediction);
-        log.info(
-                "[PRE_SEASON_REGISTER] Created prediction {} for user {} with {} swaps",
-                savedPrediction.getId(),
-                userId,
-                swapResult.changes().size());
-
-        Entry entry = Entry.builder()
-                .userId(userId)
-                .contestId(mainContest.getId())
-                .joinedAtRound(ROUND_ZERO)
-                .build();
-
-        Entry savedEntry = entryRepo.save(entry);
-
-        return Either.right(new CreatePredictionResult(
-                savedPrediction.getId(),
-                savedEntry.getId(),
-                ROUND_ZERO,
-                "You're registered! Your table is set for when predictions open."));
-    }
-
-    // Updates the existing SeasonPrediction and Entry in place rather than creating duplicates.
-    private Either<CreatePredictionError, CreatePredictionResult> mergePreSeasonRegistration(
-            UUID userId,
-            Contest mainContest,
-            CreatePredictionCommand request,
-            SeasonPrediction existing,
-            int atRoundNumber) {
-        Entry entry =
-                entryRepo.findByUserAndContest(userId, mainContest.getId()).orElse(null);
-        if (entry == null) {
-            return Either.left(new CreatePredictionError.MainContestNotFound());
-        }
-
-        // initialRankings is the permanent pre-registration marker, always set by registerPreSeason —
-        // null/empty here means this round-0 row is corrupt rather than a genuine pre-registration.
-        if (existing.getInitialRankings() == null
-                || existing.getInitialRankings().isEmpty()) {
-            return Either.left(new CreatePredictionError.CorruptPreSeasonRegistration(existing.getId()));
-        }
-
-        Instant now = clock.instant();
-        // Baseline is the pre-registration snapshot, not season-wide standings — this user's
-        // starting point is whatever they set during pre-season registration.
-        List<TeamRank> baseline = existing.getInitialRankings();
-        SwapResult swapResult = applySwaps(baseline, request.swaps(), now);
-        existing.mergePreSeason(atRoundNumber, swapResult.rankings(), swapResult.changes(), now);
-
-        SeasonPrediction saved = predictionRepo.save(existing);
-        log.info(
-                "[MERGE_PRE_SEASON_REGISTRATION] Updated prediction {} for user {} to atRoundNumber={}",
-                saved.getId(),
-                userId,
-                atRoundNumber);
-
-        String message = atRoundNumber == 1
-                ? "Welcome! Your prediction is active from Round 1"
-                : String.format("Welcome! Your prediction will be active from Round %d", atRoundNumber);
-
-        return Either.right(new CreatePredictionResult(saved.getId(), entry.getId(), atRoundNumber, message));
-    }
-
-    private List<TeamRank> getPreviousRoundRankings(Season season, int currentRoundPosition) {
-        if (currentRoundPosition < 3) {
-            return season.getInitialRankings();
-        }
-        return standingsRepo
-                .findBySeasonAndRoundPosition(season.getId(), currentRoundPosition - 2)
-                .map(standings -> standings.getRankings().stream()
-                        .map(StandingsTeamRank::getRanking)
-                        .toList())
-                .orElseGet(season::getInitialRankings);
+    private static CreatePredictionError toError(RegistrationError error) {
+        return switch (error) {
+            case RegistrationError.SeasonNotFound __ -> new CreatePredictionError.SeasonNotFound();
+            case RegistrationError.Completed __ -> new CreatePredictionError.Completed();
+            case RegistrationError.SeasonInSetupMode __ -> new CreatePredictionError.SeasonInSetupMode();
+            case RegistrationError.SeasonNotOpen __ -> new CreatePredictionError.SeasonNotOpen();
+            case RegistrationError.Ended e -> new CreatePredictionError.Ended(e.currentRound(), e.maxRounds());
+            case RegistrationError.CurrentRoundNotFound e -> new CreatePredictionError.CurrentRoundNotFound(
+                    e.seasonId());
+            case RegistrationError.NoStartingTable __ -> new CreatePredictionError.SeasonNotOpen();
+        };
     }
 }

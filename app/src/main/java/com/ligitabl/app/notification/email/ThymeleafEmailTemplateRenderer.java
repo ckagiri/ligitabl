@@ -91,7 +91,7 @@ public class ThymeleafEmailTemplateRenderer implements EmailTemplateRenderer {
             case ROUND_RESULTS -> "Your Gameweek %s Results — %s points!"
                     .formatted(templateData.get("round"), templateData.get("score"));
             case JOIN_REMINDER -> joinReminderSubject((Integer) templateData.get("stage"));
-            case SEASON_WELCOME -> "The season's underway — you have 5 swaps";
+            case SEASON_WELCOME -> "The season's underway — make your table your own";
             case SEGMENT_RESULTS -> segmentResultsSubject(templateData);
         };
     }

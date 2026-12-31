@@ -368,30 +368,9 @@ class GetLeaderboardUseCaseIntegrationTest extends AbstractPostgresIT {
     }
 
     @Test
-    @DisplayName("ranks by total swaps when scores and zeroes are tied")
-    void ranksByTotalSwapsWhenScoreAndZeroesTied() {
-        // Same score and zeroes, different swaps (fewer swaps is better)
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 5);
-        createResult(bobId, bobPredictionId, 1, 100, 10, 3);
-
-        var result = useCase.execute(new GetLeaderboardQuery(null));
-
-        assertThat(result.isRight()).isTrue();
-        var rankings = result.get().rankings();
-
-        // Charlie has no results → unscored, ranked below Alice and Bob
-        assertThat(rankings).hasSize(3);
-        assertThat(rankings.get(0).displayName()).isEqualTo("Bob");
-        assertThat(rankings.get(0).totalSwaps()).isEqualTo(3);
-        assertThat(rankings.get(1).displayName()).isEqualTo("Alice");
-        assertThat(rankings.get(1).totalSwaps()).isEqualTo(5);
-        assertThat(rankings.get(2).scored()).isFalse();
-    }
-
-    @Test
     @DisplayName("ranks by max score when all other stats are tied")
     void ranksByMaxScoreWhenAllOtherStatsTied() {
-        // Totals tied (100), zeroes tied (0), swaps tied (0) but max score differs.
+        // Totals tied (100), zeroes tied (0) but max score differs.
         // Alice scores 50 + 50 (max 50)
         createResult(aliceId, alicePredictionId, 1, 50, 0, 0);
         createResult(aliceId, alicePredictionId, 2, 50, 0, 0);
@@ -653,7 +632,7 @@ class GetLeaderboardUseCaseIntegrationTest extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .build();
 
         seasonPredictionRepo.save(prediction);

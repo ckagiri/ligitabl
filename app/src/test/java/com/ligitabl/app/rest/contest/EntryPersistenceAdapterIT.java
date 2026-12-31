@@ -150,6 +150,21 @@ class EntryPersistenceAdapterIT extends AbstractPostgresIT {
     }
 
     @Test
+    @DisplayName("hasAnyScore returns false while a submitted round is still to be scored")
+    void hasAnyScore_falseUntilTheRoundIsScored() {
+        entryRepo.save(entry(userId, contestId, 1));
+        roundSubmissionRepo.save(RoundSubmission.builder()
+                .userId(userId)
+                .seasonId(seasonId)
+                .roundPosition(5)
+                .rankings(List.<TeamRank>of())
+                .seasonPredictionId(insertPrediction(userId, 1))
+                .build());
+
+        assertThat(entryRepo.hasAnyScore(userId, contestId)).isFalse();
+    }
+
+    @Test
     @DisplayName("hasAnyScore returns false for submission outside contest window")
     void hasAnyScore_falseWhenSubmissionOutsideContestWindow() {
         // Contest spans rounds 1–10. Submission at round 11 is outside the window.
@@ -275,7 +290,7 @@ class EntryPersistenceAdapterIT extends AbstractPostgresIT {
                 .initialRankings(List.of())
                 .currentRankings(List.of())
                 .swaps(List.of())
-                .atRoundNumber(atRound)
+                .rankingsRound(atRound)
                 .build();
         predictionRepo.save(pred);
         return id;

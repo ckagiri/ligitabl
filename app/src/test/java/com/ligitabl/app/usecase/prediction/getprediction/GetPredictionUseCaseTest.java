@@ -6,6 +6,8 @@ import static org.mockito.Mockito.*;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,12 +15,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.ligitabl.app.config.CompetitionDefaults;
 import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.testsupport.TestCalendar;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
 import com.ligitabl.app.usecase.shared.HierarchyValidator;
@@ -61,8 +66,7 @@ class GetPredictionUseCaseTest {
     @Mock
     private PredictionRankEnricher rankEnricher;
 
-    @Mock
-    private Clock clock;
+    private final Clock clock = Clock.fixed(TestCalendar.MID_SEASON, ZoneOffset.UTC);
 
     private GetPredictionUseCase useCase;
 
@@ -82,6 +86,8 @@ class GetPredictionUseCaseTest {
         season = Season.builder()
                 .id(seasonId)
                 .currentRoundId(roundId)
+                .mainContestId(UUID.randomUUID())
+                .maxRounds(38)
                 .completed(false)
                 .initialRankings(List.of(TeamRank.of("ARS", 1), TeamRank.of("LIV", 2)))
                 .build();
@@ -292,11 +298,10 @@ class GetPredictionUseCaseTest {
                 .currentRankings(List.of(TeamRank.of("ARS", 1)))
                 .initialRankings(List.of(TeamRank.of("ARS", 1)))
                 .lastSwapAt(now.minus(Duration.ofHours(23)))
-                .atRoundNumber(1)
+                .rankingsRound(1)
                 .openingCommittedRound(1)
                 .build();
 
-        when(clock.instant()).thenReturn(now);
         when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findByRoundId(roundId)).thenReturn(List.of());
@@ -309,5 +314,76 @@ class GetPredictionUseCaseTest {
         assertThat(result.get().swapStatus().canSwap()).isFalse();
         assertThat(result.get().swapStatus().blockedReason()).isEqualTo("COOLDOWN_ACTIVE");
         assertThat(result.get().swapStatus().nextSwapAt()).isEqualTo(now.plus(Duration.ofHours(1)));
+    }
+
+    @ParameterizedTest(name = "last swap {0}h ago")
+    @CsvSource({"25, PRE_SEASON_SWAP", "1, NONE"})
+    void in_pre_season_the_season_blocks_a_regular_swap_even_on_cooldown(int swappedHoursAgo, EditMode expected) {
+        Instant now = clock.instant();
+        OffsetDateTime today = now.atOffset(ZoneOffset.UTC);
+        when(seasonRepo.findActiveSeason("premier-league"))
+                .thenReturn(Optional.of(season.toBuilder()
+                        .startDate(today.toLocalDate().plusDays(10))
+                        .preSeasonOpensAt(today.minusDays(5))
+                        .predictionsOpenAt(today.plusDays(10))
+                        .build()));
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
+        when(matchRepo.findByRoundId(roundId)).thenReturn(List.of());
+        when(predictionRepo.findByUserAndSeason(userId, seasonId))
+                .thenReturn(Optional.of(SeasonPrediction.builder()
+                        .id(UUID.randomUUID())
+                        .userId(userId)
+                        .seasonId(seasonId)
+                        .currentRankings(List.of(TeamRank.of("ARS", 1)))
+                        .lastSwapAt(now.minus(Duration.ofHours(swappedHoursAgo)))
+                        .build()));
+        when(rankEnricher.enrich(any())).thenReturn(List.of());
+
+        GetPredictionResult result = useCase.execute(userId).get();
+
+        assertThat(result.editMode()).isEqualTo(expected);
+        assertThat(result.swapStatus().canSwap()).isFalse();
+        assertThat(result.swapStatus().blockedReason()).isEqualTo("SEASON_NOT_IN_PLAY");
+        assertThat(result.swapStatus().nextSwapAt()).isNull();
+    }
+
+    @Test
+    void without_a_prediction_offers_the_setup_but_no_swap() {
+        when(seasonRepo.findActiveSeason("premier-league")).thenReturn(Optional.of(season));
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
+        when(matchRepo.findByRoundId(roundId)).thenReturn(List.of());
+        when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.empty());
+        when(rankEnricher.enrich(any())).thenReturn(List.of());
+
+        GetPredictionResult result = useCase.execute(userId).get();
+
+        assertThat(result.editMode()).isEqualTo(EditMode.SETUP);
+        assertThat(result.swapStatus().canSwap()).isFalse();
+        assertThat(result.swapStatus().blockedReason()).isEqualTo("NO_PREDICTION");
+    }
+
+    @Test
+    void swap_status_blocked_in_setup_mode() {
+        var prediction = SeasonPrediction.builder()
+                .id(UUID.randomUUID())
+                .userId(userId)
+                .seasonId(seasonId)
+                .currentRankings(List.of(TeamRank.of("ARS", 1)))
+                .rankingsRound(1)
+                .openingCommittedRound(1)
+                .build();
+
+        when(seasonRepo.findActiveSeason("premier-league"))
+                .thenReturn(Optional.of(season.toBuilder().mainContestId(null).build()));
+        when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
+        when(matchRepo.findByRoundId(roundId)).thenReturn(List.of());
+        when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
+        when(rankEnricher.enrich(any())).thenReturn(List.of());
+
+        GetPredictionResult result = useCase.execute(userId).get();
+
+        assertThat(result.editMode()).isEqualTo(EditMode.NONE);
+        assertThat(result.swapStatus().canSwap()).isFalse();
+        assertThat(result.swapStatus().blockedReason()).isEqualTo("SEASON_IN_SETUP_MODE");
     }
 }

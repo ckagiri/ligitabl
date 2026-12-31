@@ -29,7 +29,7 @@ import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.testsupport.TestClock;
 import com.ligitabl.app.usecase.prediction.getuserprediction.GetUserPredictionUseCase;
 import com.ligitabl.app.usecase.prediction.getuserprediction.UserPredictionViewData;
-import com.ligitabl.app.usecase.prediction.shared.PredictionAccessMode;
+import com.ligitabl.app.usecase.prediction.shared.EditMode;
 import com.ligitabl.app.usecase.prediction.shared.RankingSource;
 import com.ligitabl.app.usecase.prediction.whatif.ComputeWhatIfUseCase;
 import com.ligitabl.app.usecase.prediction.whatif.SaveWhatIfPredictionUseCase;
@@ -361,7 +361,7 @@ class WhatIfControllerTest {
         when(contestRepo.existsByUserAndContest(userId, season.getMainContestId()))
                 .thenReturn(true);
         when(getUserPredictionUseCase.execute(any()))
-                .thenReturn(Either.right(liveViewData(season, "LOCKED", PredictionAccessMode.EDITABLE)));
+                .thenReturn(Either.right(liveViewData(season, "LOCKED", EditMode.REGULAR)));
         when(matchRepo.findByRoundIdWithTeams(season.getCurrentRoundId())).thenReturn(List.of());
         when(whatIfPredictionRepo.findByUserAndRound(userId, season.getCurrentRoundId()))
                 .thenReturn(Optional.empty());
@@ -387,7 +387,7 @@ class WhatIfControllerTest {
         when(contestRepo.existsByUserAndContest(userId, season.getMainContestId()))
                 .thenReturn(true);
         when(getUserPredictionUseCase.execute(any()))
-                .thenReturn(Either.right(liveViewData(season, "OPEN", PredictionAccessMode.CAN_CREATE_ENTRY)));
+                .thenReturn(Either.right(liveViewData(season, "OPEN", EditMode.SETUP)));
         when(matchRepo.findByRoundIdWithTeams(season.getCurrentRoundId())).thenReturn(List.of());
         when(whatIfPredictionRepo.findByUserAndRound(userId, season.getCurrentRoundId()))
                 .thenReturn(Optional.empty());
@@ -414,7 +414,7 @@ class WhatIfControllerTest {
         when(contestRepo.existsByUserAndContest(userId, season.getMainContestId()))
                 .thenReturn(true);
         when(getUserPredictionUseCase.execute(any()))
-                .thenReturn(Either.right(liveViewData(season, "OPEN", PredictionAccessMode.EDITABLE)));
+                .thenReturn(Either.right(liveViewData(season, "OPEN", EditMode.REGULAR)));
         when(matchRepo.findByRoundIdWithTeams(season.getCurrentRoundId())).thenReturn(List.of());
         when(whatIfPredictionRepo.findByUserAndRound(userId, season.getCurrentRoundId()))
                 .thenReturn(Optional.empty());
@@ -440,7 +440,7 @@ class WhatIfControllerTest {
         when(contestRepo.existsByUserAndContest(userId, season.getMainContestId()))
                 .thenReturn(true);
         when(getUserPredictionUseCase.execute(any()))
-                .thenReturn(Either.right(liveViewData(season, "OPEN", PredictionAccessMode.EDITABLE)));
+                .thenReturn(Either.right(liveViewData(season, "OPEN", EditMode.REGULAR)));
         when(matchRepo.findByRoundIdWithTeams(season.getCurrentRoundId())).thenReturn(List.of());
         when(whatIfPredictionRepo.findByUserAndRound(userId, season.getCurrentRoundId()))
                 .thenReturn(Optional.of(WhatIfPrediction.builder()
@@ -455,11 +455,11 @@ class WhatIfControllerTest {
         assertEquals("[{\"matchId\":\"" + matchId + "\",\"homeGoals\":2,\"awayGoals\":1}]", json);
     }
 
-    private UserPredictionViewData liveViewData(Season season, String roundState, PredictionAccessMode accessMode) {
+    private UserPredictionViewData liveViewData(Season season, String roundState, EditMode editMode) {
         return UserPredictionViewData.builder()
                 .rankings(List.of(TeamRank.of("ARS", 1)))
                 .source(RankingSource.USER_PREDICTION)
-                .accessMode(accessMode)
+                .editMode(editMode)
                 .matches(Map.of())
                 .standingsMap(Map.of())
                 .pointsMap(Map.of())

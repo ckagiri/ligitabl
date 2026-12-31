@@ -95,7 +95,7 @@ public class EnqueueSeasonInPlayUseCase {
                     currentRound.getPosition());
             return false;
         }
-        // Same call CreatePredictionUseCase.determineAtRoundNumber makes, so the enqueuer and the
+        // Same call EnsureRegisteredUseCase makes, so the enqueuer and the
         // use case cannot disagree about whether round 1 is still joinable.
         RoundStatus status = roundSupport.resolveJoinEligibilityStatus(currentRound);
         if (status != RoundStatus.OPEN) {

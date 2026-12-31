@@ -54,7 +54,7 @@ class PageInvariantsUiIT extends AbstractUiIT {
         User player = a.player().build();
         PredictionBuilder builder = a.prediction().with(player).with(season);
         SeasonPrediction prediction = (state == State.PRE_SEASON
-                        ? builder.withPreSeasonRegistration()
+                        ? builder.withPreSeasonSetup()
                         : builder.withLastSwapAgo(Duration.ofDays(3)))
                 .build();
         if (state == State.SEASON_OVER || state == State.OFF_SEASON) {
@@ -78,7 +78,7 @@ class PageInvariantsUiIT extends AbstractUiIT {
 
         myTable.assertExactlyOneTable();
         EditorFlags flags = myTable.editor().flags();
-        assertThat(flags.canSwap() && !flags.roundOpen())
+        assertThat(!"NONE".equals(flags.editMode()) && !flags.roundOpen())
                 .as("swaps allowed in a round that isn't open: %s", flags)
                 .isFalse();
         if (state.showsRoundState) {

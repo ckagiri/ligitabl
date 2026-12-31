@@ -21,12 +21,14 @@ import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.domain.league.Team;
 import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.RoundSwap;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
 import com.ligitabl.model.domain.prediction.SwapChange;
 import com.ligitabl.model.repo.EntryRepo;
 import com.ligitabl.model.repo.MatchRepo;
 import com.ligitabl.model.repo.RoundResultRepo;
+import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.StandingsRepo;
 import com.ligitabl.model.repo.TeamRepo;
 import com.ligitabl.model.repo.UserRepo;
@@ -49,6 +51,7 @@ public class GetPublicPredictionUseCase {
     private final UserRepo userRepo;
     private final TeamRepo teamRepo;
     private final EntryRepo entryRepo;
+    private final RoundSubmissionRepo roundSubmissionRepo;
 
     /** Resolved request-scoped state, accumulated step by step so {@link #execute} stays flat. */
     private record Ctx(
@@ -224,19 +227,17 @@ public class GetPublicPredictionUseCase {
 
     private PublicPredictionViewData buildCurrentView(Ctx ctx, SeasonPrediction prediction) {
         Season season = ctx.season();
-        List<TeamRank> predictedRanks;
-        StandingsData standingsData;
+        StandingsData standingsData = prediction.isPreSeasonRegistration()
+                ? StandingsData.fromBaseline(season.getInitialRankings())
+                : fetchStandingsData(season.getId(), ctx.currentRound())
+                        .orElseGet(() -> StandingsData.fromBaseline(season.getInitialRankings()));
 
-        if (prediction.isPreSeasonRegistration()) {
-            predictedRanks = prediction.getInitialRankings();
-            standingsData = StandingsData.fromBaseline(season.getInitialRankings());
-        } else {
-            predictedRanks = prediction.getCurrentRankings();
-            standingsData = fetchStandingsData(season.getId(), ctx.currentRound())
-                    .orElseGet(() -> StandingsData.fromBaseline(season.getInitialRankings()));
-        }
-
-        var sortedRanks = TeamRank.inPositionOrder(predictedRanks);
+        // A setup saved after the round locked is for the next one: show the table this one is scored on.
+        List<TeamRank> rankings = roundSubmissionRepo
+                .findByUserAndSeasonAndRound(prediction.getUserId(), season.getId(), ctx.currentRound())
+                .map(RoundSubmission::getRankings)
+                .orElseGet(prediction::getCurrentRankings);
+        var sortedRanks = TeamRank.inPositionOrder(rankings);
         Map<String, Team> teamsByCode =
                 teamsByCodeFromCodes(sortedRanks.stream().map(r -> r.getCode()).collect(Collectors.toSet()));
 

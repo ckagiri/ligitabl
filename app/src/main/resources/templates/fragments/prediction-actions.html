@@ -3,7 +3,7 @@
 <button
   th:fragment="submit-button(shapeClasses)"
   data-testid="submit-prediction"
-  @click="submitChanges()"
+  @click="submit()"
   :disabled="!canUpdate() || isSaving"
   :class="canUpdate() && !isSaving ? 'bg-indigo-600 hover:bg-indigo-700 cursor-pointer' : 'bg-gray-300 cursor-not-allowed'"
   th:class="${'inline-flex items-center px-6 py-3 border border-transparent text-base font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors ' + shapeClasses}"
@@ -43,27 +43,8 @@
     ></path>
   </svg>
   <span x-show="!isSaving">
-    <span x-show="isInitialPrediction && getSwapCount() === 0"
-      >Submit Prediction to Join</span
-    >
-    <span x-show="isInitialPrediction && getSwapCount() > 0">
-      Submit Prediction to Join (<span x-text="getSwapCount()"></span>)
-    </span>
-    <span x-show="isPreSeasonRegistration && getSwapCount() === 0"
-      >Confirm Prediction</span
-    >
-    <span x-show="isPreSeasonRegistration && getSwapCount() > 0">
-      Update Prediction (<span x-text="getSwapCount()"></span>)
-    </span>
-    <span
-      x-show="!isInitialPrediction && !isPreSeasonRegistration && getSwapCount() === 0"
-      >Update Prediction</span
-    >
-    <span
-      x-show="!isInitialPrediction && !isPreSeasonRegistration && getSwapCount() > 0"
-    >
-      Update Prediction (<span x-text="getSwapCount()"></span>)
-    </span>
+    <span x-text="isSetup ? 'Save My Setup' : 'Update Prediction'"></span>
+    <span x-show="getSwapCount() > 0">(<span x-text="getSwapCount()"></span>)</span>
   </span>
   <span x-show="isSaving">Saving...</span>
 </button>
@@ -77,39 +58,24 @@
   class="px-6 py-4 bg-gray-50 border-t border-gray-200"
 >
   <div class="flex flex-col items-center space-y-3">
-    <!--/* Backend Error Banner */-->
+    <!--/* Why the last save was refused. Not dismissible: it stays until the next save or a reload. */-->
     <div
       x-show="errorMessage"
       class="w-full max-w-md bg-red-50 border border-red-200 rounded-lg px-4 py-3"
     >
-      <div class="flex items-start justify-between gap-2">
-        <div class="flex items-start gap-2">
-          <svg
-            class="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0"
-            fill="currentColor"
-            viewBox="0 0 20 20"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-              clip-rule="evenodd"
-            />
-          </svg>
-          <p data-testid="submit-error" class="text-sm text-red-800" x-text="errorMessage"></p>
-        </div>
-        <button
-          @click="errorMessage = null"
-          class="text-red-400 hover:text-red-600 flex-shrink-0"
-          aria-label="Dismiss"
+      <div class="flex items-start gap-2">
+        <svg
+          class="h-5 w-5 text-red-600 mt-0.5 flex-shrink-0"
+          fill="currentColor"
+          viewBox="0 0 20 20"
         >
-          <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
-            <path
-              fill-rule="evenodd"
-              d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </button>
+          <path
+            fill-rule="evenodd"
+            d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+            clip-rule="evenodd"
+          />
+        </svg>
+        <p data-testid="submit-error" class="text-sm text-red-800" x-text="errorMessage"></p>
       </div>
     </div>
 
@@ -118,13 +84,13 @@
     <!--/* Cooldown notices — why the submit button below is unavailable. Sits after the changes
          summary so the order reads: what you changed, why you can't submit it yet, the button. */-->
     <p
-      x-show="roundAllowsEditing && !canSwap && !isInitialPrediction && isRoundOpen"
+      x-show="roundAllowsEditing && !canSwap && isRoundOpen"
       class="text-xs text-yellow-700 text-center"
     >
       Cooldown active — submit resumes when cooldown ends.
     </p>
     <p
-      x-show="roundAllowsEditing && !canSwap && !isInitialPrediction && !isRoundOpen && !isLastRound"
+      x-show="roundAllowsEditing && !canSwap && !isRoundOpen && !isLastRound"
       class="text-xs text-yellow-700 text-center"
     >
       Round is not open — submit resumes when the next round opens.
@@ -163,6 +129,78 @@
     th:insert="~{fragments/prediction-actions :: submit-button('pointer-events-auto rounded-full shadow-lg')}"
   ></div>
 </template>
+
+<!--/* Asks before the one-time setup is spent: submit() opens it, and only its Save button submits.
+     Teleported for the same reason as floating-submit.
+     Parameters: isPreSeason. What comes after the setup differs. */-->
+<template th:fragment="confirm-setup(isPreSeason)" x-teleport="body">
+  <div
+    x-cloak
+    x-show="confirmingSetup"
+    x-transition.opacity
+    x-effect="if (confirmingSetup) $nextTick(() => $el.querySelector('button').focus())"
+    @keydown.escape.window="confirmingSetup = false"
+    @click="confirmingSetup = false"
+    data-testid="confirm-setup"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="confirm-setup-title"
+    class="fixed inset-0 z-50 flex items-center justify-center px-4 bg-black/40"
+  >
+    <div @click.stop class="bg-white rounded-xl shadow-xl w-full max-w-sm p-5">
+      <h2 id="confirm-setup-title" class="text-base font-semibold text-gray-900">
+        Save your one-time setup?
+      </h2>
+      <p class="mt-2 text-sm text-gray-600">
+        <span x-show="getSwapCount() === 0">You haven't moved any teams.</span>
+        You can only do this once.
+      </p>
+      <p class="mt-2 text-sm text-gray-600">
+        <th:block th:if="${isPreSeason}">
+          After this it's 1 swap every 24 hours until Gameweek 1 opens.
+        </th:block>
+        <th:block th:unless="${isPreSeason}">
+          After this it's 1 swap every 24 hours, and up to 2 when a new gameweek opens.
+        </th:block>
+      </p>
+      <div class="mt-5 flex justify-end gap-3">
+        <button
+          type="button"
+          @click="confirmingSetup = false"
+          class="px-4 py-2 rounded-full border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          Keep Editing
+        </button>
+        <button
+          type="button"
+          @click="confirmSetup()"
+          class="px-4 py-2 rounded-full text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+        >
+          Save Setup
+        </button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!--/* Offered in the setup when the player's own table is older than the one new players get.
+     Parameters: latestStandingsRound */-->
+<div
+  th:fragment="start-from-latest(latestStandingsRound)"
+  x-cloak
+  x-show="!isLatestOrder()"
+  data-testid="start-from-latest"
+  class="px-6 pt-3 text-sm text-gray-600"
+>
+  Your table is from an earlier gameweek.
+  <button
+    type="button"
+    @click="startFromLatest()"
+    class="font-medium text-indigo-600 hover:text-indigo-700 underline"
+  >
+    Start from the GW<span th:text="${latestStandingsRound}">7</span> standings
+  </button>
+</div>
 
 <!--/* Changes Summary Fragment (reused in guest and non-guest views) */-->
 <div
@@ -290,14 +328,7 @@
         </button>
       </div>
       <div class="text-xs text-gray-500">
-        <span x-show="isPreSeasonRegistration || isInitialPrediction"
-          >Limit: 5</span
-        >
-        <span x-show="isOpeningRound">Limit: 2</span>
-        <span
-          x-show="!isPreSeasonRegistration && !isInitialPrediction && !isOpeningRound"
-          >Limit: 1</span
-        >
+        <span x-text="swapLimit === null ? 'No limit' : 'Limit: ' + swapLimit"></span>
       </div>
     </div>
 
@@ -416,14 +447,11 @@
         <div class="flex-1">
           <p class="text-xs font-semibold text-red-800">Too many changes</p>
           <p class="text-xs text-red-700 mt-0.5">
-            <span x-show="isInitialPrediction || isPreSeasonRegistration"
-              >Max 5 swaps allowed. Undo last or reset to continue.</span
+            <span x-show="swapLimit > 1"
+              >Max <span x-text="swapLimit"></span> swaps allowed. Undo last or
+              reset to continue.</span
             >
-            <span x-show="isOpeningRound"
-              >Max 2 swaps allowed. Undo last or reset to continue.</span
-            >
-            <span
-              x-show="!isInitialPrediction && !isPreSeasonRegistration && !isOpeningRound"
+            <span x-show="swapLimit === 1"
               >Only 1 swap allowed per 24h. Undo last or reset to
               continue.</span
             >

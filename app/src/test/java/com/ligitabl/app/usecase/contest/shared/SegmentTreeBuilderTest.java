@@ -373,7 +373,7 @@ class SegmentTreeBuilderTest {
     }
 
     private void stubRank(int rank) {
-        LeaderboardEntry entry = new LeaderboardEntry(rank, "pub", "User", 0, 0, 0, 0, 0, null, 0, true, false);
+        LeaderboardEntry entry = new LeaderboardEntry(rank, "pub", "User", 0, 0, 0, 0, 0, null, null, 0, true, false);
         LeaderboardResponse response = new LeaderboardResponse(List.of(), entry, false, 0, 0, false, false, null);
         when(leaderboardRepo.computeLeaderboard(
                         any(), any(), anyInt(), anyInt(), any(), anyInt(), anyInt(), anyBoolean()))
@@ -381,7 +381,7 @@ class SegmentTreeBuilderTest {
     }
 
     private void stubUnscoredEntry(int rank) {
-        LeaderboardEntry entry = new LeaderboardEntry(rank, "pub", "User", 0, 0, 0, 0, 0, null, 0, false, false);
+        LeaderboardEntry entry = new LeaderboardEntry(rank, "pub", "User", 0, 0, 0, 0, 0, null, null, 0, false, false);
         LeaderboardResponse response = new LeaderboardResponse(List.of(), entry, false, 0, 0, false, false, null);
         when(leaderboardRepo.computeLeaderboard(
                         any(), any(), anyInt(), anyInt(), any(), anyInt(), anyInt(), anyBoolean()))

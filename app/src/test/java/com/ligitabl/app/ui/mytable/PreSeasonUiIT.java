@@ -39,34 +39,32 @@ class PreSeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("not registered: the baseline table is ready to submit")
-    void readyToRegister() {
-        a.season().preSeason(Duration.ofDays(12)).build();
+    @DisplayName("signing in registers them, with the baseline table ready to set up")
+    void signingInRegisters() {
+        Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
-        myTable.banners().assertShowing(PRE_SEASON_CTA);
+        assertThat(the.entryFor(player, season).getJoinedAtRound()).isZero();
+        myTable.banners().assertShowing(REGISTERED);
+        myTable.banners().assertText(REGISTERED, "Make as many swaps as you like");
         myTable.roundState().assertHidden();
         myTable.editor()
-                .assertFlags(EditorFlags.builder()
-                        .accessMode("CAN_CREATE_ENTRY")
-                        .roundOpen(true)
-                        .canSwap(true)
-                        .canInteract(true)
-                        .initialPrediction(true));
-        myTable.actions().assertSubmitEnabled("Submit Prediction to Join");
+                .assertFlags(
+                        EditorFlags.builder().editMode("SETUP").roundOpen(true).canInteract(true));
+        myTable.actions().assertSubmitEnabled("Save My Setup");
     }
 
     @Test
-    @DisplayName("registering with swaps saves the table under round 0")
-    void registerWithSwaps() {
+    @DisplayName("saving the setup keeps the table under round 0")
+    void saveTheSetup() {
         Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.table().swap(MCI, ARS).swap(CHE, NEW);
-        myTable.actions().submitAndAwaitReload();
+        myTable.actions().saveSetupAndAwaitReload();
 
         myTable.banners().assertShowing(REGISTERED);
         myTable.table().assertOrder(ARS, MCI, LIV, NEW, TOT, CHE, AVL, EVE);
@@ -76,23 +74,59 @@ class PreSeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("registered: the table is fixed until predictions open")
-    void registered() {
+    @DisplayName("setup saved a day ago: one swap, kept under round 0, and the next a day later")
+    void oneSwapADay() {
         Season season = a.season().preSeason(Duration.ofDays(12)).build();
         User player = a.player().build();
-        a.prediction().with(player).with(season).withPreSeasonRegistration().build();
+        a.prediction()
+                .with(player)
+                .with(season)
+                .withPreSeasonSetup()
+                .withLastSwapAgo(Duration.ofHours(25))
+                .build();
 
         MyTablePage myTable = app.loginAs(player).myTable().open();
 
         myTable.banners().assertShowing(REGISTERED);
+        myTable.banners().assertText(REGISTERED, "1 swap a day until Gameweek 1 opens");
         myTable.banners().assertText(REGISTERED, "12 days to go");
         myTable.editor()
                 .assertFlags(EditorFlags.builder()
-                        .accessMode("EDITABLE")
+                        .editMode("PRE_SEASON_SWAP")
                         .roundOpen(true)
-                        .preSeasonRegistration(true));
-        myTable.actions().assertAbsent();
-        myTable.table().assertIgnoresSwap(ARS, LIV);
+                        .canInteract(true));
+        myTable.table().moveDown(MCI, 2);
+        myTable.changes().assertOverLimit(1, "Only 1 swap allowed per 24h");
+        myTable.actions().assertSubmitDisabled("Update Prediction (2)");
+
+        myTable.table().moveDown(LIV, 1);
+        myTable.actions().submitAndAwaitReload();
+
+        myTable.banners().assertText(REGISTERED, "Next swap in 24h");
+        myTable.editor()
+                .assertFlags(
+                        EditorFlags.builder().editMode("NONE").roundOpen(true).canInteract(true));
+        assertThat(the.predictionFor(player, season).isPreSeasonRegistration()).isTrue();
+        assertThat(the.predictionFor(player, season).getSwaps()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("on cooldown: a swap can be tried but not submitted")
+    void onCooldown() {
+        Season season = a.season().preSeason(Duration.ofDays(12)).build();
+        User player = a.player().build();
+        a.prediction()
+                .with(player)
+                .with(season)
+                .withPreSeasonSetup()
+                .withLastSwapAgo(Duration.ofHours(1))
+                .build();
+
+        MyTablePage myTable = app.loginAs(player).myTable().open();
+
+        myTable.banners().assertText(REGISTERED, "Next swap in 23h");
+        myTable.table().swap(ARS, LIV);
+        myTable.actions().assertSubmitDisabled("Update Prediction (1)");
     }
 
     @Test
@@ -100,7 +134,7 @@ class PreSeasonUiIT extends AbstractUiIT {
     void startingSoon() {
         Season season = a.season().preSeason(Duration.ofHours(12)).build();
         User player = a.player().build();
-        a.prediction().with(player).with(season).withPreSeasonRegistration().build();
+        a.prediction().with(player).with(season).withPreSeasonSetup().build();
 
         GuestTablePage guestTable = app.guestTable().open();
         guestTable.banners().assertText(PRE_SEASON_CTA, "Competition is about to start");

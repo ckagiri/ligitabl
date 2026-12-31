@@ -121,10 +121,10 @@ class RoundOpeningSwapUseCaseTest {
     }
 
     @Test
-    void shouldUpdateAtRoundNumber_toRoundPosition() {
+    void shouldUpdateRankingsRound_toRoundPosition() {
         // stale, distinct from the round being opened
         prediction =
-                prediction.toBuilder().atRoundNumber(round.getPosition() - 1).build();
+                prediction.toBuilder().rankingsRound(round.getPosition() - 1).build();
         var command = new RoundOpeningSwapCommand(List.of(new SwapCommand("ARS", "LIV")));
 
         stubHappyPath();
@@ -133,7 +133,7 @@ class RoundOpeningSwapUseCaseTest {
         var result = useCase.execute(userId, command);
 
         assertTrue(result.isRight());
-        verify(predictionRepo).save(argThat(p -> p.getAtRoundNumber() == round.getPosition()));
+        verify(predictionRepo).save(argThat(p -> p.getRankingsRound() == round.getPosition()));
     }
 
     @Test
@@ -478,7 +478,7 @@ class RoundOpeningSwapUseCaseTest {
                 .openingCommittedRound(0) // opening not yet used this season
                 // Entered in an *earlier* round. The opening window is for a table carried into a
                 // round, never the round the user arrived in.
-                .atRoundNumber(round != null ? round.getPosition() - 1 : 4)
+                .rankingsRound(round != null ? round.getPosition() - 1 : 4)
                 .build();
     }
 }

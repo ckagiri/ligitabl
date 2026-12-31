@@ -4,6 +4,9 @@ import static com.ligitabl.model.db.tables.TRoundResult.T_ROUND_RESULT;
 import static com.ligitabl.model.db.tables.TRoundSubmission.T_ROUND_SUBMISSION;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -44,6 +47,7 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
                 .set(T_ROUND_RESULT.C_SCORE, result.getTotalScore())
                 .set(T_ROUND_RESULT.C_ZEROES_COUNT, result.getZeroesCount())
                 .set(T_ROUND_RESULT.C_SWAP_COUNT, result.getSwapCount())
+                .set(T_ROUND_RESULT.C_LAST_SWAP_AT, toOffsetDateTime(result.getLastSwapAt()))
                 .set(T_ROUND_RESULT.C_USER_VIEWED, result.isUserViewed())
                 .onConflict(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID)
                 .doUpdate()
@@ -51,6 +55,7 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
                 .set(T_ROUND_RESULT.C_SCORE, result.getTotalScore())
                 .set(T_ROUND_RESULT.C_ZEROES_COUNT, result.getZeroesCount())
                 .set(T_ROUND_RESULT.C_SWAP_COUNT, result.getSwapCount())
+                .set(T_ROUND_RESULT.C_LAST_SWAP_AT, toOffsetDateTime(result.getLastSwapAt()))
                 .set(T_ROUND_RESULT.C_USER_VIEWED, result.isUserViewed())
                 .execute();
 
@@ -157,6 +162,14 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
         }
     }
 
+    private static Instant toInstant(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
+    }
+
+    private static OffsetDateTime toOffsetDateTime(Instant value) {
+        return value == null ? null : OffsetDateTime.ofInstant(value, ZoneOffset.UTC);
+    }
+
     private static class RoundResultRecordMapper implements RecordMapper<RoundResultRecord, RoundResult> {
         @Override
         public RoundResult map(RoundResultRecord record) {
@@ -171,6 +184,7 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
                     .totalScore(record.getScore())
                     .zeroesCount(record.getZeroesCount())
                     .swapCount(record.getSwapCount())
+                    .lastSwapAt(toInstant(record.getLastSwapAt()))
                     .userViewed(Boolean.TRUE.equals(record.getUserViewed()))
                     .build();
         }

@@ -2,6 +2,7 @@ package com.ligitabl.model.infra;
 
 import static com.ligitabl.model.db.tables.TContest.T_CONTEST;
 import static com.ligitabl.model.db.tables.TEntry.T_ENTRY;
+import static com.ligitabl.model.db.tables.TRoundResult.T_ROUND_RESULT;
 import static com.ligitabl.model.db.tables.TRoundSubmission.T_ROUND_SUBMISSION;
 import static org.jooq.impl.DSL.greatest;
 
@@ -147,6 +148,8 @@ public class EntryPersistenceAdapter implements EntryRepo {
     public boolean hasAnyScore(UUID userId, UUID contestId) {
         return dsl.fetchExists(dsl.selectOne()
                 .from(T_ROUND_SUBMISSION)
+                .join(T_ROUND_RESULT)
+                .on(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID.eq(T_ROUND_SUBMISSION.PK_ID))
                 .join(T_ENTRY)
                 .on(T_ENTRY.FK_USER_ID.eq(T_ROUND_SUBMISSION.FK_USER_ID))
                 .join(T_CONTEST)

@@ -215,7 +215,7 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
         return id;
     }
 
-    private void insertPrediction(UUID userId, UUID seasonId, int atRoundNumber) {
+    private void insertPrediction(UUID userId, UUID seasonId, int rankingsRound) {
         jdbc.update(
                 "INSERT INTO t_season_prediction (pk_id, fk_user_id, fk_season_id, c_current_rankings, c_swaps,"
                         + " c_at_round_number) VALUES (?,?,?,?::jsonb,?::jsonb,?)",
@@ -224,6 +224,6 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
                 seasonId,
                 "[{\"code\":\"MCI\",\"position\":1},{\"code\":\"ARS\",\"position\":2}]",
                 "[]",
-                atRoundNumber);
+                rankingsRound);
     }
 }

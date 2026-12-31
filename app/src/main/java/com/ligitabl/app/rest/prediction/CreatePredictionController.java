@@ -44,14 +44,14 @@ public class CreatePredictionController {
                 "User joined successfully: prediction={}, entry={}, atRound={}",
                 result.predictionId(),
                 result.entryId(),
-                result.atRoundNumber());
+                result.rankingsRound());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of(
                         "success", true,
                         "prediction_id", result.predictionId(),
                         "entry_id", result.entryId(),
-                        "at_round_number", result.atRoundNumber(),
+                        "at_round_number", result.rankingsRound(),
                         "message", result.message()));
     }
 
@@ -72,22 +72,16 @@ public class CreatePredictionController {
                             "error", "SEASON_IN_SETUP_MODE",
                             "message", "Season is being reconfigured. Please try again shortly."));
 
+            case CreatePredictionError.SeasonNotOpen __ -> ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of(
+                            "error", "SEASON_NOT_OPEN",
+                            "message", "Predictions aren't open yet"));
+
             case CreatePredictionError.AlreadyJoined e -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of(
                             "error", "ALREADY_JOINED",
-                            "message", "You have already joined this season",
+                            "message", "The one-time setup is already used",
                             "prediction_id", e.existingPredictionId()));
-
-            case CreatePredictionError.TooManySwaps e -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .body(Map.of(
-                            "error",
-                            "TOO_MANY_SWAPS",
-                            "message",
-                            "Too many swaps provided",
-                            "provided",
-                            e.provided(),
-                            "max",
-                            e.max()));
 
             case CreatePredictionError.MissingTeamCode __ -> ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of(
@@ -126,13 +120,6 @@ public class CreatePredictionController {
                     .body(Map.of(
                             "error", "MAIN_CONTEST_NOT_FOUND",
                             "message", "Main contest not found for the active season"));
-
-            case CreatePredictionError.CorruptPreSeasonRegistration e -> ResponseEntity.status(
-                            HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of(
-                            "error", "CORRUPT_PRE_SEASON_REGISTRATION",
-                            "message", "Pre-season registration is in an invalid state",
-                            "prediction_id", e.predictionId()));
         };
     }
 }
