@@ -2,14 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
   <body>
     <!--/*
-      The time a leaderboard breaks ties on; `at` is an Instant, or null for a dash. The exact time
-      always decides the order, whichever of these shows it.
+      The time the final table breaks ties on; `at` is an Instant, or null for a dash. Date and time
+      both show, because players often settle on the same day.
 
       #temporals can't format an Instant without a zone. systemDefault() is the server's zone, not
       the reader's.
     */-->
-
-    <!--/* Final table: date and time, because the time often separates players who settled on the same day. */-->
     <th:block
       th:fragment="stackedTime(at)"
       th:with="local=${at != null ? at.atZone(T(java.time.ZoneId).systemDefault()) : null}"
@@ -28,22 +26,6 @@
           >14:32</span
         >
       </span>
-    </th:block>
-
-    <!--/* Main game: the date only. asOfRound is the gameweek it was recorded at, for the tooltip; null to leave that out. */-->
-    <th:block
-      th:fragment="dateOnly(at, asOfRound)"
-      th:with="local=${at != null ? at.atZone(T(java.time.ZoneId).systemDefault()) : null}"
-    >
-      <span th:if="${local == null}" class="text-gray-400">—</span>
-      <span
-        th:if="${local != null}"
-        data-testid="last-swap"
-        class="tabular-nums"
-        th:title="${#temporals.format(local, 'd MMM yyyy') + (asOfRound != null ? ', as of GW' + asOfRound : '')}"
-        th:text="${#temporals.format(local, 'd MMM')}"
-        >12 Aug</span
-      >
     </th:block>
   </body>
 </html>

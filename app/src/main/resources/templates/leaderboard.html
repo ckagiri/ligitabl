@@ -267,10 +267,10 @@
                     </th>
                     <th
                       scope="col"
-                      title="When this player last swapped or saved their setup. Level on points, zeroes and best gameweek, the later one ranks higher"
-                      class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-24"
+                      title="Swaps made in this period. Level on points, zeroes and best gameweek, more swaps rank higher"
+                      class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-20"
                     >
-                      Last swap
+                      Swaps
                     </th>
                     <th
                       scope="col"
@@ -388,9 +388,15 @@
                     <td
                       class="px-3 py-4 whitespace-nowrap text-right text-sm text-gray-500"
                     >
-                      <th:block
-                        th:replace="~{fragments/stacked-time :: dateOnly(${entry.lastSwapAt}, ${effectiveToRound})}"
-                      ></th:block>
+                      <span
+                        th:if="${entry.scored}"
+                        data-testid="player-swaps"
+                        th:text="${entry.totalSwaps}"
+                        >23</span
+                      >
+                      <span th:if="${!entry.scored}" class="text-gray-400"
+                        >—</span
+                      >
                     </td>
                     <td class="px-3 py-4 whitespace-nowrap text-center text-sm">
                       <th:block th:if="${entry.scored}">
@@ -497,12 +503,12 @@
                           </div>
                           <div class="flex items-center">
                             <span class="text-xs text-gray-600 mr-1"
-                              >Last swap:</span
-                            ><span class="text-sm text-gray-700"
-                              ><th:block
-                                th:replace="~{fragments/stacked-time :: dateOnly(${userPosition.lastSwapAt}, ${effectiveToRound})}"
-                              ></th:block
-                            ></span>
+                              >Swaps:</span
+                            ><span
+                              class="text-sm text-gray-700"
+                              th:text="${userPosition.totalSwaps}"
+                              >15</span
+                            >
                           </div>
                           <div class="flex items-center">
                             <span

@@ -3,9 +3,6 @@ package com.ligitabl.app.ui.leaderboard;
 import static com.ligitabl.app.ui.pages.components.LeaderboardTable.row;
 
 import java.time.Duration;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,23 +16,29 @@ import com.ligitabl.model.domain.prediction.SeasonPrediction;
 @DisplayName("Leaderboard: tied players")
 class TiedPlayersUiIT extends AbstractUiIT {
 
-    /** The page shows the date only, in the server's zone. */
-    private static final DateTimeFormatter SHOWN =
-            DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).withZone(ZoneId.systemDefault());
-
     @Test
-    @DisplayName("the later last swap ranks higher, and the table shows both dates")
-    void laterLastSwapRanksHigher() {
+    @DisplayName("more swaps rank higher, however early the last one, and the table shows both counts")
+    void moreSwapsRankHigher() {
         Season season = a.season().withCurrentRound(17).build();
-        SeasonPrediction ada = swappedAgo("Ada", season, Duration.ofHours(30));
-        SeasonPrediction ben = swappedAgo("Ben", season, Duration.ofDays(3));
-        a.roundResult().with(ada).withRound(16).setTotalScore(20).build();
-        a.roundResult().with(ben).withRound(16).setTotalScore(20).build();
+        SeasonPrediction ada = swappedAgo("Ada", season, Duration.ofDays(3));
+        SeasonPrediction ben = swappedAgo("Ben", season, Duration.ofHours(30));
+        a.roundResult()
+                .with(ada)
+                .withRound(16)
+                .setTotalScore(20)
+                .setSwapCount(3)
+                .build();
+        a.roundResult()
+                .with(ben)
+                .withRound(16)
+                .setTotalScore(20)
+                .setSwapCount(2)
+                .build();
 
         LeaderboardPage leaderboard = app.leaderboard().open();
 
         leaderboard.table().assertRows(row("Ada", 20), row("Ben", 20));
-        leaderboard.table().assertLastSwaps(SHOWN.format(ada.getLastSwapAt()), SHOWN.format(ben.getLastSwapAt()));
+        leaderboard.table().assertSwaps("3", "2");
     }
 
     private SeasonPrediction swappedAgo(String name, Season season, Duration ago) {

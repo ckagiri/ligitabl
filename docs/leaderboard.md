@@ -54,7 +54,7 @@ All scoring columns are derived from `t_round_result` joined through `t_round_su
 - `round_score`: sum of scores in the final round of the span
 - `max_score`: max `c_score` in the span
 - `total_zeroes`: sum of `c_zeroes_count` in the span
-- `total_swaps`: sum of `c_swap_count` in the span. Reported by the REST endpoint, never ranked on
+- `total_swaps`: sum of `c_swap_count` in the span: the "Swaps" column. The one-time setup isn't in it
 - `last_swap_at`: latest `c_last_swap_at` in the span. Null for users who had never swapped, or have no scored round
 - `predicted_at`: when the prediction was created. It never changes, so it is read directly
 
@@ -77,18 +77,18 @@ Positions are determined by a `row_number()` window function ordered by:
 1. `total_score` descending — overall points accumulated
 2. `total_zeroes` descending — perfect round predictions (nailed entire rounds)
 3. `max_score` descending — highest single-round peak
-4. `last_swap_at` descending, nulls last — the player who swapped most recently, to encourage swapping. Users who have never swapped come after those who have
-5. `predicted_at` descending, nulls last — between users who have never swapped, the latest to join
-6. `public_id` ascending — deterministic ordering
+4. `total_swaps` descending — the most swaps in the span, to encourage swapping
+5. `last_swap_at` descending, nulls last — the latest swap or saved setup. Users who have made neither come after those who have
+6. `predicted_at` descending, nulls last — between users who have never swapped, the latest to join
+7. `public_id` ascending — deterministic ordering
 
 Users with a scored round come before those without. `position()` holds this ordering for page results, user lookups and previous positions.
 
 ### Last swap
 
-`t_round_result.c_last_swap_at` is copied from `SeasonPrediction.latestSwapAt(round)` when a round is first finalized. A setup saved while the round was locked belongs to the next round, so it isn't counted.
+`t_round_result.c_last_swap_at` is copied from `SeasonPrediction.latestSwapAt(round)` when a round is first finalized. A setup saved while the round was locked belongs to the next round, so it isn't counted. The pages don't show it: many players have never swapped, and "Swaps" says more. The REST leaderboard returns it.
 
-- It is a copy so that a later swap can't reorder a past round or phase. The "Last swap" column therefore lags a new swap until the next round is finalized.
-- The page shows only its date. The exact time still breaks ties, and the REST leaderboard returns it.
+- It is a copy so that a later swap can't reorder a past round or phase.
 - Any save of the one-time setup sets it, even with no teams moved.
 - Recomputing a round keeps the original value, because the user may have swapped since.
 - `latestSwapAt()` also reads the swap history, because older pre-season registrations recorded their swaps there and left `lastSwapAt` null.

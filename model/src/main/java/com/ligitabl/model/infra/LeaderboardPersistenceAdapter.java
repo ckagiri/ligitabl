@@ -453,6 +453,9 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
         Field<Integer> totalZeroes = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_ZEROES_COUNT), 0)
                 .cast(Integer.class)
                 .as("total_zeroes");
+        Field<Integer> totalSwaps = DSL.coalesce(DSL.sum(T_ROUND_RESULT.C_SWAP_COUNT), 0)
+                .cast(Integer.class)
+                .as("total_swaps");
         Field<OffsetDateTime> lastSwapAt =
                 DSL.max(T_ROUND_RESULT.C_LAST_SWAP_AT).as("last_swap_at");
         Field<OffsetDateTime> predictedAt =
@@ -472,6 +475,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                                 totalScore,
                                 maxScore,
                                 totalZeroes,
+                                totalSwaps,
                                 lastSwapAt,
                                 predictedAt,
                                 isScored)
@@ -516,6 +520,7 @@ public class LeaderboardPersistenceAdapter implements LeaderboardRepo {
                         userStats.field("total_score", Integer.class).desc(),
                         userStats.field("total_zeroes", Integer.class).desc(),
                         userStats.field("max_score", Integer.class).desc(),
+                        userStats.field("total_swaps", Integer.class).desc(),
                         userStats
                                 .field("last_swap_at", OffsetDateTime.class)
                                 .desc()

@@ -33,6 +33,7 @@ public class RoundResultBuilder {
     private SeasonPrediction prediction;
     private int round;
     private Integer totalScore;
+    private int swapCount;
 
     public RoundResultBuilder with(SeasonPrediction owner) {
         return setPrediction(owner);
@@ -57,6 +58,7 @@ public class RoundResultBuilder {
         return resultRepo.save(RoundResult.builder()
                 .roundSubmissionId(submission.getId())
                 .rankings(ranks)
+                .swapCount(swapCount)
                 .lastSwapAt(prediction.latestSwapAt(round))
                 .totalScore(totalScore != null ? totalScore : Teams.maxHitPoints() - hits)
                 .zeroesCount(

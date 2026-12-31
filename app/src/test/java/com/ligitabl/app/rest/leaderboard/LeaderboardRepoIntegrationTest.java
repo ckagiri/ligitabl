@@ -267,23 +267,49 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     }
 
     @Test
-    @DisplayName("level on points and zeroes, the best single gameweek ranks higher, however early the last swap")
+    @DisplayName("level on points and zeroes, the best single gameweek ranks higher, however few the swaps")
     void breaksTiesByBestGameweek() {
-        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, LATE);
-        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, LATE);
-        createResult(bobId, bobPredictionId, 1, 10, 1, 4, EARLY);
-        createResult(bobId, bobPredictionId, 2, 90, 9, 4, EARLY);
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 4, LATE);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 4, LATE);
+        createResult(bobId, bobPredictionId, 1, 10, 1, 0, EARLY);
+        createResult(bobId, bobPredictionId, 2, 90, 9, 0, EARLY);
 
         assertThat(rankedNames(1, 2)).startsWith("Bob", "Alice");
     }
 
     @Test
-    @DisplayName("level on all of those, the latest swap ranks higher, however many swaps came before it")
+    @DisplayName("level on all of those, more swaps rank higher, however early the last one")
+    void breaksTiesByMostSwaps() {
+        updateUserPublicId(aliceId, "alice");
+        updateUserPublicId(bobId, "bob");
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 2, LATE);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 3, EARLY);
+
+        var results = computeEntries(1, 1);
+
+        assertThat(results).extracting(LeaderboardEntry::displayName).startsWith("Bob", "Alice");
+        assertThat(results).extracting(LeaderboardEntry::totalSwaps).startsWith(3, 2);
+    }
+
+    @Test
+    @DisplayName("only swaps made in the phase count")
+    void swapsCoverOnlyThePhase() {
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 1, EARLY);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 4, EARLY);
+        createResult(bobId, bobPredictionId, 1, 50, 5, 2, EARLY);
+        createResult(bobId, bobPredictionId, 2, 50, 5, 0, EARLY);
+
+        assertThat(rankedNames(1, 1)).startsWith("Bob", "Alice");
+        assertThat(rankedNames(1, 2)).startsWith("Alice", "Bob");
+    }
+
+    @Test
+    @DisplayName("level on swaps too, the latest swap ranks higher")
     void breaksTiesByLatestSwap() {
         updateUserPublicId(aliceId, "alice");
         updateUserPublicId(bobId, "bob");
         createResult(aliceId, alicePredictionId, 1, 100, 10, 0, EARLY);
-        createResult(bobId, bobPredictionId, 1, 100, 10, 7, LATE);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 0, LATE);
 
         var results = computeEntries(1, 1);
 
@@ -296,7 +322,7 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     @DisplayName("the time used is the latest one up to the end of the phase, so a later round can't reorder it")
     void lastSwapCoversOnlyThePhase() {
         createResult(aliceId, alicePredictionId, 1, 50, 5, 0, EARLY);
-        createResult(aliceId, alicePredictionId, 2, 50, 5, 1, LATE);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, LATE);
         createResult(bobId, bobPredictionId, 1, 50, 5, 0, EARLY.plusSeconds(1));
         createResult(bobId, bobPredictionId, 2, 50, 5, 0, EARLY.plusSeconds(1));
 
@@ -305,8 +331,9 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     }
 
     @Test
-    @DisplayName("a player who has never swapped loses the tie to one who has, however late they joined")
-    void neverSwappedRanksBelowSwapped() {
+    @DisplayName(
+            "level on no swaps, a player who only saved their setup beats one who did nothing, however late that one joined")
+    void savedSetupBeatsNothing() {
         updateUserPublicId(aliceId, "alice");
         updateUserPublicId(bobId, "bob");
         setPredictedAt(alicePredictionId, LATE);
@@ -335,10 +362,10 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
     void ownRowAndMovementAgreeWithThePage() {
         updateUserPublicId(aliceId, "alice");
         updateUserPublicId(bobId, "bob");
-        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, EARLY);
-        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, EARLY);
-        createResult(bobId, bobPredictionId, 1, 50, 5, 3, LATE);
-        createResult(bobId, bobPredictionId, 2, 50, 5, 0, LATE);
+        createResult(aliceId, alicePredictionId, 1, 50, 5, 0, LATE);
+        createResult(aliceId, alicePredictionId, 2, 50, 5, 0, LATE);
+        createResult(bobId, bobPredictionId, 1, 50, 5, 3, EARLY);
+        createResult(bobId, bobPredictionId, 2, 50, 5, 0, EARLY);
 
         var response = leaderboardRepo.computeLeaderboard(contestId, seasonId, 1, 2, aliceId, 0, 1, true);
 
@@ -346,7 +373,8 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
         assertThat(response.entries().get(0).movement()).isZero();
         assertThat(response.userEntry().position()).isEqualTo(2);
         assertThat(response.userEntry().movement()).isZero();
-        assertThat(response.userEntry().lastSwapAt()).isEqualTo(EARLY);
+        assertThat(response.userEntry().totalSwaps()).isZero();
+        assertThat(response.userEntry().lastSwapAt()).isEqualTo(LATE);
     }
 
     @Test
@@ -359,8 +387,8 @@ class LeaderboardRepoIntegrationTest extends AbstractPostgresIT {
         setPredictedAt(bobPredictionId, EARLY);
         setPredictedAt(charliePredictionId, EARLY);
         createResult(charlieId, charliePredictionId, 1, 100, 10, 0, EARLY);
-        createResult(bobId, bobPredictionId, 1, 100, 10, 5, EARLY);
-        createResult(aliceId, alicePredictionId, 1, 100, 10, 9, EARLY);
+        createResult(bobId, bobPredictionId, 1, 100, 10, 0, EARLY);
+        createResult(aliceId, alicePredictionId, 1, 100, 10, 0, EARLY);
 
         assertThat(rankedNames(1, 1)).containsExactly("Alice", "Bob", "Charlie");
     }
