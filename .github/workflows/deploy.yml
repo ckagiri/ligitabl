@@ -3,7 +3,6 @@ name: Build, Test & Deploy
 on:
   push:
     branches:
-      - release
       - main
     # A push that changes only Markdown has nothing to deploy. PRs still run, for the required checks.
     paths-ignore:
@@ -199,38 +198,43 @@ jobs:
           retention-days: 7
 
   # ============================================================
-  # 2. Debounce — batches merges that land close together into one
-  #    deploy. A newer push to the same branch cancels a run still
-  #    waiting here, so only the latest commit is built and deployed
-  #    (it contains the earlier ones). A run that has already passed
-  #    this point is not cancelled; `deploy` below queues behind it.
-  #    Wait is the DEPLOY_DEBOUNCE_MINUTES repo variable (default 10,
-  #    0 deploys immediately). Cancelled runs show as "cancelled".
+  # 2. Gate — decides whether this commit is deployed.
+  #    A push to main isn't while the release hold is on. A run
+  #    started by hand on main always is. See scripts/release-hold.sh.
   # ============================================================
-  debounce:
-    name: Wait for further merges
+  gate:
+    name: Check the release hold
     runs-on: ubuntu-latest
     needs: test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release')
-    concurrency:
-      group: deploy-debounce-${{ github.ref }}
-      cancel-in-progress: true
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      deploy: ${{ steps.hold.outputs.deploy }}
 
     steps:
-      - name: Wait
-        run: sleep $(( ${{ vars.DEPLOY_DEBOUNCE_MINUTES || 10 }} * 60 ))
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the hold
+        id: hold
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-hold.sh gate
 
   # ============================================================
   # 3. Build & Push Docker image
-  #    Runs on push to main (permanent) or release (temporary — for
-  #    testing the pipeline without merging to main; remove release
-  #    from this condition once the workflow is validated).
+  #    Runs when the gate lets this commit through.
   # ============================================================
   build-and-push:
     name: Build & Push Docker Image
     runs-on: ubuntu-latest
-    needs: debounce
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release')
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
 
     steps:
       - name: Checkout code
@@ -264,14 +268,19 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ============================================================
-  # 4. Deploy — runs on push to main or release (see note above)
+  # 4. Deploy — runs when the gate lets this commit through
   #    Never cancelled mid-way; a second deploy waits for the first.
   # ============================================================
   deploy:
     name: Deploy to Production
-    needs: build-and-push
+    needs: [gate, build-and-push]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release')
+    if: needs.gate.outputs.deploy == 'true'
+    # GitHub records each deploy to this environment, which is how the release hold knows what is live.
+    environment: production
+    permissions:
+      contents: read
+      deployments: read
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -279,6 +288,14 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Must fail rather than skip: a job that passes is recorded as the live commit.
+      - name: Stop if a newer commit is already live
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-hold.sh check-order "$GITHUB_SHA"
 
       - name: Create production env file
         run: |

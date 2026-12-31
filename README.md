@@ -184,15 +184,16 @@ make env-check            # Validate environment files exist
 
 ## CI/CD
 
-The pipeline is defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and runs three sequential jobs. A push that changes only Markdown files doesn't start it.
+The pipeline is defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and runs its jobs in sequence. A push that changes only Markdown files doesn't start it.
 
 ### Jobs
 
 | Job | Trigger | What it does |
 | --- | ------- | ------------ |
 | **Run Tests** | Every push & PR to `main` | Spins up a Postgres service container, runs Liquibase migrations, generates jOOQ sources via `-Pwith-jooq`, runs the full Maven test suite |
-| **Build & Push** | Push to `main` or `release` (after tests pass) | Builds the Docker image with Buildx (layer cache via GHA) and pushes two tags to Docker Hub: `app-latest` and `app-<sha>` |
-| **Deploy** | Push to `main` or `release` (after image is pushed) | SSH/SCP into the Digital Ocean droplet, writes `.env.prod` from GitHub secrets, pulls the new image, does a zero-downtime `docker compose` swap, and warns if the DB has no seed data |
+| **Release hold** | Push to `main` (after tests pass) | Stops here while the [release hold](docs/production-deployment.md#the-release-hold) is on |
+| **Build & Push** | Push to `main` (when not on hold) | Builds the Docker image with Buildx (layer cache via GHA) and pushes two tags to Docker Hub: `app-latest` and `app-<sha>` |
+| **Deploy** | Push to `main` (after image is pushed) | SSH/SCP into the Digital Ocean droplet, writes `.env.prod` from GitHub secrets, pulls the new image, does a zero-downtime `docker compose` swap, and warns if the DB has no seed data |
 
 ### Secrets required
 
