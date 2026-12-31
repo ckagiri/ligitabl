@@ -144,7 +144,7 @@ and movement, but they stayed empty until [Task 29](#task-29-gameplay-and-leader
 
 Each pick is counted by its hit, the number of places it was off: 0 is perfect, 1–2 a close call, 3–5 a
 near miss, and 6 or more a big miss. The last two bands have changed since. The current ones are in
-[Changes without a task](tasks-86-91.md#changes-without-a-task).
+[Changes without a task](tasks-86-93.md#changes-without-a-task).
 
 The banner sits outside the `#prediction-page` element that HTMX swaps, so changing round didn't remove
 it. The round controls were made to dismiss it, which [Task 29](#task-29-gameplay-and-leaderboard-fixes)
@@ -190,7 +190,7 @@ blocking match.
 - On obstruction, `SyncFrequencyCalculator` asks for an immediate next run, so that the scheduler reacts
   quickly. The scheduler alerts the admins and then waits two hours instead, which avoids a tight loop.
   When all matches are complete the calculator also asks for an immediate run, which later caused the
-  outage in [Task 89](tasks-86-91.md#task-89-match-sync-stopped-and-nothing-noticed).
+  outage in [Task 89](tasks-86-93.md#task-89-match-sync-stopped-and-nothing-noticed).
 
 Finalization could also advance the round when given `autoAdvance`, until
 [Task 42](#task-42-round-advancement-that-survives-a-restart) removed the flag.
