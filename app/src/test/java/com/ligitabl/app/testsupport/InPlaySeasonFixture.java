@@ -9,9 +9,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * The minimum database scaffold for an in-play season: competition, season, main contest and an
  * open round 1, shared so the outbox ITs test the same world.
- *
- * <p>{@code preSeasonOpensAt} is in the past on purpose: {@code findUnjoinedUserIdsActiveSince}
- * measures from it, so without it the fixture selects nobody.
  */
 public final class InPlaySeasonFixture {
 
@@ -36,7 +33,7 @@ public final class InPlaySeasonFixture {
         return fixture;
     }
 
-    /** A verified, mailable user last seen now — inside the auto-join eligibility window. */
+    /** A verified, mailable user with no table. */
     public UUID insertUser(String email) {
         UUID id = UUID.randomUUID();
         jdbc.update(
@@ -50,6 +47,22 @@ public final class InPlaySeasonFixture {
                 true,
                 false);
         jdbc.update("INSERT INTO t_user_role (fk_user_id, c_role) VALUES (?, ?)", id, "PLAYER");
+        return id;
+    }
+
+    /** A verified, mailable user who registered in pre-season. */
+    public UUID insertPreSeasonUser(String email) {
+        UUID id = insertUser(email);
+        jdbc.update(
+                "INSERT INTO t_season_prediction (pk_id, fk_user_id, fk_season_id, c_current_rankings, c_swaps,"
+                        + " c_at_round_number) VALUES (?,?,?,?::jsonb,?::jsonb,?)",
+                UUID.randomUUID(),
+                id,
+                seasonId,
+                "[{\"code\":\"MCI\",\"position\":1},{\"code\":\"ARS\",\"position\":2},"
+                        + "{\"code\":\"LIV\",\"position\":3},{\"code\":\"CHE\",\"position\":4}]",
+                "[]",
+                0);
         return id;
     }
 

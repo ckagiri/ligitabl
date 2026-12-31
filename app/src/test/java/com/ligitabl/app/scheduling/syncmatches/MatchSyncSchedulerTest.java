@@ -23,7 +23,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.scheduling.TaskScheduler;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.app.notification.AdminNotificationService;
 import com.ligitabl.app.scheduling.health.JobHeartbeat;
 import com.ligitabl.app.scheduling.health.JobNames;
@@ -36,11 +35,8 @@ import com.ligitabl.app.usecase.match.syncmatches.SyncMatchesError;
 import com.ligitabl.app.usecase.match.syncmatches.SyncMatchesUseCase;
 import com.ligitabl.app.usecase.match.syncmatches.TriggerRoundFinalizationError;
 import com.ligitabl.app.usecase.match.syncmatches.TriggerRoundFinalizationUseCase;
-import com.ligitabl.app.usecase.notification.roundlocked.RecordRoundLockedUseCase;
 import com.ligitabl.app.usecase.round.advanceround.RoundAdvancementService;
-import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
-import com.ligitabl.model.repo.OutboxRepo;
 import com.ligitabl.model.repo.SeasonRepo;
 
 @ExtendWith(MockitoExtension.class)
@@ -64,11 +60,6 @@ class MatchSyncSchedulerTest {
 
     @Mock
     private SeasonRepo seasonRepo;
-
-    @Mock
-    private OutboxRepo outboxRepo;
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Mock
     private MatchSyncCircuitBreaker circuitBreaker;
@@ -96,7 +87,6 @@ class MatchSyncSchedulerTest {
                 adminNotificationService,
                 roundAdvancementService,
                 seasonRepo,
-                new RecordRoundLockedUseCase(outboxRepo, objectMapper),
                 circuitBreaker,
                 heartbeat);
 
@@ -268,66 +258,6 @@ class MatchSyncSchedulerTest {
     }
 
     @Test
-    void writesRoundLockedEvent_whenRoundStatusIsLocked() {
-        when(syncMatchesUseCase.execute(any()))
-                .thenReturn(Either.right(resultWithReason("Kickoff in 45 minutes (soon)", false)));
-
-        scheduler.triggerManualSync();
-
-        ArgumentCaptor<com.ligitabl.model.outbox.OutboxEvent> captor =
-                ArgumentCaptor.forClass(com.ligitabl.model.outbox.OutboxEvent.class);
-        verify(outboxRepo).save(captor.capture());
-        com.ligitabl.model.outbox.OutboxEvent event = captor.getValue();
-        assertEquals("ROUND_LOCKED", event.getEventType());
-        assertEquals("round-locked:" + roundId, event.getIdempotencyKey());
-        assertEquals("round", event.getAggregateType());
-        assertEquals(roundId.toString(), event.getAggregateId());
-    }
-
-    @Test
-    void doesNotWriteRoundLockedEvent_whenRoundIsNotLocked() {
-        Season season =
-                Season.builder().id(seasonId).mainContestId(UUID.randomUUID()).build();
-        when(seasonRepo.findById(seasonId)).thenReturn(Optional.of(season));
-        when(syncMatchesUseCase.execute(any())).thenReturn(Either.right(completeResult()));
-        when(triggerFinalizationUseCase.execute(any()))
-                .thenReturn(Either.left(new TriggerRoundFinalizationError.RoundNotFound(roundId)));
-
-        scheduler.triggerManualSync();
-
-        verify(outboxRepo, never()).save(any());
-    }
-
-    @Test
-    void repeatedLockedTicks_writeIdempotentEventEveryTime_relyingOnRepoToDedupe() {
-        // The scheduler keeps no "already saw LOCKED" state: it writes every tick and relies on
-        // OutboxRepo's ON CONFLICT DO NOTHING (the mock accepting every call) for idempotency.
-        when(syncMatchesUseCase.execute(any()))
-                .thenReturn(Either.right(resultWithReason("Kickoff in 45 minutes (soon)", false)))
-                .thenReturn(Either.right(resultWithReason("Kickoff in 40 minutes (soon)", false)));
-
-        scheduler.triggerManualSync();
-        scheduler.triggerManualSync();
-
-        verify(outboxRepo, times(2)).save(any());
-    }
-
-    @Test
-    void outboxWriteFailure_doesNotBreakSync() {
-        when(syncMatchesUseCase.execute(any()))
-                .thenReturn(Either.right(resultWithReason("Kickoff in 45 minutes (soon)", false)));
-        when(outboxRepo.save(any())).thenThrow(new RuntimeException("db down"));
-
-        scheduler.triggerManualSync();
-
-        // Sync still completes normally (circuit breaker success, next tick scheduled) despite
-        // the outbox write failing — the failure is caught and logged, never propagated.
-        verify(circuitBreaker).recordSuccess();
-        verify(circuitBreaker, never()).recordFailure();
-        verify(taskScheduler).schedule(any(Runnable.class), any(Instant.class));
-    }
-
-    @Test
     void failedSync_doesNotNotifyScheduleChange() {
         when(syncMatchesUseCase.execute(any()))
                 .thenReturn(Either.left(new SyncMatchesError.HierarchyError(
@@ -339,23 +269,22 @@ class MatchSyncSchedulerTest {
     }
 
     private MatchSyncResult resultWithReason(String reason, boolean shouldNotify) {
-        return lockedResult()
+        return inProgressResult()
                 .nextSchedule(NextSyncSchedule.seconds(90, reason, shouldNotify))
                 .build();
     }
 
     private MatchSyncResult resultWithPhase(String reason, NextSyncSchedule.Phase phase) {
-        return lockedResult()
+        return inProgressResult()
                 .nextSchedule(NextSyncSchedule.seconds(90, reason).withPhase(phase))
                 .build();
     }
 
-    private MatchSyncResult.MatchSyncResultBuilder lockedResult() {
+    private MatchSyncResult.MatchSyncResultBuilder inProgressResult() {
         return MatchSyncResult.builder()
                 .seasonId(seasonId)
                 .roundId(roundId)
                 .roundPosition(5)
-                .roundStatus(RoundStatus.LOCKED)
                 .matchesProcessed(10)
                 .matchesUpdated(10)
                 .newlyFinishedMatches(0)
@@ -444,7 +373,7 @@ class MatchSyncSchedulerTest {
     }
 
     private MatchSyncResult immediateResult() {
-        return lockedResult()
+        return inProgressResult()
                 .matchesUpdated(1)
                 // not allMatchesComplete — keeps the finalization branch out of the way
                 .nextSchedule(NextSyncSchedule.immediate("All matches complete - trigger finalization", true))
@@ -452,8 +381,7 @@ class MatchSyncSchedulerTest {
     }
 
     private MatchSyncResult completeResult() {
-        return lockedResult()
-                .roundStatus(RoundStatus.COMPLETED)
+        return inProgressResult()
                 .newlyFinishedMatches(10)
                 .allMatchesComplete(true)
                 .nextSchedule(NextSyncSchedule.hours(6, "All matches complete"))

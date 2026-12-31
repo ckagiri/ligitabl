@@ -24,7 +24,6 @@ import com.ligitabl.app.usecase.match.syncmatches.SyncMatchesCommand;
 import com.ligitabl.app.usecase.match.syncmatches.SyncMatchesUseCase;
 import com.ligitabl.app.usecase.match.syncmatches.TriggerRoundFinalizationCommand;
 import com.ligitabl.app.usecase.match.syncmatches.TriggerRoundFinalizationUseCase;
-import com.ligitabl.app.usecase.notification.roundlocked.RecordRoundLockedUseCase;
 import com.ligitabl.app.usecase.round.advanceround.RoundAdvancementService;
 import com.ligitabl.model.domain.league.Season;
 import com.ligitabl.model.repo.SeasonRepo;
@@ -53,7 +52,6 @@ public class MatchSyncScheduler {
     private final AdminNotificationService adminNotificationService;
     private final RoundAdvancementService roundAdvancementService;
     private final SeasonRepo seasonRepo;
-    private final RecordRoundLockedUseCase recordRoundLockedUseCase;
     private final MatchSyncCircuitBreaker circuitBreaker;
     private final JobHeartbeat heartbeat;
 
@@ -91,7 +89,6 @@ public class MatchSyncScheduler {
             AdminNotificationService adminNotificationService,
             RoundAdvancementService roundAdvancementService,
             SeasonRepo seasonRepo,
-            RecordRoundLockedUseCase recordRoundLockedUseCase,
             MatchSyncCircuitBreaker circuitBreaker,
             JobHeartbeat heartbeat) {
         this.taskScheduler = taskScheduler;
@@ -99,7 +96,6 @@ public class MatchSyncScheduler {
         this.triggerFinalizationUseCase = triggerFinalizationUseCase;
         this.adminNotificationService = adminNotificationService;
         this.roundAdvancementService = roundAdvancementService;
-        this.recordRoundLockedUseCase = recordRoundLockedUseCase;
         this.seasonRepo = seasonRepo;
         this.circuitBreaker = circuitBreaker;
         this.heartbeat = heartbeat;
@@ -159,8 +155,6 @@ public class MatchSyncScheduler {
                                 success.matchesProcessed(),
                                 success.matchesUpdated(),
                                 success.newlyFinishedMatches());
-
-                        maybeWriteRoundLockedEvent(success);
 
                         if (success.roundObstructed()) {
                             log.warn(
@@ -231,16 +225,6 @@ public class MatchSyncScheduler {
             scheduleNextSync(Duration.ofMinutes(retryOnFailureMinutes));
         } finally {
             running.set(false);
-        }
-    }
-
-    /** A failed write must not break the sync loop; it's retried on the next tick while LOCKED. */
-    private void maybeWriteRoundLockedEvent(MatchSyncResult result) {
-        try {
-            recordRoundLockedUseCase.execute(result);
-        } catch (Exception e) {
-            log.error("Failed to write ROUND_LOCKED outbox event for round {}", result.roundId(), e);
-            Sentry.captureException(e);
         }
     }
 

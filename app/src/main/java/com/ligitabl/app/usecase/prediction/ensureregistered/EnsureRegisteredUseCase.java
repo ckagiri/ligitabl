@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,27 +59,11 @@ public class EnsureRegisteredUseCase {
 
     @Transactional
     public Either<RegistrationError, Registration> execute(UUID userId) {
-        return findActiveSeason().flatMap(season -> ensureRegistered(userId, season, () -> startingPoint(season)));
-    }
-
-    /**
-     * The auto-join overloads below are not {@code @Transactional}: they run inside the outbox
-     * processor's per-event transaction (docs/architecture.md, rule 5).
-     */
-    public Either<RegistrationError, Registration> execute(UUID userId, JoinLockedRoundCommand command) {
-        Season season = command.season();
-        int round = command.roundPosition();
-        return ensureRegistered(userId, season, () -> startInRound(season, round, round));
-    }
-
-    public Either<RegistrationError, Registration> execute(UUID userId, RegisterDefaultTableCommand command) {
-        Season season = command.season();
-        return ensureRegistered(userId, season, () -> Either.right(preSeasonStart(season)));
+        return findActiveSeason().flatMap(season -> ensureRegistered(userId, season));
     }
 
     /** Every refusal comes before the first write, so a {@code Left} leaves nothing behind. */
-    private Either<RegistrationError, Registration> ensureRegistered(
-            UUID userId, Season season, Supplier<Either<RegistrationError, StartingPoint>> startingPoint) {
+    private Either<RegistrationError, Registration> ensureRegistered(UUID userId, Season season) {
         Optional<RegistrationError> refusal = refusalFor(season);
         if (refusal.isPresent()) {
             return Either.left(refusal.get());
@@ -90,8 +73,7 @@ public class EnsureRegisteredUseCase {
             return Either.right(new Registration(season, existing.get()));
         }
         // A saved table is never rebuilt, so an empty one would be permanent.
-        return startingPoint
-                .get()
+        return startingPoint(season)
                 .filterOrElse(StartingPoint::hasTable, () -> new RegistrationError.NoStartingTable(season.getId()))
                 .map(start -> register(userId, season, start));
     }
@@ -132,18 +114,13 @@ public class EnsureRegisteredUseCase {
         }
         int current = found.get().getPosition();
         boolean open = roundSupport.resolveJoinEligibilityStatus(found.get()) == RoundStatus.OPEN;
-        return startInRound(season, current, open ? current : current + 1);
-    }
-
-    private Either<RegistrationError, StartingPoint> startInRound(Season season, int currentRound, int startRound) {
+        int startRound = open ? current : current + 1;
         if (startRound > season.getMaxRounds()) {
-            return Either.left(new RegistrationError.Ended(currentRound, season.getMaxRounds()));
+            return Either.left(new RegistrationError.Ended(current, season.getMaxRounds()));
         }
         return Either.right(new StartingPoint(
                 startRound,
-                previewRankingsSupport
-                        .getPreviousRoundRankings(season, currentRound)
-                        .rankings()));
+                previewRankingsSupport.getPreviousRoundRankings(season, current).rankings()));
     }
 
     private Registration register(UUID userId, Season season, StartingPoint start) {

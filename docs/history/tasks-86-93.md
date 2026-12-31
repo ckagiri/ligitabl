@@ -339,7 +339,7 @@ opened. Now signing up or signing in enters them, and everyone gets one setup wi
 
 | When | What a player can do |
 |---|---|
-| Off-season | Create an account. They are entered when they next sign in, or when the season starts |
+| Off-season | Create an account. They are entered when they next sign in |
 | First table, in pre-season or in play | The one-time setup: any number of swaps, saved once |
 | Pre-season, after the setup | One swap every 24 hours |
 | A new gameweek opens | Up to two opening swaps in one update |
@@ -436,3 +436,10 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   merges for. Now merges can collect on `main` and go out together, from a menu in GitHub Actions. Each
   deploy is recorded, so the menu can list what is waiting, and an older commit can no longer be deployed
   over a newer one. The hold is a git tag because a workflow's own token can't change repo variables.
+- Auto-join was removed. It gave a table to players who hadn't made one, when a round locked
+  ([Task 75](tasks-65-85.md#task-75-join-reminders-and-auto-join-on-round-lock)) and when the season started
+  ([Task 80](tasks-65-85.md#task-80-auto-join-when-the-season-starts)). Since Task 90, signing up or signing
+  in does that, so it had nobody left to join. A player whose registration fails gets another try at the next
+  sign-in. The season start still sends the welcome email, to everyone who registered in pre-season, and
+  `SEASON_WELCOME_ENABLED` replaces `AUTO_JOIN_ENABLED` as its switch. Join reminders no longer stop the day
+  before predictions open, because that pause was there to leave those players to auto-join.

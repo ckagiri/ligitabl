@@ -12,16 +12,8 @@ public final class OutboxEventTypes {
     /** One user's join-reminder email, ready to render and send. */
     public static final String JOIN_REMINDER = "JOIN_REMINDER";
 
-    /** A round has transitioned from OPEN to LOCKED for the first time. */
-    public static final String ROUND_LOCKED = "ROUND_LOCKED";
-
-    /** The season has opened for play; auto-join everyone who was around but never submitted. */
+    /** The season has opened for play; welcome everyone who registered in pre-season. */
     public static final String SEASON_IN_PLAY = "SEASON_IN_PLAY";
-
-    /**
-     * Chained from SEASON_IN_PLAY once its auto-joins have committed.
-     */
-    public static final String SEASON_WELCOME_FANOUT = "SEASON_WELCOME_FANOUT";
 
     /** One user's season-welcome email, ready to render and send. */
     public static final String SEASON_WELCOME = "SEASON_WELCOME";

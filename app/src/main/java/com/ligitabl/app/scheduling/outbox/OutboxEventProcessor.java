@@ -14,7 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.app.usecase.notification.roundresults.EnqueueRoundResultsEmailsUseCase;
 import com.ligitabl.app.usecase.notification.seasonwelcome.EnqueueSeasonWelcomeEmailsUseCase;
 import com.ligitabl.app.usecase.notification.segmentresults.EnqueueSegmentResultsEmailsUseCase;
-import com.ligitabl.app.usecase.prediction.autojoin.AutoJoinUseCase;
 import com.ligitabl.app.usecase.shared.email.EmailCommand;
 import com.ligitabl.app.usecase.shared.email.EmailContent;
 import com.ligitabl.app.usecase.shared.email.EmailError;
@@ -23,11 +22,9 @@ import com.ligitabl.app.usecase.shared.email.EmailTemplateRenderer;
 import com.ligitabl.app.usecase.shared.outbox.JoinReminderPayload;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundAdvancedPayload;
-import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.RoundResultsPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonCompletedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
-import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomePayload;
 import com.ligitabl.app.usecase.shared.outbox.SegmentResultsPayload;
 import com.ligitabl.model.domain.league.PhaseType;
@@ -59,7 +56,6 @@ public class OutboxEventProcessor {
     private final EmailProvider emailProvider;
     private final ObjectMapper objectMapper;
     private final Clock clock;
-    private final AutoJoinUseCase autoJoinUseCase;
 
     @Value("${ligitabl.frontend.url:http://localhost:8080}")
     private String frontendUrl;
@@ -70,11 +66,9 @@ public class OutboxEventProcessor {
             switch (event.getEventType()) {
                 case OutboxEventTypes.ROUND_ADVANCED -> processRoundAdvanced(event);
                 case OutboxEventTypes.ROUND_RESULTS -> processRoundResults(event);
-                case OutboxEventTypes.ROUND_LOCKED -> processRoundLocked(event);
                 case OutboxEventTypes.SEASON_COMPLETED -> processSeasonCompleted(event);
                 case OutboxEventTypes.SEGMENT_RESULTS -> processSegmentResults(event);
                 case OutboxEventTypes.SEASON_IN_PLAY -> processSeasonInPlay(event);
-                case OutboxEventTypes.SEASON_WELCOME_FANOUT -> processSeasonWelcomeFanout(event);
                 case OutboxEventTypes.SEASON_WELCOME -> processSeasonWelcome(event);
                 case OutboxEventTypes.JOIN_REMINDER -> processJoinReminder(event);
                 default -> {
@@ -116,22 +110,12 @@ public class OutboxEventProcessor {
         enqueueSegmentResultsEmailsUseCase.execute(payload);
     }
 
-    private void processRoundLocked(OutboxEvent event) throws Exception {
-        autoJoinUseCase.execute(objectMapper.readValue(event.getPayload(), RoundLockedPayload.class));
-    }
-
-    private void processSeasonInPlay(OutboxEvent event) throws Exception {
-        autoJoinUseCase.execute(objectMapper.readValue(event.getPayload(), SeasonInPlayPayload.class));
-    }
-
     /**
-     * Second hop of the chain: expands into per-user SEASON_WELCOME events in this event's
-     * transaction, so a crash mid-fan-out retries the whole expansion; per-user idempotency keys keep
-     * it duplicate-free.
+     * Fan-out: expands into per-user SEASON_WELCOME events in this event's transaction, so a crash
+     * mid-fan-out retries the whole expansion; per-user idempotency keys keep it duplicate-free.
      */
-    private void processSeasonWelcomeFanout(OutboxEvent event) throws Exception {
-        SeasonWelcomeFanoutPayload payload =
-                objectMapper.readValue(event.getPayload(), SeasonWelcomeFanoutPayload.class);
+    private void processSeasonInPlay(OutboxEvent event) throws Exception {
+        SeasonInPlayPayload payload = objectMapper.readValue(event.getPayload(), SeasonInPlayPayload.class);
         enqueueSeasonWelcomeEmailsUseCase.execute(payload);
     }
 

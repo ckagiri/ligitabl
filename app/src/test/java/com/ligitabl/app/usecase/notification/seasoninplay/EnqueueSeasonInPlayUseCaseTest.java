@@ -6,7 +6,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -28,7 +27,6 @@ import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.model.domain.league.Round;
 import com.ligitabl.model.domain.league.RoundStatus;
 import com.ligitabl.model.domain.league.Season;
-import com.ligitabl.model.domain.league.TeamRank;
 import com.ligitabl.model.outbox.OutboxEvent;
 import com.ligitabl.model.repo.OutboxRepo;
 import com.ligitabl.model.repo.RoundRepo;
@@ -36,8 +34,8 @@ import com.ligitabl.model.repo.SeasonRepo;
 
 /**
  * Almost every case asserts that nothing is written: the enqueuer polls and nearly always skips,
- * so the guards are the behaviour. Firing early is far worse than firing late, since ROUND_LOCKED
- * is the catch-up path.
+ * so the guards are the behaviour. The event fires once per season, and the email it leads to says
+ * gameweek 1 is still open.
  *
  * <p>Fixtures are relative to {@code OffsetDateTime.now()}: no case needs a specific instant. One
  * that wants a boundary should declare its own anchor and pin the clock to it.
@@ -89,8 +87,7 @@ class EnqueueSeasonInPlayUseCaseTest {
                 .endDate(TestClock.TODAY.plusMonths(9))
                 .completed(false)
                 .preSeasonOpensAt(now.minusDays(30))
-                .predictionsOpenAt(now.minusHours(1))
-                .initialRankings(List.of(new TeamRank("MCI", 1), new TeamRank("ARS", 2)));
+                .predictionsOpenAt(now.minusHours(1));
     }
 
     private Round round(int position, boolean finalized) {
@@ -164,28 +161,7 @@ class EnqueueSeasonInPlayUseCaseTest {
 
     @Test
     void skips_whenSeasonInSetupMode() {
-        // No main contest to join.
         activeSeason(inPlaySeason().mainContestId(null).build());
-
-        enqueuer.execute();
-
-        verify(outboxRepo, never()).save(any());
-    }
-
-    @Test
-    void skips_whenSeasonHasNoPreSeasonOpensAt() {
-        // The eligibility anchor; without it there is no defensible cohort.
-        activeSeason(inPlaySeason().preSeasonOpensAt(null).build());
-
-        enqueuer.execute();
-
-        verify(outboxRepo, never()).save(any());
-    }
-
-    @Test
-    void skips_whenSeasonHasNoInitialRankings() {
-        // registerPreSeason applies swaps to this baseline; null would NPE per user.
-        activeSeason(inPlaySeason().initialRankings(List.of()).build());
 
         enqueuer.execute();
 
@@ -203,8 +179,7 @@ class EnqueueSeasonInPlayUseCaseTest {
 
     @Test
     void skips_whenRoundOneIsAlreadyLocked() {
-        // Round-0 rows are scored from round 1, so creating them once it has locked would leave a
-        // wrong result.
+        // The welcome would invite people to change a table they no longer can.
         when(roundSupport.resolveJoinEligibilityStatus(any())).thenReturn(RoundStatus.LOCKED);
 
         enqueuer.execute();

@@ -22,10 +22,10 @@ import lombok.extern.slf4j.Slf4j;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-// Honours the global scheduling switch: auto-join writes real rows, and tests and staging turn
+// Honours the global scheduling switch: this sends real email, and tests and staging turn
 // scheduling off.
 @ConditionalOnProperty(
-        name = {"ligitabl.scheduling.enabled", "ligitabl.auto-join.enabled"},
+        name = {"ligitabl.scheduling.enabled", "ligitabl.email.season-welcome.enabled"},
         havingValue = "true",
         matchIfMissing = true)
 public class SeasonInPlayJob {
