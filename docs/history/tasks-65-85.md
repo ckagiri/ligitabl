@@ -1,6 +1,6 @@
 # Tasks 65–85
 
-2026-07-13 to 2026-08-09. Previous: [Tasks 43–64](tasks-43-64.md). Next: [Tasks 86–91](tasks-86-91.md).
+2026-07-13 to 2026-08-09. Previous: [Tasks 43–64](tasks-43-64.md). Next: [Tasks 86–93](tasks-86-93.md).
 Index: [README](README.md).
 
 Tasks 65–79 gave the app its outbound side: a transactional outbox, email campaigns, Slack messages,
@@ -55,7 +55,7 @@ limitation, so that the API isn't a way around the form.
 - Local development and CI use Cloudflare's published test keys, so they need no credentials.
 
 A missing token on the JSON endpoint returned 400 and a rejected one 422, while the form used 422 for
-both. [Task 515](tasks-86-91.md#task-515-stricter-use-of-either-and-usecaseerror) later made a failed
+both. [Task 515](tasks-86-93.md#task-515-stricter-use-of-either-and-usecaseerror) later made a failed
 check a 400.
 
 Three problems shaped the result:
@@ -434,7 +434,7 @@ doesn't match inside `x-for`, because Alpine leaves its `<template>` in place as
 The task also fixed `MatchPersistenceAdapter`, which never loaded a team's `shorterName`, so every team
 reached through a match showed its longer name.
 
-[Task 86](tasks-86-91.md#task-86-keep-the-what-if-swaps-you-didnt-submit) later connected sandbox swaps
+[Task 86](tasks-86-93.md#task-86-keep-the-what-if-swaps-you-didnt-submit) later connected sandbox swaps
 to the real table.
 
 ## Task 79: Logins that survive a deploy

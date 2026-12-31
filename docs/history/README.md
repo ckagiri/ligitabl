@@ -9,9 +9,10 @@ in [docs](../).
 
 Notes for reading the entries:
 
-- The `app` module was called `api` until [Task 514](tasks-86-91.md#task-514-rename-the-api-module-to-app).
+- The `app` module was called `api` until [Task 514](tasks-86-93.md#task-514-rename-the-api-module-to-app).
   In earlier entries, `api/` and `com.ligitabl.api` are what is now `app/` and `com.ligitabl.app`.
-- Numbers aren't always in date order. Tasks 512 to 516 were done between Tasks 89 and 91.
+- Numbers aren't always in date order. Tasks 512 to 516 were done between Tasks 89 and 92, and
+  Task 90 was finished last.
 - Entries were written from task notes. Where the two were found to disagree, the entry follows the code.
 - Task 37 had no notes of its own and was reconstructed from two drafts.
 
@@ -115,23 +116,19 @@ The repository is public, so leave out open problems, security gaps and anything
 - [Task 84: The remaining clock reads](tasks-65-85.md#task-84-the-remaining-clock-reads)
 - [Task 85: Final Table Predictor](tasks-65-85.md#task-85-final-table-predictor)
 
-## [Tasks 86–91 and 512–516](tasks-86-91.md)
+## [Tasks 86–93 and 512–516](tasks-86-93.md)
 
-- [Task 86: Keep the what-if swaps you didn't submit](tasks-86-91.md#task-86-keep-the-what-if-swaps-you-didnt-submit)
-- [Task 87: Team view and swap view on the Changes Made card](tasks-86-91.md#task-87-team-view-and-swap-view-on-the-changes-made-card)
-- [Task 88: Tap lag and white flash on slow phones](tasks-86-91.md#task-88-tap-lag-and-white-flash-on-slow-phones)
-- [Task 89: Match sync stopped and nothing noticed](tasks-86-91.md#task-89-match-sync-stopped-and-nothing-noticed)
-- [Task 512: Ports, and business rules out of the adapters](tasks-86-91.md#task-512-ports-and-business-rules-out-of-the-adapters)
-- [Task 513: Domain rules onto entities, and context packages](tasks-86-91.md#task-513-domain-rules-onto-entities-and-context-packages)
-- [Task 515: Stricter use of Either and UseCaseError](tasks-86-91.md#task-515-stricter-use-of-either-and-usecaseerror)
-- [Task 516: Gaps from the architecture review](tasks-86-91.md#task-516-gaps-from-the-architecture-review)
-- [Task 91: Browser tests for My Table](tasks-86-91.md#task-91-browser-tests-for-my-table)
-- [Task 514: Rename the api module to app](tasks-86-91.md#task-514-rename-the-api-module-to-app)
-- [Changes without a task](tasks-86-91.md#changes-without-a-task)
-
-## [Tasks 90, 92 and 93](tasks-90-93.md)
-
-- [Task 92: Halves on the leaderboard](tasks-90-93.md#task-92-halves-on-the-leaderboard)
-- [Task 93: Start a longer contest at any upcoming sprint](tasks-90-93.md#task-93-start-a-longer-contest-at-any-upcoming-sprint)
-- [Task 90: Registration and swap rules by season phase](tasks-90-93.md#task-90-registration-and-swap-rules-by-season-phase)
-- [Changes without a task](tasks-90-93.md#changes-without-a-task)
+- [Task 86: Keep the what-if swaps you didn't submit](tasks-86-93.md#task-86-keep-the-what-if-swaps-you-didnt-submit)
+- [Task 87: Team view and swap view on the Changes Made card](tasks-86-93.md#task-87-team-view-and-swap-view-on-the-changes-made-card)
+- [Task 88: Tap lag and white flash on slow phones](tasks-86-93.md#task-88-tap-lag-and-white-flash-on-slow-phones)
+- [Task 89: Match sync stopped and nothing noticed](tasks-86-93.md#task-89-match-sync-stopped-and-nothing-noticed)
+- [Task 512: Ports, and business rules out of the adapters](tasks-86-93.md#task-512-ports-and-business-rules-out-of-the-adapters)
+- [Task 513: Domain rules onto entities, and context packages](tasks-86-93.md#task-513-domain-rules-onto-entities-and-context-packages)
+- [Task 515: Stricter use of Either and UseCaseError](tasks-86-93.md#task-515-stricter-use-of-either-and-usecaseerror)
+- [Task 516: Gaps from the architecture review](tasks-86-93.md#task-516-gaps-from-the-architecture-review)
+- [Task 91: Browser tests for My Table](tasks-86-93.md#task-91-browser-tests-for-my-table)
+- [Task 514: Rename the api module to app](tasks-86-93.md#task-514-rename-the-api-module-to-app)
+- [Task 92: Halves on the leaderboard](tasks-86-93.md#task-92-halves-on-the-leaderboard)
+- [Task 93: Start a longer contest at any upcoming sprint](tasks-86-93.md#task-93-start-a-longer-contest-at-any-upcoming-sprint)
+- [Task 90: Registration and swap rules by season phase](tasks-86-93.md#task-90-registration-and-swap-rules-by-season-phase)
+- [Changes without a task](tasks-86-93.md#changes-without-a-task)
