@@ -284,37 +284,6 @@
                 @click="open = !open"
                 class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
               >
-                <span>Where does the default table come from?</span>
-                <svg
-                  class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
-                  :class="open ? 'rotate-180' : ''"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M19 9l-7 7-7-7"
-                  />
-                </svg>
-              </button>
-              <p
-                x-show="open"
-                x-transition
-                x-cloak
-                class="text-sm text-gray-600 pb-3"
-              >
-                Last season&rsquo;s final standings, with the relegated clubs taken out and the promoted clubs added at the bottom in the order they finished. That&rsquo;s the season baseline &mdash; the same starting point everyone sees before anyone has played a gameweek.
-              </p>
-            </div>
-            <div class="py-1" x-data="{ open: false }">
-              <button
-                type="button"
-                @click="open = !open"
-                class="w-full flex items-center justify-between py-3 text-left font-semibold text-gray-900"
-              >
                 <span>What is the one-time setup?</span>
                 <svg
                   class="h-4 w-4 text-indigo-600 transition-transform duration-200 flex-shrink-0 ml-3"
@@ -580,7 +549,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                Yes. Sign up during pre-season and save your one-time setup, and that becomes your table when predictions open &mdash; instead of the default baseline. If you don&rsquo;t get to it, the setup is still there once the season starts.
+                Yes. Sign up during pre-season and save your one-time setup, and that becomes your table when predictions open &mdash; instead of last season&rsquo;s baseline. If you don&rsquo;t get to it, the setup is still there once the season starts.
               </p>
             </div>
             <div class="py-1" x-data="{ open: false }">
@@ -709,7 +678,7 @@
                 x-cloak
                 class="text-sm text-gray-600 pb-3"
               >
-                For gameweeks 1 and 2 it&rsquo;s <strong>last season's baseline</strong>, since there&rsquo;s little or no real table yet. From gameweek 3 onwards you start from the standings as they were <strong>two gameweeks ago</strong> &mdash; join at GW5 and you start from the GW3 table. That&rsquo;s deliberate: a two-week-old table has moved on enough to give you something to react to, where last gameweek&rsquo;s would leave you with almost nothing to change.
+                For gameweeks 1 and 2 it&rsquo;s <strong>last season&rsquo;s baseline</strong>: the final standings, with the relegated clubs taken out and the promoted clubs added at the bottom. There&rsquo;s little or no real table yet. From gameweek 3 onwards you start from the standings as they were <strong>two gameweeks ago</strong> &mdash; join at GW5 and you start from the GW3 table. That&rsquo;s deliberate: a two-week-old table has moved on enough to give you something to react to, where last gameweek&rsquo;s would leave you with almost nothing to change.
               </p>
             </div>
           </div>
