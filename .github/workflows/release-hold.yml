@@ -1,0 +1,68 @@
+name: Release hold
+run-name: ${{ inputs.action }}
+
+# Holds and releases deploys from the Actions menu. See "The release hold" in
+# docs/production-deployment.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        default: Show status
+        options:
+          - Show status
+          - Hold deploys
+          - Release and deploy
+          - Deploy once, keep the hold
+      reason:
+        description: Reason, for a hold (anyone can read it)
+        type: string
+      backup_taken:
+        description: Database backup taken (needed when migrations are waiting)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # the deploy-hold tag
+  actions: write # to start deploy.yml
+  deployments: read # to see what is live
+
+concurrency:
+  group: release-hold
+
+jobs:
+  release-hold:
+    name: ${{ inputs.action }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this from main."
+          exit 1
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ${{ inputs.action }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action }}
+          REASON: ${{ inputs.reason }}
+          BACKUP_TAKEN: ${{ inputs.backup_taken }}
+        run: |
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR@users.noreply.github.com"
+          case "$ACTION" in
+            "Show status") ./scripts/release-hold.sh status ;;
+            "Hold deploys") ./scripts/release-hold.sh hold ;;
+            "Release and deploy") ./scripts/release-hold.sh release ;;
+            "Deploy once, keep the hold") ./scripts/release-hold.sh once ;;
+            *) echo "::error::Unknown action"; exit 1 ;;
+          esac

@@ -432,3 +432,7 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   latest swap does (#344). It followed Task 90 by a few hours. Most players had never swapped, so the new
   column was mostly dashes. The one-time setup isn't in the count, but saving it still counts as a latest
   swap. No migration was needed, because both values were already stored for each round.
+- A release hold replaced the 10-minute wait before a deploy (#345). The wait guessed how long to batch
+  merges for. Now merges can collect on `main` and go out together, from a menu in GitHub Actions. Each
+  deploy is recorded, so the menu can list what is waiting, and an older commit can no longer be deployed
+  over a newer one. The hold is a git tag because a workflow's own token can't change repo variables.

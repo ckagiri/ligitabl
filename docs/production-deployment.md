@@ -26,7 +26,7 @@ This document covers everything worked through to get the production deployment 
 
 ## How deploy.yml works
 
-The workflow lives at `.github/workflows/deploy.yml` and has four jobs that run in sequence on push to `main` or `release`. A push that changes only Markdown files doesn't start it.
+The workflow lives at `.github/workflows/deploy.yml` and runs these jobs in sequence on every push to `main`: `test`, `gate`, `build-and-push` and `deploy`. Pull requests run only `test`. Two more jobs, the browser tests and the bundle check, run alongside and don't block a deploy. A push that changes only Markdown files doesn't start it.
 
 ### Job 1: `test` — runs on every push and PR
 
@@ -37,7 +37,11 @@ Starts a Postgres service container (`ligitabl_ci` database), then:
 3. Runs `mvn test` with `-Pwith-jooq` to trigger codegen in the `generate-sources` phase. App integration tests launch their own Testcontainers DB independently.
 4. Uploads the generated jOOQ sources as an artifact (needed by the build job, since Docker build has no DB access).
 
-### Job 2: `build-and-push` — runs on push to main/release
+### Job 2: `gate` — runs on `main` after the tests
+
+Decides whether the commit is deployed. A push isn't while the [release hold](#the-release-hold) is on: the run stays green, warns that nothing was deployed, and lists what is waiting. A run started by hand on `main` always is. If the hold can't be read, the job fails and nothing is deployed.
+
+### Job 3: `build-and-push` — runs when the gate lets the commit through
 
 Downloads the jOOQ artifact from job 1, then builds and pushes two Docker tags to Docker Hub:
 
@@ -46,10 +50,13 @@ Downloads the jOOQ artifact from job 1, then builds and pushes two Docker tags t
 
 The Dockerfile copies the pre-generated jOOQ sources from `model/target/generated-sources/jooq` (placed there by the artifact download step) so the build does not need a live database.
 
-### Job 3: `deploy` — runs on push to main/release
+### Job 4: `deploy` — runs when the gate lets the commit through
 
-1. Constructs `.env.prod` from GitHub Secrets and SCPs it plus `docker-compose.prod.yml` to the server at `~/.deploy/ligitabl/`.
-2. SSHes to the server and:
+GitHub records each run of this job as a deploy to the `production` environment. The last one that passed is what counts as live.
+
+1. Stops if a newer commit is already live. Merges close together can finish their tests out of order, and the older code would run on a database the newer one has already migrated.
+2. Constructs `.env.prod` from GitHub Secrets and SCPs it plus `docker-compose.prod.yml` to the server at `~/.deploy/ligitabl/`.
+3. SSHes to the server and:
    - Logs into Docker Hub
    - Pulls the new image
    - Runs `docker compose down` then `docker compose up -d`
@@ -58,6 +65,26 @@ The Dockerfile copies the pre-generated jOOQ sources from `model/target/generate
    - Applies the nginx rate-limit and bot-blocking config
    - Waits for the app container to become healthy. If it doesn't within the time limit, the job prints the app's recent logs and fails. There is no automatic rollback: the old containers are already stopped, so the site stays down until a fix or an older image is deployed
 
+### The release hold
+
+While the hold is on, you can merge to `main` freely and nothing is deployed. Releasing it deploys everything merged since, once.
+
+Use it in GitHub: **Actions → Release hold → Run workflow**, on `main`.
+
+| Action | What it does |
+|---|---|
+| Show status | Shows the hold, the live commit, and the commits and migrations waiting |
+| Hold deploys | Turns the hold on. Needs a reason, which anyone can read because the repository is public. Running it again changes the reason |
+| Release and deploy | Turns the hold off and deploys `main`. If nothing is waiting, it only turns the hold off |
+| Deploy once, keep the hold | Deploys `main` and leaves the hold on. It also works with nothing waiting, for example after changing a secret |
+
+- **Migrations:** if any are waiting, both deploy actions stop until you tick "Database backup taken".
+- **Turn the hold on before you merge.** A deploy that has already passed the gate carries on.
+- **An urgent fix can't go out alone.** Both deploy actions ship everything on `main`. Keep holds short, and use a branch for work that will take days.
+- **Rolling back by hand** isn't recorded, so the status still names the newer commit as live.
+
+The hold is a git tag, `deploy-hold`, whose message is the reason. `scripts/release-hold.sh` holds the logic for both workflows, and `./scripts/release-hold.sh status` works from a terminal.
+
 ### Rolling back to an older image
 
 On the server, set `IMAGE_TAG` in `~/.deploy/ligitabl/.env.prod` to the older build's tag, then run the `pull`, `down` and `up -d` commands from `deploy.yml`.
@@ -65,23 +92,6 @@ On the server, set `IMAGE_TAG` in `~/.deploy/ligitabl/.env.prod` to the older bu
 - Builds from before the module was renamed from `api` to `app` are tagged `api-<sha>`, not `app-<sha>`.
 - Rolling back across that rename also needs the stored sessions cleared, or every signed-in browser gets a 500 on every request. Stored sessions name Java classes, and the older build doesn't have the new names. Do it after `down`, with only the database started (`up -d db`): `DELETE FROM spring_session_attributes; DELETE FROM spring_session;`. Users with a remember-me cookie are signed back in automatically.
 - Rolling forward again needs the same step: the migration that cleared the sessions for the rename runs only once.
-
-### Job 4: `setup` — triggered manually via workflow_dispatch
-
-Run once after the first successful deploy to seed the reference data and import Premier League fixtures. Trigger via: Actions → Run workflow → check "Run first-time setup".
-
-The job:
-
-1. Builds the seed JAR in CI (needs jOOQ codegen, which needs a schema — hence the postgres service in this job too).
-2. SCPs the seed JAR to the server.
-3. SSHes to the server and:
-   - Reads DB credentials from `.env.prod` on the server using `grep`/`cut` (avoids passing them through SSH env forwarding, which corrupts passwords with special characters — see [Problem: Password authentication failures in CI](#problem-password-authentication-failures-in-ci)).
-   - Verifies the credentials work by running a `psql SELECT 1` through the Docker network.
-   - Builds `.env.seed` by renaming keys from `.env.prod` using `sed` — byte-for-byte copy, no shell expansion.
-   - Runs the seed JAR in a Docker container on the `ligitabl-network` with memory limits.
-   - Runs the API container in batch mode to import Premier League matches from football-data.org.
-
-The `APP_ARGS` environment variable is read by the Dockerfile's entrypoint (`sh -c "exec java $JAVA_OPTS -jar app.jar $APP_ARGS"`), which is how `--spring.main.web-application-type=none --workflow.run=true` etc. get passed to the import run.
 
 ---
 
