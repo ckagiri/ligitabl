@@ -11,9 +11,10 @@ import com.ligitabl.model.query.LeaderboardResponse;
  * 1. total_score DESC
  * 2. total_zeroes DESC
  * 3. max_score DESC
- * 4. last_swap_at DESC NULLS LAST (the later swap wins; never having swapped loses)
- * 5. predicted_at DESC NULLS LAST (between two who never swapped, the later to join)
- * 6. public_id ASC (unique, so no ties remain)
+ * 4. total_swaps DESC (the one-time setup isn't one of them)
+ * 5. last_swap_at DESC NULLS LAST (the later swap or setup wins; having made neither loses)
+ * 6. predicted_at DESC NULLS LAST (between two who never swapped, the later to join)
+ * 7. public_id ASC (unique, so no ties remain)
  */
 public interface LeaderboardRepo {
     /**

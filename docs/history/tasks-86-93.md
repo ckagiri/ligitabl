@@ -428,3 +428,7 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   request's indicator.
 - `make test-model-domain` compiles again (#325). The `no-jooq` profile left out all of `infra`, and now
   leaves out only the `*PersistenceAdapter` classes.
+- The leaderboard shows "Swaps" again instead of "Last swap", and the most swaps now settle a tie before the
+  latest swap does (#344). It followed Task 90 by a few hours. Most players had never swapped, so the new
+  column was mostly dashes. The one-time setup isn't in the count, but saving it still counts as a latest
+  swap. No migration was needed, because both values were already stored for each round.

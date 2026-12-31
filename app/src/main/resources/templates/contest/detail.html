@@ -429,7 +429,7 @@
                         <span class="sm:hidden" title="Zeroes">&#x00D8;s</span>
                       </th>
                       <th class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Best</th>
-                      <th title="When this player last swapped or saved their setup. Level on points, zeroes and best gameweek, the later one ranks higher" class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-24">Last swap</th>
+                      <th title="Swaps made in this period. Level on points, zeroes and best gameweek, more swaps rank higher" class="px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider w-16">Swaps</th>
                       <th class="px-3 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-20">Change</th>
                     </tr>
                   </thead>
@@ -523,9 +523,10 @@
                         <span th:if="${!entry.scored}" class="text-gray-400">—</span>
                       </td>
 
-                      <!--/* Last swap */-->
+                      <!--/* Swaps */-->
                       <td class="px-3 py-4 whitespace-nowrap text-right text-sm text-gray-500">
-                        <th:block th:replace="~{fragments/stacked-time :: dateOnly(${entry.lastSwapAt}, ${effectiveToRound})}"></th:block>
+                        <span th:if="${entry.scored}" data-testid="player-swaps" th:text="${entry.totalSwaps}">1</span>
+                        <span th:if="${!entry.scored}" class="text-gray-400">—</span>
                       </td>
 
                       <!--/* Change */-->
