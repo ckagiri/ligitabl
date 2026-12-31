@@ -327,7 +327,6 @@ public class SyncMatchesUseCase {
 
     private MatchSyncResult calculateNextSync(SyncContext context) {
         var matches = context.updatedMatches();
-        var roundStatus = context.round().computeStatus(matches);
 
         boolean allComplete = matches.stream().allMatch(m -> m.isComplete());
 
@@ -349,7 +348,6 @@ public class SyncMatchesUseCase {
                     .seasonId(context.season().getId())
                     .roundId(context.round().getId())
                     .roundPosition(context.round().getPosition())
-                    .roundStatus(roundStatus)
                     .matchesProcessed(0)
                     .matchesUpdated(0)
                     .newlyFinishedMatches(0)
@@ -391,7 +389,6 @@ public class SyncMatchesUseCase {
                 .seasonId(context.season().getId())
                 .roundId(context.round().getId())
                 .roundPosition(context.round().getPosition())
-                .roundStatus(roundStatus)
                 .matchesProcessed(context.matchesProcessed())
                 .matchesUpdated(context.matchesUpdated())
                 .newlyFinishedMatches(context.finishedMatchIds().size())

@@ -21,6 +21,8 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -188,38 +190,11 @@ class EnqueueJoinRemindersUseCaseTest {
         verify(outboxRepo, never()).save(any());
     }
 
-    @Test
-    void skipsEntirely_withinTheQuietPeriodBeforePredictionsOpen() {
-        // Auto-join is hours away; "you haven't set your table" would be contradicted by the
-        // welcome email the same day.
+    @ParameterizedTest(name = "predictions open {0}h from now")
+    @ValueSource(longs = {3, -72})
+    void runsRightUpToPredictionsOpeningAndAfter(long hoursUntilOpen) {
         activeSeason(
-                PRE_SEASON_OPENED, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).plusHours(3));
-
-        enqueuer.execute();
-
-        verifyNoInteractions(userRepo);
-        verify(outboxRepo, never()).save(any());
-    }
-
-    @Test
-    void stillRuns_justOutsideTheQuietPeriod() {
-        activeSeason(
-                PRE_SEASON_OPENED,
-                OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).plusDays(1).plusMinutes(1));
-        when(userRepo.findUnjoinedUsersRegisteredBefore(eq(SEASON_ID), any(), any()))
-                .thenReturn(List.of(userAgedDays(4)));
-
-        enqueuer.execute();
-
-        verify(outboxRepo).save(any());
-    }
-
-    @Test
-    void resumesAfterPredictionsHaveOpened_forMidSeasonSignups() {
-        // The quiet period is one-sided: once predictions open, anyone still eligible is a fresh
-        // signup who does need a nudge.
-        activeSeason(
-                PRE_SEASON_OPENED, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).minusDays(3));
+                PRE_SEASON_OPENED, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC).plusHours(hoursUntilOpen));
         when(userRepo.findUnjoinedUsersRegisteredBefore(eq(SEASON_ID), any(), any()))
                 .thenReturn(List.of(userAgedDays(4)));
 

@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
-import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
+import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomePayload;
 import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.outbox.OutboxEvent;
@@ -17,9 +17,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Expands the season-welcome fan-out into one SEASON_WELCOME event per recipient. Recipients are
- * round-0 holders, auto-joined and pre-registered alike: exactly those who can still change their
- * table in gameweek 1, with the one-time setup or, if they have used it, the opening swaps.
+ * Expands SEASON_IN_PLAY into one SEASON_WELCOME event per recipient. Recipients are round-0
+ * holders, everyone registered in pre-season: exactly those who can still change their table in
+ * gameweek 1, with the one-time setup or, if they have used it, the opening swaps.
  */
 @Component
 @RequiredArgsConstructor
@@ -30,7 +30,7 @@ public class EnqueueSeasonWelcomeEmailsUseCase {
     private final OutboxRepo outboxRepo;
     private final ObjectMapper objectMapper;
 
-    public void execute(SeasonWelcomeFanoutPayload event) {
+    public void execute(SeasonInPlayPayload event) {
         List<User> recipients = userRepo.findMailableUsersWithPreSeasonRegistration(event.seasonId());
         if (recipients.isEmpty()) {
             log.info("[SEASON_WELCOME_ENQUEUED] seasonId={}, recipients=0", event.seasonId());

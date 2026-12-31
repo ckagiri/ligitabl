@@ -124,7 +124,8 @@ A debug panel dumping all flags is available via `?debug=1`.
 
 - `RegisterOnSignIn`, after signup, form login, Google sign-in and a remember-me login. It is best effort: a failure is logged and the sign-in goes ahead. REST login doesn't register the player, and neither does an admin impersonating them.
 - `CreatePredictionUseCase`, for a player whose sign-in didn't register them. If the setup is then refused, they stay registered with it unused.
-- Auto-join, for users who haven't come back.
+
+Nothing registers a player who doesn't sign in.
 
 **Where the player starts**
 
@@ -134,9 +135,7 @@ A debug panel dumping all flags is available via `?debug=1`.
 | In play, current round open | The current round | Standings from two rounds back (the initial rankings before round 3) |
 | In play, current round locked or later | The next round | Same |
 
-Auto-join starts a player in the round that just locked, or at round 0 when the season has just opened.
-
-Nobody is registered, by any route, when the season is completed, in setup mode, neither in pre-season nor in play (`SeasonNotOpen`), or has no table to start from because its initial rankings aren't loaded (`NoStartingTable`). Signing in after the last round has locked is too late as well (`Ended`), though auto-join still places players in that round.
+Nobody is registered, by any route, when the season is completed, in setup mode, neither in pre-season nor in play (`SeasonNotOpen`), or has no table to start from because its initial rankings aren't loaded (`NoStartingTable`). Signing in after the last round has locked is too late as well (`Ended`).
 
 **Round 0 is a bookkeeping marker, not a scoring exclusion.** `FinalizeRoundUseCase` fetches predictions with `rankingsRound <= round.position` (on a recompute, also anyone with a submission for that round, because swaps move `rankingsRound` forward), so a pre-season table is fully scored from the first finalized round. If the player never returns, it plays as it is.
 

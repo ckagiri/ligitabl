@@ -81,15 +81,6 @@ public class EnqueueJoinRemindersUseCase {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
 
-        if (inQuietPeriodBeforePredictionsOpen(season, now)) {
-            log.info(
-                    "[JOIN_REMINDER_SKIPPED] within {} day(s) of predictions opening for season {}; "
-                            + "auto-join is about to give these users a table",
-                    properties.getQuietDaysBeforePredictionsOpen(),
-                    season.getId());
-            return;
-        }
-
         OffsetDateTime earliestCutoff = now.minusDays(stages.get(0));
         OffsetDateTime staleCutoff = season.getPreSeasonOpensAt();
         List<User> candidates = userRepo.findUnjoinedUsersRegisteredBefore(season.getId(), earliestCutoff, staleCutoff);
@@ -124,19 +115,6 @@ public class EnqueueJoinRemindersUseCase {
         }
 
         log.info("[JOIN_REMINDER_ENQUEUED] candidates={}, inserted={}", candidates.size(), inserted);
-    }
-
-    /**
-     * True in the window just before predictions open. Once they open, reminders resume for anyone
-     * still unjoined (mid-season signups).
-     */
-    private boolean inQuietPeriodBeforePredictionsOpen(Season season, OffsetDateTime now) {
-        OffsetDateTime predictionsOpenAt = season.getPredictionsOpenAt();
-        if (predictionsOpenAt == null) {
-            return false;
-        }
-        OffsetDateTime quietFrom = predictionsOpenAt.minusDays(properties.getQuietDaysBeforePredictionsOpen());
-        return !now.isBefore(quietFrom) && now.isBefore(predictionsOpenAt);
     }
 
     /** The largest configured stage the user's time-since-last-seen has reached, or -1 if none. */

@@ -33,7 +33,6 @@ import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.usecase.notification.roundresults.EnqueueRoundResultsEmailsUseCase;
 import com.ligitabl.app.usecase.notification.seasonwelcome.EnqueueSeasonWelcomeEmailsUseCase;
 import com.ligitabl.app.usecase.notification.segmentresults.EnqueueSegmentResultsEmailsUseCase;
-import com.ligitabl.app.usecase.prediction.autojoin.AutoJoinUseCase;
 import com.ligitabl.app.usecase.shared.email.EmailCommand;
 import com.ligitabl.app.usecase.shared.email.EmailContent;
 import com.ligitabl.app.usecase.shared.email.EmailError;
@@ -42,11 +41,9 @@ import com.ligitabl.app.usecase.shared.email.EmailTemplateRenderer;
 import com.ligitabl.app.usecase.shared.outbox.JoinReminderPayload;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
 import com.ligitabl.app.usecase.shared.outbox.RoundAdvancedPayload;
-import com.ligitabl.app.usecase.shared.outbox.RoundLockedPayload;
 import com.ligitabl.app.usecase.shared.outbox.RoundResultsPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonCompletedPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
-import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
 import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomePayload;
 import com.ligitabl.app.usecase.shared.outbox.SegmentResultsPayload;
 import com.ligitabl.model.domain.prediction.HitDistribution;
@@ -77,9 +74,6 @@ class OutboxEventProcessorTest {
     @Mock
     EmailProvider emailProvider;
 
-    @Mock
-    AutoJoinUseCase autoJoinUseCase;
-
     private final ObjectMapper objectMapper = new ObjectMapper();
     private OutboxEventProcessor processor;
 
@@ -96,8 +90,7 @@ class OutboxEventProcessorTest {
                 renderer,
                 emailProvider,
                 objectMapper,
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                autoJoinUseCase);
+                Clock.fixed(NOW, ZoneOffset.UTC));
         ReflectionTestUtils.setField(processor, "frontendUrl", "http://localhost:8080");
 
         when(renderer.render(eq(EmailCommand.EmailType.ROUND_RESULTS), any()))
@@ -536,53 +529,12 @@ class OutboxEventProcessorTest {
         verify(outboxRepo).markSent(event.getId());
     }
 
-    // --- ROUND_LOCKED / SEASON_IN_PLAY: auto-join rules live in AutoJoinUseCase ----
+    // --- SEASON_IN_PLAY / SEASON_WELCOME ------------------------------------------
 
     @Test
-    void roundLockedDelegatesToAutoJoinThenMarksSent() throws Exception {
-        RoundLockedPayload payload = new RoundLockedPayload(seasonId, UUID.randomUUID(), 1);
-        OutboxEvent event = claimedEvent(OutboxEventTypes.ROUND_LOCKED, objectMapper.writeValueAsString(payload), 1);
-
-        processor.processOne(event);
-
-        verify(autoJoinUseCase).execute(payload);
-        verify(outboxRepo).markSent(event.getId());
-    }
-
-    @Test
-    void seasonInPlayDelegatesToAutoJoinThenMarksSent() throws Exception {
+    void seasonInPlayFansOutTheWelcomeThenMarksSent() throws Exception {
         SeasonInPlayPayload payload = new SeasonInPlayPayload(seasonId);
         OutboxEvent event = claimedEvent(OutboxEventTypes.SEASON_IN_PLAY, objectMapper.writeValueAsString(payload), 1);
-
-        processor.processOne(event);
-
-        verify(autoJoinUseCase).execute(payload);
-        verify(outboxRepo).markSent(event.getId());
-    }
-
-    @Test
-    void autoJoinDatabaseFailure_marksFailedNotSent() throws Exception {
-        org.mockito.Mockito.doThrow(new org.jooq.exception.DataAccessException("current transaction is aborted"))
-                .when(autoJoinUseCase)
-                .execute(any(RoundLockedPayload.class));
-        OutboxEvent event = claimedEvent(
-                OutboxEventTypes.ROUND_LOCKED,
-                objectMapper.writeValueAsString(new RoundLockedPayload(seasonId, UUID.randomUUID(), 1)),
-                1);
-
-        processor.processOne(event);
-
-        verify(outboxRepo).markFailed(eq(event.getId()), contains("transaction is aborted"), any());
-        verify(outboxRepo, never()).markSent(any());
-    }
-
-    // --- SEASON_WELCOME_FANOUT / SEASON_WELCOME -----------------------------------
-
-    @Test
-    void seasonWelcomeFanoutDelegatesThenMarksSent() throws Exception {
-        SeasonWelcomeFanoutPayload payload = new SeasonWelcomeFanoutPayload(seasonId);
-        OutboxEvent event =
-                claimedEvent(OutboxEventTypes.SEASON_WELCOME_FANOUT, objectMapper.writeValueAsString(payload), 1);
 
         processor.processOne(event);
 
@@ -591,14 +543,12 @@ class OutboxEventProcessorTest {
     }
 
     @Test
-    void seasonWelcomeFanoutFailure_marksFailedSoTheWholeExpansionRetries() throws Exception {
+    void seasonInPlayFailure_marksFailedSoTheWholeExpansionRetries() throws Exception {
         org.mockito.Mockito.doThrow(new RuntimeException("db down"))
                 .when(seasonWelcomeEnqueuer)
                 .execute(any());
         OutboxEvent event = claimedEvent(
-                OutboxEventTypes.SEASON_WELCOME_FANOUT,
-                objectMapper.writeValueAsString(new SeasonWelcomeFanoutPayload(seasonId)),
-                1);
+                OutboxEventTypes.SEASON_IN_PLAY, objectMapper.writeValueAsString(new SeasonInPlayPayload(seasonId)), 1);
 
         processor.processOne(event);
 

@@ -281,34 +281,6 @@ public class UserPersistenceAdapter implements UserRepo {
     }
 
     @Override
-    public List<UUID> findUnjoinedUserIdsAfter(UUID seasonId, OffsetDateTime registeredAfter) {
-        return dsl.select(T_USER.PK_ID)
-                .from(T_USER)
-                .where(T_USER.C_CREATE_DATE.gt(registeredAfter))
-                .andNotExists(dsl.selectOne()
-                        .from(T_SEASON_PREDICTION)
-                        .where(T_SEASON_PREDICTION.FK_USER_ID.eq(T_USER.PK_ID))
-                        .and(T_SEASON_PREDICTION.FK_SEASON_ID.eq(seasonId)))
-                .fetch(T_USER.PK_ID);
-    }
-
-    @Override
-    public List<UUID> findUnjoinedUserIdsActiveSince(UUID seasonId, OffsetDateTime activeSince) {
-        if (activeSince == null) {
-            throw new IllegalArgumentException("activeSince must not be null");
-        }
-        var lastSeen = DSL.coalesce(T_USER.C_LAST_LOGIN_AT, T_USER.C_UPDATE_DATE);
-        return dsl.select(T_USER.PK_ID)
-                .from(T_USER)
-                .where(lastSeen.gt(activeSince))
-                .andNotExists(dsl.selectOne()
-                        .from(T_SEASON_PREDICTION)
-                        .where(T_SEASON_PREDICTION.FK_USER_ID.eq(T_USER.PK_ID))
-                        .and(T_SEASON_PREDICTION.FK_SEASON_ID.eq(seasonId)))
-                .fetch(T_USER.PK_ID);
-    }
-
-    @Override
     public List<User> findMailableUsersWithPreSeasonRegistration(UUID seasonId) {
         var records = dsl.selectFrom(T_USER)
                 .where(T_USER.C_EMAIL_VERIFIED.isTrue())

@@ -23,7 +23,7 @@ import org.springframework.context.annotation.Import;
         properties = {
             "ligitabl.rate-limit.requests-per-minute=100000",
             "ligitabl.turnstile.enabled=false",
-            "ligitabl.auto-join.enabled=false",
+            "ligitabl.email.season-welcome.enabled=false",
             // `make` exports the local env files, which can hold a live mail key.
             "ligitabl.email.provider=logging"
         })

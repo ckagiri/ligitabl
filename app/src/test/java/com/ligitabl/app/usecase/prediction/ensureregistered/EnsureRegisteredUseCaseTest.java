@@ -30,7 +30,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import com.ligitabl.app.config.CompetitionDefaults;
-import com.ligitabl.app.shared.Either;
 import com.ligitabl.app.testsupport.TestCalendar;
 import com.ligitabl.app.usecase.prediction.shared.PreviewRankingsSupport;
 import com.ligitabl.app.usecase.round.shared.RoundSupport;
@@ -203,79 +202,13 @@ class EnsureRegisteredUseCaseTest {
         givenActive(preSeason().toBuilder().initialRankings(notLoaded).build());
         assertRefused(expected);
 
-        Season inPlay = inPlay().toBuilder().initialRankings(notLoaded).build();
-        givenActive(inPlay);
+        givenActive(inPlay().toBuilder().initialRankings(notLoaded).build());
         givenCurrentRound(1, false);
         assertRefused(expected);
-        assertAutoJoinRefused(inPlay, expected);
 
         givenActive(preSeason());
         useCase.execute(userId);
         assertRegistered(0, BASELINE);
-    }
-
-    @Test
-    void lockedRoundJoin_usesTheGivenRoundWithoutLookingItUp() {
-        givenStandings(7);
-
-        useCase.execute(userId, new JoinLockedRoundCommand(inPlay(), 9));
-
-        assertRegistered(9, STANDINGS);
-        verifyNoInteractions(roundRepo, seasonRepo);
-    }
-
-    @Test
-    void defaultTable_isTheSameRowPreSeasonGives_evenOnceInPlay() {
-        useCase.execute(userId, new RegisterDefaultTableCommand(inPlay()));
-
-        assertRegistered(0, BASELINE);
-    }
-
-    @Test
-    void lockedRoundJoin_worksOnTheLastRoundButNotPastIt() {
-        assertThat(join(inPlay(), LAST_ROUND + 1).getLeft())
-                .isEqualTo(new RegistrationError.Ended(LAST_ROUND + 1, LAST_ROUND));
-        assertNothingSaved();
-
-        assertThat(join(inPlay(), LAST_ROUND).isRight()).isTrue();
-        assertRegistered(LAST_ROUND, BASELINE);
-    }
-
-    @Test
-    void autoJoin_obeysTheSameSeasonRulesAsSigningIn() {
-        Season completed = inPlay().toBuilder().completed(true).build();
-        Season inSetupMode = inPlay().toBuilder().mainContestId(null).build();
-        Season notOpen =
-                inPlay().toBuilder().predictionsOpenAt(atNow.plusDays(1)).build();
-
-        assertAutoJoinRefused(completed, new RegistrationError.Completed());
-        assertAutoJoinRefused(inSetupMode, new RegistrationError.SeasonInSetupMode());
-        assertAutoJoinRefused(notOpen, new RegistrationError.SeasonNotOpen());
-    }
-
-    @Test
-    void autoJoin_leavesAnExistingTableAlone() {
-        SeasonPrediction existing =
-                SeasonPrediction.builder().id(UUID.randomUUID()).build();
-        when(predictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(existing));
-
-        assertThat(join(inPlay(), 5).get().prediction()).isSameAs(existing);
-        assertThat(registerDefault(inPlay()).get().prediction()).isSameAs(existing);
-        assertNothingSaved();
-    }
-
-    private Either<RegistrationError, Registration> join(Season season, int round) {
-        return useCase.execute(userId, new JoinLockedRoundCommand(season, round));
-    }
-
-    private Either<RegistrationError, Registration> registerDefault(Season season) {
-        return useCase.execute(userId, new RegisterDefaultTableCommand(season));
-    }
-
-    private void assertAutoJoinRefused(Season season, RegistrationError expected) {
-        assertThat(join(season, 5).getLeft()).isEqualTo(expected);
-        assertThat(registerDefault(season).getLeft()).isEqualTo(expected);
-        assertNothingSaved();
     }
 
     private Season inPlay() {

@@ -9,7 +9,6 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,19 +26,15 @@ import com.ligitabl.model.outbox.OutboxEvent;
 import com.ligitabl.model.repo.OutboxRepo;
 
 /**
- * The three-hop auto-join chain end to end, against a real database:
+ * The season-welcome chain end to end, against a real database:
  *
  * <pre>
- * SEASON_IN_PLAY  →  auto-join + write one chain event      [tx 1]
- * SEASON_WELCOME_FANOUT  →  one event per recipient          [tx 2]
- * SEASON_WELCOME  →  render + send                           [tx 3..]
+ * SEASON_IN_PLAY  →  one event per recipient     [tx 1]
+ * SEASON_WELCOME  →  render + send               [tx 2..]
  * </pre>
- *
- * <p>Separate from {@code OutboxFailureIsolationIT}, which shares the fixture but needs a
- * class-wide {@code @SpyBean} and so its own Spring context.
  */
 @SpringBootTest
-@DisplayName("Season in-play auto-join chain (real Postgres)")
+@DisplayName("Season welcome chain (real Postgres)")
 class SeasonInPlayChainIT extends AbstractPostgresIT {
 
     @Autowired
@@ -87,10 +82,6 @@ class SeasonInPlayChainIT extends AbstractPostgresIT {
         return outboxRepo.findByIdempotencyKey(key).orElseThrow();
     }
 
-    private String fanoutKey() {
-        return "season-welcome-fanout:" + season.seasonId;
-    }
-
     private String welcomeKey(UUID userId) {
         return "season-welcome:%s:%s".formatted(userId, season.seasonId);
     }
@@ -99,136 +90,48 @@ class SeasonInPlayChainIT extends AbstractPostgresIT {
         return jdbc.queryForObject("SELECT count(*) FROM t_outbox_event WHERE c_event_type = ?", Integer.class, type);
     }
 
-    @Nested
-    @DisplayName("Hop 1 — auto-join")
-    class AutoJoin {
+    @Test
+    @DisplayName("reaches a per-user welcome that renders and sends")
+    void reachesAPerUserWelcomeEmail() throws Exception {
+        UUID user = season.insertPreSeasonUser("chain@example.com");
 
-        @Test
-        @DisplayName("writes a pre-season registration, not a mid-season join")
-        void writesRoundZeroRegistration() throws Exception {
-            UUID user = season.insertUser("returning@example.com");
+        enqueueSeasonInPlay("season-in-play:chain");
+        relayOnce(); // fan out to per-user events
+        relayOnce(); // render + send
 
-            enqueueSeasonInPlay("season-in-play:shape");
-            relayOnce();
-
-            assertThat(stored("season-in-play:shape").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
-
-            // The shape is the entire premise: asserting only that "a row exists" would pass for
-            // a mid-season join too, which would leave the user unscored in the first round.
-            assertThat(jdbc.queryForObject(
-                            "SELECT c_at_round_number FROM t_season_prediction WHERE fk_user_id = ?",
-                            Integer.class,
-                            user))
-                    .as("round 0, so the user is scored from the first round")
-                    .isZero();
-            assertThat(jdbc.queryForObject(
-                            "SELECT c_setup_available FROM t_season_prediction WHERE fk_user_id = ?",
-                            Boolean.class,
-                            user))
-                    .as("they can still build their own table")
-                    .isTrue();
-            assertThat(jdbc.queryForObject(
-                            "SELECT c_last_swap_at IS NULL FROM t_season_prediction WHERE fk_user_id = ?",
-                            Boolean.class,
-                            user))
-                    .as("they have made no swap")
-                    .isTrue();
-            assertThat(jdbc.queryForObject(
-                            "SELECT c_joined_at_round FROM t_entry WHERE fk_user_id = ?", Integer.class, user))
-                    .isZero();
-        }
-
-        @Test
-        @DisplayName("chains the fan-out even when nobody needed auto-joining")
-        void chainsTheFanoutWithNoEligibleUsers() throws Exception {
-        // No users at all, yet the chain still continues: genuine pre-season registrants need
-        // welcoming whether or not anyone was auto-joined.
-            enqueueSeasonInPlay("season-in-play:empty");
-            relayOnce();
-
-            assertThat(stored("season-in-play:empty").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
-            assertThat(outboxRepo.findByIdempotencyKey(fanoutKey())).isPresent();
-        }
-
-        @Test
-        @DisplayName("writes one chain event for the season, not one per user")
-        void writesASingleChainEvent() throws Exception {
-            season.insertUser("a@example.com");
-            season.insertUser("b@example.com");
-            season.insertUser("c@example.com");
-
-            enqueueSeasonInPlay("season-in-play:single-chain");
-            relayOnce();
-
-            assertThat(countEventsOfType(OutboxEventTypes.SEASON_WELCOME_FANOUT))
-                    .isEqualTo(1);
-        }
+        assertThat(stored("season-in-play:chain").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
+        assertThat(stored(welcomeKey(user)).getStatus())
+                .as("template must render and the provider must accept it")
+                .isEqualTo(OutboxEvent.Status.SENT);
     }
 
-    @Nested
-    @DisplayName("Full chain")
-    class FullChain {
+    @Test
+    @DisplayName("a second season start produces no second welcome")
+    void aSecondEventProducesNoDuplicateWelcome() throws Exception {
+        season.insertPreSeasonUser("chain@example.com");
 
-        @Test
-        @DisplayName("reaches a per-user welcome that renders and sends")
-        void reachesAPerUserWelcomeEmail() throws Exception {
-            UUID user = season.insertUser("chain@example.com");
+        enqueueSeasonInPlay("season-in-play:first");
+        relayOnce();
+        relayOnce();
+        enqueueSeasonInPlay("season-in-play:second");
+        relayOnce();
+        relayOnce();
 
-            enqueueSeasonInPlay("season-in-play:chain");
-            relayOnce(); // hop 1: auto-join + chain event
-            relayOnce(); // hop 2: fan out to per-user events
-            relayOnce(); // hop 3: render + send
+        assertThat(stored("season-in-play:second").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
+        assertThat(countEventsOfType(OutboxEventTypes.SEASON_WELCOME)).isEqualTo(1);
+    }
 
-            assertThat(stored(fanoutKey()).getStatus()).isEqualTo(OutboxEvent.Status.SENT);
-            assertThat(stored(welcomeKey(user)).getStatus())
-                    .as("template must render and the provider must accept it")
-                    .isEqualTo(OutboxEvent.Status.SENT);
-        }
+    @Test
+    @DisplayName("gives nobody a table, and welcomes nobody without one")
+    void aUserWithNoTableIsLeftAlone() throws Exception {
+        UUID unregistered = season.insertUser("unregistered@example.com");
 
-        @Test
-        @DisplayName("is idempotent — re-running produces no second welcome")
-        void reRunningProducesNoDuplicateWelcome() throws Exception {
-            season.insertUser("chain@example.com");
+        enqueueSeasonInPlay("season-in-play:unregistered");
+        relayOnce();
 
-            enqueueSeasonInPlay("season-in-play:idempotent");
-            relayOnce();
-            relayOnce();
-            relayOnce();
-
-            assertThat(countEventsOfType(OutboxEventTypes.SEASON_WELCOME)).isEqualTo(1);
-
-            // Idempotency across the whole pipeline, not just one event: every key is re-derived
-            // from the same season and user, so a second pass must collide on all of them.
-            relayOnce();
-            relayOnce();
-            relayOnce();
-
-            assertThat(countEventsOfType(OutboxEventTypes.SEASON_WELCOME)).isEqualTo(1);
-            assertThat(countEventsOfType(OutboxEventTypes.SEASON_WELCOME_FANOUT))
-                    .isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM t_season_prediction", Integer.class))
-                    .isEqualTo(1);
-        }
-
-        @Test
-        @DisplayName("skips a user who opted out of email, but still gives them a table")
-        void optedOutUserIsAutoJoinedButNotEmailed() throws Exception {
-            // The deliberate asymmetry between the two queries: opting out of email must not cost
-            // someone their place in the season.
-            UUID optedOut = season.insertUser("optout@example.com");
-            jdbc.update("UPDATE t_user SET c_results_email_opt_out = true WHERE pk_id = ?", optedOut);
-
-            enqueueSeasonInPlay("season-in-play:optout");
-            relayOnce();
-            relayOnce();
-
-            assertThat(jdbc.queryForObject(
-                            "SELECT count(*) FROM t_season_prediction WHERE fk_user_id = ?", Integer.class, optedOut))
-                    .as("auto-join ignores email preferences")
-                    .isEqualTo(1);
-            assertThat(outboxRepo.findByIdempotencyKey(welcomeKey(optedOut)))
-                    .as("the welcome does not")
-                    .isEmpty();
-        }
+        assertThat(stored("season-in-play:unregistered").getStatus()).isEqualTo(OutboxEvent.Status.SENT);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM t_season_prediction", Integer.class))
+                .isZero();
+        assertThat(outboxRepo.findByIdempotencyKey(welcomeKey(unregistered))).isEmpty();
     }
 }

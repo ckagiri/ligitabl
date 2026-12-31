@@ -59,16 +59,6 @@ public class EnqueueSeasonInPlayUseCase {
             log.debug("[SEASON_IN_PLAY_SKIPPED] season {} is in setup mode", season.getId());
             return;
         }
-        if (season.getPreSeasonOpensAt() == null) {
-            // The eligibility anchor. Without it there is no defensible cohort to auto-join.
-            log.debug("[SEASON_IN_PLAY_SKIPPED] season {} has no preSeasonOpensAt", season.getId());
-            return;
-        }
-        if (season.getInitialRankings() == null || season.getInitialRankings().isEmpty()) {
-            // registerPreSeason applies swaps to this baseline; a null one would NPE per user.
-            log.debug("[SEASON_IN_PLAY_SKIPPED] season {} has no initial rankings", season.getId());
-            return;
-        }
         if (!isFirstRoundStillOpen(season)) {
             return;
         }
@@ -77,10 +67,9 @@ public class EnqueueSeasonInPlayUseCase {
     }
 
     /**
-     * Round-0 rows are scored from round 1, so creating them after round 1 locks would leave those
-     * users a missing or wrong result. A missed window means no auto-join; ROUND_LOCKED catches up
-     * anyone later. Both halves are needed: OPEN alone passes an open later round, and position 1
-     * alone passes a locked round 1.
+     * The welcome email says gameweek 1 is still open, so a missed window means no email. Both
+     * halves are needed: OPEN alone passes an open later round, and position 1 alone passes a
+     * locked round 1.
      */
     private boolean isFirstRoundStillOpen(Season season) {
         Round currentRound = roundRepo.findById(season.getCurrentRoundId()).orElse(null);

@@ -108,11 +108,6 @@ ligitabl:
       initial-delay-ms: ${JOB_WATCHDOG_INITIAL_DELAY_MS:600000}
       alert-cooldown-minutes: ${JOB_WATCHDOG_ALERT_COOLDOWN_MINUTES:360}
 
-  auto-join:
-    # Gives a default table to users who were around during pre-season but never submitted,
-    # at the moment predictions open.
-    enabled: ${AUTO_JOIN_ENABLED:true}
-
   final-table:
     dev-preview:
       # Renders the "Score now (dev)" controls and enables POST /dev/final-table/**.
@@ -170,15 +165,15 @@ ligitabl:
       # Completing the season is a separate admin action long after the last round advanced —
       # so it goes out much sooner.
       season-delay: ${SEGMENT_RESULTS_EMAIL_SEASON_DELAY:PT1H}
+    season-welcome:
+      # Sent once per season, when predictions open, to everyone registered in pre-season.
+      enabled: ${SEASON_WELCOME_ENABLED:true}
     join-reminder:
       # Off by default; deploy.yml turns it on in production.
       enabled: ${JOIN_REMINDER_ENABLED:false}
       # Backoff schedule (days since last seen); a user is emailed once per stage, at the latest
       # stage reached, never more than one per run, and never again after the last stage.
       stage-days: ${JOIN_REMINDER_STAGE_DAYS:1,4,11}
-      # Go quiet this many days before predictions open — auto-join is about to hand these same
-      # users a table.
-      quiet-days-before-predictions-open: ${JOIN_REMINDER_QUIET_DAYS:1}
       cron: ${JOIN_REMINDER_CRON:0 0 9 * * *}
 
   slack:

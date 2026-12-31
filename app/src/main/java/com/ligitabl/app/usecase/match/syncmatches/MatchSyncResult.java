@@ -4,8 +4,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
-import com.ligitabl.model.domain.league.RoundStatus;
-
 import lombok.Builder;
 
 @Builder
@@ -13,7 +11,6 @@ public record MatchSyncResult(
         UUID seasonId,
         UUID roundId,
         int roundPosition,
-        RoundStatus roundStatus,
         int matchesProcessed,
         int matchesUpdated,
         int newlyFinishedMatches,
@@ -28,7 +25,6 @@ public record MatchSyncResult(
                 .seasonId(null)
                 .roundId(null)
                 .roundPosition(0)
-                .roundStatus(RoundStatus.UNKNOWN)
                 .matchesProcessed(0)
                 .matchesUpdated(0)
                 .newlyFinishedMatches(0)

@@ -20,12 +20,11 @@ import com.ligitabl.model.domain.identity.User;
 import com.ligitabl.model.repo.UserRepo;
 
 /**
- * The two auto-join queries are deliberately asymmetric: one ignores email flags, the other
- * enforces them. Each is asserted to select a different exact subset of one shared cohort.
+ * Who gets the season-welcome email: round-0 holders of this season who can be emailed.
  */
 @SpringBootTest
-@DisplayName("Auto-join user queries (real Postgres)")
-class AutoJoinUserQueriesIT extends AbstractPostgresIT {
+@DisplayName("Season welcome recipients (real Postgres)")
+class SeasonWelcomeRecipientsIT extends AbstractPostgresIT {
 
     @Autowired
     JdbcTemplate jdbc;
@@ -33,16 +32,12 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
     @Autowired
     UserRepo userRepo;
 
-    /** This season became joinable 30 days ago; every fixture user is placed either side of it. */
     private static final OffsetDateTime PRE_SEASON_OPENED = OffsetDateTime.now().minusDays(30);
 
     private UUID seasonId;
     private UUID otherSeasonId;
 
-    private UUID activeNoPrediction;
-    private UUID seenBeforePreSeasonOpened;
-    private UUID activeOptedOutNoPrediction;
-    private UUID activeUnverifiedNoPrediction;
+    private UUID noPrediction;
     private UUID roundZeroVerified;
     private UUID roundZeroOptedOut;
     private UUID roundZeroUnverified;
@@ -65,12 +60,7 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
 
         OffsetDateTime now = OffsetDateTime.now();
 
-        activeNoPrediction = insertUser("active@x.com", now.minusDays(5), true, false);
-        // Last in the app before this season existed — never saw it, never declined it.
-        seenBeforePreSeasonOpened = insertUser("pre-window@x.com", now.minusDays(45), true, false, now.minusDays(45));
-        activeOptedOutNoPrediction = insertUser("active-optout@x.com", now.minusDays(5), true, true);
-        activeUnverifiedNoPrediction = insertUser("active-unverified@x.com", now.minusDays(5), false, false);
-
+        noPrediction = insertUser("none@x.com", now.minusDays(5), true, false);
         roundZeroVerified = insertUser("r0-verified@x.com", now.minusDays(5), true, false);
         roundZeroOptedOut = insertUser("r0-optout@x.com", now.minusDays(5), true, true);
         roundZeroUnverified = insertUser("r0-unverified@x.com", now.minusDays(5), false, false);
@@ -85,53 +75,7 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
     }
 
     @Test
-    @DisplayName("findUnjoinedUserIdsActiveSince: seen since pre-season opened, email flags ignored")
-    void unjoinedActiveSinceIgnoresEmailFlags() {
-        var ids = userRepo.findUnjoinedUserIdsActiveSince(seasonId, PRE_SEASON_OPENED);
-
-        assertThat(ids)
-                .as("opted-out and unverified users still deserve a table; last season's player "
-                        + "counts because they have been back since this season opened")
-                .containsExactlyInAnyOrder(
-                        activeNoPrediction,
-                        activeOptedOutNoPrediction,
-                        activeUnverifiedNoPrediction,
-                        returningPlayerFromLastSeason)
-                .doesNotContain(seenBeforePreSeasonOpened, roundZeroVerified, roundOneVerified);
-
-        // The mirror image shows the NOT EXISTS is season-scoped: ask about last season and the
-        // same users swap sides.
-        assertThat(userRepo.findUnjoinedUserIdsActiveSince(otherSeasonId, PRE_SEASON_OPENED.minusYears(1)))
-                .contains(roundZeroVerified, roundOneVerified)
-                .doesNotContain(returningPlayerFromLastSeason);
-    }
-
-    @Test
-    @DisplayName("findUnjoinedUserIdsActiveSince: last seen before pre-season opened is excluded")
-    void lastSeenBeforePreSeasonOpenedIsExcluded() {
-        assertThat(userRepo.findUnjoinedUserIdsActiveSince(seasonId, PRE_SEASON_OPENED))
-                .doesNotContain(seenBeforePreSeasonOpened);
-
-        assertThat(userRepo.findUnjoinedUserIdsActiveSince(seasonId, PRE_SEASON_OPENED.minusDays(30)))
-                .as("same user, earlier anchor — it is the anchor that excludes them, not the user")
-                .contains(seenBeforePreSeasonOpened);
-    }
-
-    @Test
-    @DisplayName("findUnjoinedUserIdsActiveSince: falls back to update_date when never logged in")
-    void unjoinedActiveSinceUsesUpdateDateWhenNeverLoggedIn() {
-        UUID touchedSincePreSeason =
-                insertUser("never-logged-in-recent@x.com", null, true, false, PRE_SEASON_OPENED.plusDays(5));
-        UUID untouchedSincePreSeason =
-                insertUser("never-logged-in-old@x.com", null, true, false, PRE_SEASON_OPENED.minusDays(5));
-
-        assertThat(userRepo.findUnjoinedUserIdsActiveSince(seasonId, PRE_SEASON_OPENED))
-                .contains(touchedSincePreSeason)
-                .doesNotContain(untouchedSincePreSeason);
-    }
-
-    @Test
-    @DisplayName("findMailableUsersWithPreSeasonRegistration: round-0 and mailable only")
+    @DisplayName("round-0 and mailable only")
     void mailablePreSeasonRegistrationsAreRoundZeroAndMailable() {
         var users = userRepo.findMailableUsersWithPreSeasonRegistration(seasonId);
 
@@ -140,11 +84,15 @@ class AutoJoinUserQueriesIT extends AbstractPostgresIT {
                 .as("opted-out and unverified are excluded; round 1 is already committed; "
                         + "another season's round-0 row is irrelevant")
                 .doesNotContain(
-                        roundZeroOptedOut, roundZeroUnverified, roundOneVerified, returningPlayerFromLastSeason);
+                        noPrediction,
+                        roundZeroOptedOut,
+                        roundZeroUnverified,
+                        roundOneVerified,
+                        returningPlayerFromLastSeason);
     }
 
     @Test
-    @DisplayName("findMailableUsersWithPreSeasonRegistration: ignores last-seen entirely")
+    @DisplayName("last-seen is ignored entirely")
     void mailablePreSeasonRegistrationsIgnoreDormancy() {
         // A user who registered in pre-season and then vanished still gets welcomed — they
         // have a table in play and an unspent swap allowance.

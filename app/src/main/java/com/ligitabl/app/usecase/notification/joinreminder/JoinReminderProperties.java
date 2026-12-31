@@ -12,8 +12,6 @@ import lombok.Data;
  *
  * <p>{@code stageDays} must be ascending. A user gets at most one email per run, at the latest stage
  * their time since last seen has reached; see {@link EnqueueJoinRemindersUseCase}.
- * {@code quietDaysBeforePredictionsOpen} suppresses runs just before predictions open, when
- * auto-join is about to give these users a table.
  */
 @Data
 @Component
@@ -21,5 +19,4 @@ import lombok.Data;
 public class JoinReminderProperties {
     private boolean enabled = false;
     private List<Integer> stageDays = List.of(1, 4, 11);
-    private int quietDaysBeforePredictionsOpen = 1;
 }

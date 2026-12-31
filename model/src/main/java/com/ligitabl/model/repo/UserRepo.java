@@ -58,17 +58,9 @@ public interface UserRepo {
 
     void delete(UUID userId);
 
-    List<UUID> findUnjoinedUserIdsAfter(UUID seasonId, OffsetDateTime registeredAfter);
-
-    /**
-     * <p>It asks "have you opened the app at any time since this season became joinable?"
-     * @param activeSince exclusive lower bound on last-seen; must not be null
-     */
-    List<UUID> findUnjoinedUserIdsActiveSince(UUID seasonId, OffsetDateTime activeSince);
-
     /**
      * Verified, non-opted-out users holding a round-0 (pre-season registration) prediction for the
-     * season — auto-joined and genuinely pre-registered alike.
+     * season.
      */
     List<User> findMailableUsersWithPreSeasonRegistration(UUID seasonId);
 

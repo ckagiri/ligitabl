@@ -22,7 +22,7 @@ import org.mockito.quality.Strictness;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.app.usecase.shared.outbox.OutboxEventTypes;
-import com.ligitabl.app.usecase.shared.outbox.SeasonWelcomeFanoutPayload;
+import com.ligitabl.app.usecase.shared.outbox.SeasonInPlayPayload;
 import com.ligitabl.model.domain.identity.Email;
 import com.ligitabl.model.domain.identity.PublicId;
 import com.ligitabl.model.domain.identity.User;
@@ -69,7 +69,7 @@ class EnqueueSeasonWelcomeEmailsUseCaseTest {
         User bob = user("bob@x.com");
         when(userRepo.findMailableUsersWithPreSeasonRegistration(SEASON_ID)).thenReturn(List.of(alice, bob));
 
-        enqueuer.execute(new SeasonWelcomeFanoutPayload(SEASON_ID));
+        enqueuer.execute(new SeasonInPlayPayload(SEASON_ID));
 
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxRepo, times(2)).save(captor.capture());
@@ -88,7 +88,7 @@ class EnqueueSeasonWelcomeEmailsUseCaseTest {
         UUID nextSeason = UUID.randomUUID();
         when(userRepo.findMailableUsersWithPreSeasonRegistration(nextSeason)).thenReturn(List.of(alice));
 
-        enqueuer.execute(new SeasonWelcomeFanoutPayload(nextSeason));
+        enqueuer.execute(new SeasonInPlayPayload(nextSeason));
 
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxRepo).save(captor.capture());
@@ -100,7 +100,7 @@ class EnqueueSeasonWelcomeEmailsUseCaseTest {
     void carriesTheAddressInThePayload() {
         when(userRepo.findMailableUsersWithPreSeasonRegistration(SEASON_ID)).thenReturn(List.of(user("carol@x.com")));
 
-        enqueuer.execute(new SeasonWelcomeFanoutPayload(SEASON_ID));
+        enqueuer.execute(new SeasonInPlayPayload(SEASON_ID));
 
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         verify(outboxRepo).save(captor.capture());
@@ -113,7 +113,7 @@ class EnqueueSeasonWelcomeEmailsUseCaseTest {
                 .thenReturn(List.of(user("bad@x.com"), user("good@x.com")));
         when(outboxRepo.save(any())).thenThrow(new RuntimeException("boom")).thenReturn(true);
 
-        enqueuer.execute(new SeasonWelcomeFanoutPayload(SEASON_ID));
+        enqueuer.execute(new SeasonInPlayPayload(SEASON_ID));
 
         verify(outboxRepo, times(2)).save(any());
     }
@@ -122,7 +122,7 @@ class EnqueueSeasonWelcomeEmailsUseCaseTest {
     void noRecipients_writesNothing() {
         when(userRepo.findMailableUsersWithPreSeasonRegistration(SEASON_ID)).thenReturn(List.of());
 
-        enqueuer.execute(new SeasonWelcomeFanoutPayload(SEASON_ID));
+        enqueuer.execute(new SeasonInPlayPayload(SEASON_ID));
 
         verify(outboxRepo, never()).save(any());
     }

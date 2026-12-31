@@ -31,7 +31,7 @@ interfaces.
   - Helpers and DTOs shared by a feature's slices go in `usecase/<feature>/shared/`. Ones shared across features go in `usecase/shared/`.
   - Features may depend on each other in one direction, never in a cycle. When two features need the same type, move it to `usecase/shared/`.
   - Nothing sits directly in `usecase/<feature>/`.
-  - A use case is a `*UseCase` class whose only public methods are `execute` overloads. When one use case has more than one trigger, each gets an `execute` overload with its own input type: `EnqueueSegmentResultsEmailsUseCase` takes a round payload or a season-completed payload, and `EnsureRegisteredUseCase` takes a user signing in, a `JoinLockedRoundCommand` or a `RegisterDefaultTableCommand`.
+  - A use case is a `*UseCase` class whose only public methods are `execute` overloads. When one use case has more than one trigger, each gets an `execute` overload with its own input type: `EnqueueSegmentResultsEmailsUseCase` takes a round payload or a season-completed payload.
   - Contract types (commands, queries, results, errors) are top-level files in the slice, never nested in the use case.
 - `rest/<feature>/`: JSON controllers and HTTP-only DTOs.
 - `web/…`: Thymeleaf controllers and view helpers.
