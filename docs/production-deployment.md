@@ -74,7 +74,7 @@ Use it in GitHub: **Actions → Release hold → Run workflow**, on `main`.
 | Action | What it does |
 |---|---|
 | Show status | Shows the hold, the live commit, and the commits and migrations waiting |
-| Hold deploys | Turns the hold on. Needs a reason, which anyone can read because the repository is public. Running it again changes the reason |
+| Hold deploys | Turns the hold on. The reason is optional, and anyone can read it because the repository is public. Running it again with a reason changes it |
 | Release and deploy | Turns the hold off and deploys `main`. If nothing is waiting, it only turns the hold off |
 | Deploy once, keep the hold | Deploys `main` and leaves the hold on. It also works with nothing waiting, for example after changing a secret |
 
