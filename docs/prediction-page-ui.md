@@ -451,7 +451,7 @@ Always `currentRound` — future rounds never appear in the dropdown, even when 
 The table switches on `isHistoricalView = !isCurrentRound || (isCurrentRound && seasonCompleted)`:
 
 - **Interactive table** (`!isHistoricalView`): the current round while the season is ongoing — open, locked, completed, finalized. Whether it takes taps is separately gated by `canRearrange`, and submitting by `editMode`.
-- **Historical view** (`isHistoricalView`): past rounds, or the current (last) round once the season completes. Static table with hit indicators, total hits/score/zeroes, season best, and sprint best (`fragments/prediction-historical-view.html`).
+- **Historical view** (`isHistoricalView`): past rounds, or the current (last) round once the season completes. Static table with hit indicators, a colour key counting the picks in each band, total hits/score/zeroes, season best, and sprint best (`fragments/prediction-historical-view.html`).
 
 Mid-season finalized rounds become historical naturally when the pointer advances; only the last round stays "current" after finalization — that's the `seasonCompleted` case.
 

@@ -207,6 +207,7 @@ public class PublicPredictionController {
         model.addAttribute("totalScore", data.totalScore());
         model.addAttribute("totalHits", data.totalHits());
         model.addAttribute("zeroesCount", data.zeroesCount());
+        model.addAttribute("hitDistribution", data.hitDistribution());
         model.addAttribute("maxHitPoints", season.getMaxHitPoints());
         model.addAttribute("swapHistory", swapHistoryFormatter.format(data.roundSwaps()));
         model.addAttribute(

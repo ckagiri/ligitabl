@@ -25,6 +25,7 @@ import com.ligitabl.model.domain.league.Standings;
 import com.ligitabl.model.domain.league.StandingsMetadata;
 import com.ligitabl.model.domain.league.StandingsTeamRank;
 import com.ligitabl.model.domain.league.TeamRank;
+import com.ligitabl.model.domain.prediction.HitDistribution;
 import com.ligitabl.model.domain.prediction.ResultTeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
 import com.ligitabl.model.domain.prediction.RoundSubmission;
@@ -263,6 +264,7 @@ class GetPublicPredictionUseCaseTest {
         assertTrue(result.isRight());
         PublicPredictionViewData data = result.get();
         assertFalse(data.hasRoundResult());
+        assertNull(data.hitDistribution());
         var arsRow = data.rows().stream()
                 .filter(r -> r.getTeamCode().equals("ARS"))
                 .findFirst()
@@ -316,6 +318,7 @@ class GetPublicPredictionUseCaseTest {
         assertEquals(197, data.totalScore());
         assertEquals(3, data.totalHits());
         assertEquals(1, data.zeroesCount());
+        assertEquals(new HitDistribution(1, 0, 1, 0), data.hitDistribution());
         var livRow = data.rows().stream()
                 .filter(r -> r.getTeamCode().equals("LIV"))
                 .findFirst()

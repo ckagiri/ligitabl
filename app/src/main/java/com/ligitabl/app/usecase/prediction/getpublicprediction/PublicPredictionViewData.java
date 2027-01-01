@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import com.ligitabl.app.usecase.shared.dto.PublicRankDto;
 import com.ligitabl.model.domain.league.Match;
+import com.ligitabl.model.domain.prediction.HitDistribution;
 import com.ligitabl.model.domain.prediction.SwapChange;
 
 import lombok.Builder;
@@ -16,6 +17,8 @@ import lombok.Builder;
  *
  * <p>{@code matches}, {@code standingsMap}, {@code pointsMap} and {@code goalDifferenceMap} are
  * populated only for the current round, where they back the points/GD/fixtures/form toggles.
+ *
+ * <p>{@code hitDistribution} is null unless the round is scored.
  *
  * <p>{@code standingsMap} is the authoritative code&rarr;actual-position lookup and must not be
  * rebuilt from {@code rows}: a row's {@code actualPosition} falls back to the <em>predicted</em>
@@ -36,6 +39,7 @@ public record PublicPredictionViewData(
         Integer totalScore,
         Integer totalHits,
         Integer zeroesCount,
+        HitDistribution hitDistribution,
         Map<String, List<Match>> matches,
         Map<String, Integer> standingsMap,
         Map<String, Integer> pointsMap,

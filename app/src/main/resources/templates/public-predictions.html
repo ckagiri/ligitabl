@@ -80,7 +80,7 @@
           </div>
           <div
             th:replace="~{fragments/prediction-public-view :: public-view(
-              ${rows}, ${hasRoundResult}, ${totalScore}, ${totalHits}, ${zeroesCount})}"
+              ${rows}, ${hasRoundResult}, ${totalScore}, ${totalHits}, ${zeroesCount}, ${hitDistribution})}"
           ></div>
           <!--/* Collapsed: on someone else's table the swaps are context, not the point. */-->
           <div th:replace="~{fragments/swap-history :: history(false, true)}"></div>

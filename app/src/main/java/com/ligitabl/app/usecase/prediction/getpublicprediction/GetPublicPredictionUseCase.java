@@ -221,6 +221,7 @@ public class GetPublicPredictionUseCase {
                 .totalHits(sortedRanks.stream().mapToInt(r -> r.getHit()).sum())
                 .zeroesCount(
                         (int) sortedRanks.stream().filter(r -> r.getHit() == 0).count())
+                .hitDistribution(roundResult.hitDistribution())
                 .roundSwaps(swapsForRound(ctx.predictionOpt(), ctx.viewingRound()))
                 .build();
     }
