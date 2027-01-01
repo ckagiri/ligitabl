@@ -385,6 +385,7 @@ public class UserPredictionsController {
             model.addAttribute("totalScore", result.getTotalScore());
             model.addAttribute("totalHits", result.getTotalHits());
             model.addAttribute("zeroesCount", result.getZeroesCount());
+            model.addAttribute("hitDistribution", result.hitDistribution());
             model.addAttribute("seasonBestScore", data.seasonBestScore());
             model.addAttribute("sprintBestScore", data.sprintBestScore());
             model.addAttribute("sprintLabel", data.sprintLabel());

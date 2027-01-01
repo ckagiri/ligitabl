@@ -1,7 +1,8 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
   <body>
-    <!--/* Colour key for read-only tables, where a delta's colour says how close the pick is. The caller sets the text size and colour. */-->
+    <!--/* Colour key for read-only tables, where a delta's colour says how close the pick is. The caller sets the text size and colour.
+         Pass distribution (a HitDistribution) to show how many picks fall in each band; scored tables only. */-->
     <span
       th:fragment="key"
       class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
@@ -9,14 +10,17 @@
       <span class="inline-flex items-center gap-1">
         <span class="h-2 w-2 shrink-0 rounded-full bg-green-600" aria-hidden="true"></span>
         Exact
+        <span th:if="${distribution != null}" th:text="|(${distribution.perfect})|">(5)</span>
       </span>
       <span class="inline-flex items-center gap-1">
         <span class="h-2 w-2 shrink-0 rounded-full bg-yellow-600" aria-hidden="true"></span>
         Within 3
+        <span th:if="${distribution != null}" th:text="|(${distribution.closeCalls + distribution.nearMisses})|">(5)</span>
       </span>
       <span class="inline-flex items-center gap-1">
         <span class="h-2 w-2 shrink-0 rounded-full bg-red-600" aria-hidden="true"></span>
         4+ off
+        <span th:if="${distribution != null}" th:text="|(${distribution.bigMisses})|">(5)</span>
       </span>
     </span>
   </body>
