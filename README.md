@@ -184,7 +184,7 @@ make env-check            # Validate environment files exist
 
 ## CI/CD
 
-The pipeline is defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and runs its jobs in sequence. A push that changes only Markdown files doesn't start it.
+The pipeline is defined in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) and runs its jobs in sequence. A push that changes only Markdown files doesn't start it, and a PR that changes only Markdown files skips the tests.
 
 ### Jobs
 

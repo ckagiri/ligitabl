@@ -26,7 +26,7 @@ This document covers everything worked through to get the production deployment 
 
 ## How deploy.yml works
 
-The workflow lives at `.github/workflows/deploy.yml` and runs these jobs in sequence on every push to `main`: `test`, `gate`, `build-and-push` and `deploy`. Pull requests run only `test`. Two more jobs, the browser tests and the bundle check, run alongside and don't block a deploy. A push that changes only Markdown files doesn't start it.
+The workflow lives at `.github/workflows/deploy.yml` and runs these jobs in sequence on every push to `main`: `test`, `gate`, `build-and-push` and `deploy`. Pull requests run only `test`, and skip it when they change only Markdown files. Two more jobs, the browser tests and the bundle check, run alongside and don't block a deploy. A push that changes only Markdown files doesn't start it.
 
 ### Job 1: `test` — runs on every push and PR
 

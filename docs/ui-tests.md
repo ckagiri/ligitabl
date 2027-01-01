@@ -17,7 +17,7 @@ A failed test leaves `<method>.png` and `<method>.zip` in `app/target/playwright
 
 ## In CI
 
-`.github/workflows/deploy.yml` runs them on every PR and push, in the "Browser Tests" job, after "Run Tests" passes. "Check JS & CSS Bundle" does what `make ui-bundle-check` does. Neither is a required check and the deploy doesn't wait for them, so look at them before merging.
+`.github/workflows/deploy.yml` runs them on every PR and push, in the "Browser Tests" job, after "Run Tests" passes. "Check JS & CSS Bundle" does what `make ui-bundle-check` does. Neither is a required check and the deploy doesn't wait for them, so look at them before merging. A PR that changes only Markdown files skips all three.
 
 A failed test gets one rerun. The `ui-test-results` artifact on the run holds the screenshots, traces and Surefire reports. A trace in there after a green run means a test was flaky.
 

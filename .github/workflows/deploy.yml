@@ -4,7 +4,8 @@ on:
   push:
     branches:
       - main
-    # A push that changes only Markdown has nothing to deploy. PRs still run, for the required checks.
+    # A push that changes only Markdown has nothing to deploy. A PR skips its jobs
+    # instead (see the changes job), because a required check that never starts blocks the merge.
     paths-ignore:
       - '**/*.md'
   pull_request:
@@ -18,7 +19,37 @@ env:
 
 jobs:
   # ============================================================
-  # 1. Tests — runs on every push and PR
+  # Changes — finds PRs that change only Markdown, so the tests can be skipped.
+  #    Jobs test for != 'false', so they still run if this one fails.
+  # ============================================================
+  changes:
+    name: Check for code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+
+    steps:
+      # Depth 2 fetches the PR's merge commit and its parents; the first parent is the base.
+      - name: Checkout code
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Look for files other than Markdown
+        id: diff
+        if: github.event_name == 'pull_request'
+        run: |
+          # --no-renames, so renaming a code file to .md still counts as a code change.
+          if git diff --quiet --no-renames HEAD^1 HEAD -- . ':(exclude)*.md'; then
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ============================================================
+  # 1. Tests — runs on every push and PR, unless a PR changes only Markdown
   #
   #  jOOQ codegen is skipped by default (jooq.codegen.skip=true in model/pom.xml).
   #  Generated sources are NOT committed, so CI must:
@@ -30,6 +61,8 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
 
     services:
       postgres:
@@ -110,6 +143,8 @@ jobs:
   ui-bundle:
     name: Check JS & CSS Bundle
     runs-on: ubuntu-latest
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     timeout-minutes: 5
 
     steps:
