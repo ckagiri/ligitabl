@@ -8,6 +8,9 @@ ports exist only where the core meets the outside world and translates its types
 value comes from one rule held strictly, dependency direction, rather than from layers of
 interfaces.
 
+Several of these rules, the dependency rule and command-query separation among them, are also set out
+in [The Codex of the Eternal Spire](https://github.com/ckagiri/codex-of-the-eternal-spire/blob/main/the_codex_volume_1.md).
+
 ## Modules
 
 - **`model`**: the domain and its persistence.
@@ -42,6 +45,27 @@ interfaces.
   - `CompetitionDefaults` is a plain record that 26 use cases import, yet it lives in `config`. That's fine while `config` has no rule. Move it if `config` ever gains one.
 
 Use case input and output types, and when to group or build large records, are covered in [Backend Development Guide](./backend-dev.md).
+
+## Commands and queries
+
+A use case either changes state or answers a question, never both. This is command-query separation,
+applied to whole use cases.
+
+- **Commands** change state. They're named for the action: `MakeSwapUseCase`, `RenameContestUseCase`. An input record is a `*Command`.
+- **Queries** write nothing, and neither do the helpers they call. Most are named `Get*`, `Compute*` or `Preview*`. An input record is a `*Query`.
+
+Either kind can take plain arguments instead of a record when there are only a few.
+
+A command may still return a value: the error, or what the caller needs to show next, such as the new
+join code or the time of the next swap. It doesn't load a page's worth of data. When a request needs
+both, the adapter calls two use cases: `WhatIfController` runs `ComputeWhatIfUseCase`, then
+`SaveWhatIfPredictionUseCase`.
+
+This isn't CQRS. Commands and queries share one database and the same repos, so a query sees a write
+as soon as it commits. `model.query` gives reads their own shapes, not their own store.
+
+Rule 2 below is the same split seen from the adapters: a write needs a use case, apart from the
+exemptions listed there, and a read for a view doesn't.
 
 ## Dependency rules
 
@@ -85,6 +109,7 @@ The outbox is the exception. `OutboxEventProcessor.processOne` holds one transac
 | 2. Adapters don't call repo writes, bar three exemptions | `AdapterRepoWriteRuleTest` | Build fails |
 | `model`: context direction; `domain` free of `repo`, `infra`, `query`, `outbox`; `domain` and `repo` free of Spring and jOOQ | `ModelDependencyRuleTest` | Build fails |
 | Every `@Scheduled` method is monitored or exempt | `ScheduledJobRegistryTest`, `ManualSchedulingAuditTest` | Build fails |
+| A use case is a command or a query, never both | Review | None |
 | 2. No business rules in adapters | Review | None |
 | 4, 5 | Review | None |
 | When to use `Left` or an exception, and `UseCaseError` or a sealed type ([rules](./dev/functional-either.md)) | Review | None |
@@ -98,6 +123,7 @@ The dependency rules are ArchUnit tests over compiled classes, in test scope. Na
 - Features under `usecase`, `shared` included, have no dependency cycles, and the build enforces it.
 - `model`'s contexts depend in one direction, and `domain` and `repo` are free of Spring and jOOQ. The build enforces both.
 - Adapters don't write through repos outside the three named exemptions, and the build enforces it.
+- Query use cases write nothing.
 - Use cases expose only `execute` overloads, and their contract types are top-level.
 - Error types are sealed, and so is every result type that models more than one outcome, so `switch` is exhaustive. A result that only carries success data is a record or a `@Value` class.
 - Expected failures are `Either` values rather than exceptions. Use cases read the time from an injected `Clock`.
@@ -106,4 +132,5 @@ The dependency rules are ArchUnit tests over compiled classes, in test scope. Na
 **Where it's weaker:**
 - **Business rules leak at the edges.** Adapters with repo access are where rules creep in outside `usecase`: a scheduler choosing who to email, a controller checking account state before calling a use case. The build stops an adapter writing, but not deciding something with what it reads.
 - **Rule 2's business-rule half relies on review alone,** and a review-only rule erodes.
+- **Command-query separation relies on review.** Nothing fails if a query starts writing. One name already misleads: `ComputeWhatIfUseCase` is a query, but its input is `WhatIfCommand`.
 - **Shared helpers are where coupling builds up.** `usecase` has 16 helper classes (`*Support`, `*Service`, `*Helper`, `*Enricher`) beside 92 use cases. `*Support` especially tends to become the place logic goes when nobody wants to write a use case. Prefer a use case or a domain method.
