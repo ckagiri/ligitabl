@@ -452,3 +452,6 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   towards an unchanged pick, so the page doesn't say whether the player improved. The charts are rendered on
   the server from results already stored, so there was no migration and no chart library.
   See [My Season](../prediction-page-ui.md#my-season).
+- Picking a sprint on My Season now changes every chart. The small bars used to keep drawing the gameweeks
+  before it, so the latest sprint looked the same as the season. The left average on a single sprint is now
+  the sprint before it instead of everything before it, and each band says how many places off it covers.

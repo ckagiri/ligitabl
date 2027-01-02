@@ -6,8 +6,8 @@ import java.util.List;
 /**
  * One measure, gameweek by gameweek, with its averages to one decimal, as shown.
  *
- * @param values one per compared gameweek, oldest first
- * @param earlier average over the earlier gameweeks; null when there is no comparison
+ * @param values one per gameweek shown, oldest first
+ * @param earlier average over the earlier gameweeks, shown or not; null when there is no comparison
  * @param recent average over the recent gameweeks
  * @see GameweekSplit
  */

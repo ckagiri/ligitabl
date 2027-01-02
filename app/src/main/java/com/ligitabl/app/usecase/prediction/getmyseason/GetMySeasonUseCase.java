@@ -74,7 +74,7 @@ public class GetMySeasonUseCase {
         int earlier = (int) compared.stream()
                 .filter(gameweek -> range.isEarlier(gameweek.round()))
                 .count();
-        GameweekSplit split = new GameweekSplit(earlier, compared.size() - earlier);
+        GameweekSplit split = new GameweekSplit(earlier, compared.size() - earlier, shown.size());
         return new MySeason(
                 season.getMaxHitPoints(),
                 range,
@@ -82,7 +82,7 @@ public class GetMySeasonUseCase {
                 compared,
                 split,
                 bands(compared, split),
-                teams(comparedResults, split, shown.size()));
+                teams(comparedResults, split));
     }
 
     private List<RoundSpan> scoredSprints(List<GameweekResult> results) {
@@ -132,7 +132,7 @@ public class GetMySeasonUseCase {
                 .toList());
     }
 
-    private List<TeamMisses> teams(List<GameweekResult> results, GameweekSplit split, int shown) {
+    private List<TeamMisses> teams(List<GameweekResult> results, GameweekSplit split) {
         Map<String, List<Integer>> missesByCode = results.stream()
                 .flatMap(r -> r.result().getRankings().stream())
                 .collect(Collectors.groupingBy(
@@ -146,7 +146,7 @@ public class GetMySeasonUseCase {
                 // A team without a miss for every gameweek has nothing to line up against the split.
                 .filter(entry -> entry.getValue().size() == results.size())
                 .map(entry -> TeamMisses.of(
-                        names.getOrDefault(entry.getKey(), entry.getKey()), split.trend(entry.getValue()), shown))
+                        names.getOrDefault(entry.getKey(), entry.getKey()), split.trend(entry.getValue())))
                 .sorted(TeamMisses.BEST_FIRST.reversed())
                 .toList();
     }
