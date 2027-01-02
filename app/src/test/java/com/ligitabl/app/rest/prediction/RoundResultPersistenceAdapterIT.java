@@ -2,6 +2,7 @@ package com.ligitabl.app.rest.prediction;
 
 import static com.ligitabl.app.testsupport.TestIds.randomPublicId;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -20,6 +21,7 @@ import com.ligitabl.app.testsupport.PostgresTestDbCleaner;
 import com.ligitabl.model.domain.prediction.RoundResult;
 import com.ligitabl.model.domain.prediction.RoundSubmission;
 import com.ligitabl.model.domain.prediction.SeasonPrediction;
+import com.ligitabl.model.query.GameweekResult;
 import com.ligitabl.model.repo.RoundResultRepo;
 import com.ligitabl.model.repo.RoundSubmissionRepo;
 import com.ligitabl.model.repo.SeasonPredictionRepo;
@@ -69,6 +71,23 @@ class RoundResultPersistenceAdapterIT extends AbstractPostgresIT {
 
         assertThat(totalScore(lastSeason, 5)).contains(120);
         assertThat(totalScore(thisSeason, 5)).contains(160);
+    }
+
+    @Test
+    @DisplayName("a player's gameweeks come back in order, for one season, up to the cut-off")
+    void findGameweekResults_inRoundOrder() {
+        UUID rival = UUID.randomUUID();
+        insertUser(rival, "rival@test.com");
+        score(userId, lastSeason, 2, 100);
+        score(rival, thisSeason, 2, 110);
+        score(userId, thisSeason, 7, 170);
+        score(userId, thisSeason, 2, 120);
+        score(userId, thisSeason, 10, 180);
+        score(userId, thisSeason, 11, 190);
+
+        assertThat(resultRepo.findGameweekResults(userId, thisSeason, 10))
+                .extracting(GameweekResult::round, gameweek -> gameweek.result().getTotalScore())
+                .containsExactly(tuple(2, 120), tuple(7, 170), tuple(10, 180));
     }
 
     private Optional<Integer> totalScore(UUID seasonId, int round) {

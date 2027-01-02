@@ -3259,6 +3259,89 @@ window.Ligitabl.whatIfRecapCard = function (el) {
     });
 })();
 
+// My Season. The server draws the charts; this tracks the gameweek picked on the points line.
+// Hovering only labels a dot, and clicking selects it, so the pointer can travel to the link above
+// without changing the gameweek on the way.
+window.Ligitabl.mySeasonPage = function (el) {
+    const points = Ligitabl._parseJSON(el.dataset.points, []);
+    return {
+        points,
+        selectedIndex: points.length - 1,
+        hoveredIndex: null,
+        showAll: false,
+
+        get selected() {
+            return this.points[this.selectedIndex];
+        },
+
+        get hovered() {
+            return this.points[this.hoveredIndex ?? this.selectedIndex];
+        },
+
+        hover(event) {
+            this.hoveredIndex = this._nearest(event);
+        },
+
+        select(event) {
+            this.selectedIndex = this.hoveredIndex = this._nearest(event);
+        },
+
+        step(by) {
+            const last = this.points.length - 1;
+            this.selectedIndex = this.hoveredIndex = Math.min(last, Math.max(0, this.selectedIndex + by));
+        },
+
+        changeText() {
+            const change = this.selected.change;
+            if (change === null) return '';
+            if (change === 0) return 'no change';
+            return (change > 0 ? '▲ ' : '▼ ') + Math.abs(change);
+        },
+
+        changeClass() {
+            const change = this.selected.change;
+            if (!change) return 'text-gray-500';
+            return change > 0 ? 'text-green-700' : 'text-red-700';
+        },
+
+        dotClass(index) {
+            if (index === this.selectedIndex) return 'scale-[2]';
+            return index === this.hoveredIndex ? 'scale-150' : '';
+        },
+
+        _nearest(event) {
+            // Measured against the drawn line's box: the hit area is wider.
+            const box = this.$refs.plot.parentElement.getBoundingClientRect();
+            const x = ((event.clientX - box.left) / box.width) * 100;
+            return this.points.reduce(
+                (best, point, i) => (Math.abs(point.x - x) < Math.abs(this.points[best].x - x) ? i : best), 0);
+        },
+    };
+};
+
+// One row of bars on My Season: labels the gameweek under the pointer.
+window.Ligitabl.trendRow = function () {
+    return {
+        label: '',
+        at: 0,
+
+        show(event) {
+            const bars = this.$refs.bars.children;
+            const box = this.$refs.bars.getBoundingClientRect();
+            const index = Math.floor(((event.clientX - box.left) / box.width) * bars.length);
+            const bar = bars[Math.min(bars.length - 1, Math.max(0, index))];
+            const row = this.$refs.row.getBoundingClientRect();
+            const drawn = bar.getBoundingClientRect();
+            this.at = ((drawn.left + drawn.width / 2 - row.left) / row.width) * 100;
+            this.label = bar.dataset.label;
+        },
+
+        hide() {
+            this.label = '';
+        },
+    };
+};
+
 // --- Round Navigation Loading Bar ---
 // NProgress-style sliding bar for HTMX round navigation swaps
 (function () {

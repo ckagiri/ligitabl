@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ligitabl.model.db.tables.records.RoundResultRecord;
 import com.ligitabl.model.domain.prediction.ResultTeamRank;
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.query.GameweekResult;
 import com.ligitabl.model.repo.RoundResultRepo;
 
 import lombok.RequiredArgsConstructor;
@@ -118,6 +119,23 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
                 .fetchOneInto(RoundResultRecord.class);
 
         return Optional.ofNullable(MAPPER.map(record));
+    }
+
+    @Override
+    public List<GameweekResult> findGameweekResults(UUID userId, UUID seasonId, int toRound) {
+        return dsl.select(T_ROUND_SUBMISSION.C_ROUND_POSITION)
+                .select(T_ROUND_RESULT.fields())
+                .from(T_ROUND_RESULT)
+                .join(T_ROUND_SUBMISSION)
+                .on(T_ROUND_RESULT.FK_ROUND_SUBMISSION_ID.eq(T_ROUND_SUBMISSION.PK_ID))
+                .where(T_ROUND_SUBMISSION
+                        .FK_USER_ID
+                        .eq(userId)
+                        .and(T_ROUND_SUBMISSION.FK_SEASON_ID.eq(seasonId))
+                        .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.le(toRound)))
+                .orderBy(T_ROUND_SUBMISSION.C_ROUND_POSITION)
+                .fetch(row -> new GameweekResult(
+                        row.get(T_ROUND_SUBMISSION.C_ROUND_POSITION), MAPPER.map(row.into(T_ROUND_RESULT))));
     }
 
     @Override

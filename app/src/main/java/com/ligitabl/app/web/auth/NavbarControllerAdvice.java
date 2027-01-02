@@ -170,6 +170,10 @@ public class NavbarControllerAdvice {
         if (matchesSection(path, "/leaderboard")) {
             return "leaderboard";
         }
+        // Listed under More rather than My Table, so it comes before the /my-table prefix.
+        if (matchesSection(path, "/my-table/season")) {
+            return "myseason";
+        }
         // /my-table forwards to /predictions/user/**, and a forward rewrites the request URI —
         // the browser still shows /my-table, but this sees the target. Both are My Table.
         if (matchesSection(path, "/my-table") || matchesSection(path, "/predictions/user")) {

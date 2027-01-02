@@ -1,6 +1,6 @@
 # Browser Tests
 
-Playwright tests that drive `/my-table`, `/leaderboard`, `/rounds/{round}/matches`, `/contests/create` and `/contests/{id}` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
+Playwright tests that drive `/my-table`, `/my-table/season`, `/leaderboard`, `/rounds/{round}/matches`, `/contests/create` and `/contests/{id}` in Chromium against the running app and a real Postgres. They pin what the page does today, so a change to its rules shows up as an edit to a test.
 
 ## Running them
 

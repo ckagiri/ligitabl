@@ -113,6 +113,29 @@
                     Final Table
                   </a>
 
+                  <!--/* My Season charts scored gameweeks, so only once the player has had one. */-->
+                  <a
+                    th:if="${!isGuest && joinedAtRound != null && (joinedAtRound < currentRound || seasonCompleted)}"
+                    th:href="@{/my-table/season}"
+                    data-testid="my-season-link"
+                    class="inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap text-xs sm:text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors px-2.5 py-1 rounded-full border border-indigo-200 hover:border-indigo-300 bg-indigo-50"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="w-3.5 h-3.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 17l6-6 4 4 8-9M15 6h6v6" />
+                    </svg>
+                    My Season
+                  </a>
+
                   <!--/* What-If: own predictions, current round; read-only once the round closes. Also
                        for users who haven't joined: they simulate against the baseline, and What-If
                        writes nothing. */-->

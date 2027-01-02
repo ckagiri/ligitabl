@@ -446,3 +446,9 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
 - A player's result for a gameweek is now looked up by season too. Gameweek numbers repeat every season, so
   a player scored in the same gameweek of two seasons would have got an error. The public pages use the
   season in their link, results emails the season of the gameweek, and everything else the current season.
+- My Season shows a player how their own season is going: points by gameweek against their average, how close
+  their picks were, and the teams costing them most and the ones they know best, for the season or a run of
+  sprints. The latest sprint's averages sit beside the gameweeks before it, as numbers only: a team can move
+  towards an unchanged pick, so the page doesn't say whether the player improved. The charts are rendered on
+  the server from results already stored, so there was no migration and no chart library.
+  See [My Season](../prediction-page-ui.md#my-season).

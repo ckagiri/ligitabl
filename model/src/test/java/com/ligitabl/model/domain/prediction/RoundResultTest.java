@@ -34,6 +34,14 @@ class RoundResultTest {
                 .isEqualTo(new HitDistribution(1, 2, 3, 4));
     }
 
+    @Test
+    void pointsLostByBand_addsUpToEveryPointLost() {
+        RoundResult result = resultWithHits(0, 1, 1, 2, 3, 3, 4, 5, 9, 19);
+
+        assertThat(result.pointsLostByBand()).isEqualTo(new HitDistribution(0, 2, 8, 37));
+        assertThat(result.getTotalHits()).isEqualTo(2 + 8 + 37);
+    }
+
     private static RoundResult resultWithHits(int... hits) {
         List<ResultTeamRank> rankings = IntStream.of(hits)
                 .mapToObj(hit -> ResultTeamRank.builder()
