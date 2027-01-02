@@ -15,7 +15,7 @@ public interface RoundResultRepo {
 
     List<RoundResult> findByUserAndSeasonAndRoundPositionRange(UUID userId, UUID seasonId, int fromRound, int toRound);
 
-    Optional<RoundResult> findByUserAndRound(UUID uuid, int roundPosition);
+    Optional<RoundResult> findByUserAndSeasonAndRound(UUID userId, UUID seasonId, int roundPosition);
 
     Optional<RoundResult> findLatestByUserAndSeason(UUID userId, UUID seasonId);
 

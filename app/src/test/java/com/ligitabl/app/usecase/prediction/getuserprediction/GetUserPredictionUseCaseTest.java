@@ -465,7 +465,7 @@ class GetUserPredictionUseCaseTest {
         when(matchRepo.findBySeasonAndRound(seasonId, 10)).thenReturn(Map.of());
         when(matchRepo.findByRoundId(viewingRoundEntity.getId())).thenReturn(List.of());
         when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(roundResultRepo.findByUserAndRound(userId, 8)).thenReturn(Optional.of(roundResult));
+        when(roundResultRepo.findByUserAndSeasonAndRound(userId, seasonId, 8)).thenReturn(Optional.of(roundResult));
         when(competitionRepo.findBySlug("premier-league")).thenReturn(Optional.of(competition));
         when(roundResultRepo.findByUserAndSeasonAndRoundPositionRange(eq(userId), eq(seasonId), anyInt(), eq(8)))
                 .thenReturn(List.of(roundResult));
@@ -517,7 +517,7 @@ class GetUserPredictionUseCaseTest {
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 10)).thenReturn(Map.of());
         when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(roundResultRepo.findByUserAndRound(userId, 10)).thenReturn(Optional.of(roundResult));
+        when(roundResultRepo.findByUserAndSeasonAndRound(userId, seasonId, 10)).thenReturn(Optional.of(roundResult));
         when(competitionRepo.findBySlug("premier-league")).thenReturn(Optional.of(competition));
         when(roundResultRepo.findByUserAndSeasonAndRoundPositionRange(eq(userId), eq(seasonId), anyInt(), eq(10)))
                 .thenReturn(List.of(roundResult));
@@ -550,7 +550,7 @@ class GetUserPredictionUseCaseTest {
         when(roundRepo.findById(roundId)).thenReturn(Optional.of(round));
         when(matchRepo.findBySeasonAndRound(seasonId, 10)).thenReturn(Map.of());
         when(seasonPredictionRepo.findByUserAndSeason(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(roundResultRepo.findByUserAndRound(userId, 10)).thenReturn(Optional.empty());
+        when(roundResultRepo.findByUserAndSeasonAndRound(userId, seasonId, 10)).thenReturn(Optional.empty());
 
         var query = GetUserPredictionQuery.forAuthenticatedUser(userId, seasonId, true, null);
         var result = useCase.execute(query);

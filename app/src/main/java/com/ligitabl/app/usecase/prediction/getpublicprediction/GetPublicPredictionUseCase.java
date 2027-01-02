@@ -191,7 +191,8 @@ public class GetPublicPredictionUseCase {
 
     private PublicPredictionViewData buildHistoricalView(Ctx ctx) {
         User user = ctx.userOpt().get();
-        Optional<RoundResult> roundResultOpt = roundResultRepo.findByUserAndRound(user.getId(), ctx.viewingRound());
+        Optional<RoundResult> roundResultOpt = roundResultRepo.findByUserAndSeasonAndRound(
+                user.getId(), ctx.season().getId(), ctx.viewingRound());
 
         if (roundResultOpt.isEmpty()) {
             // Shouldn't normally happen once round clamping is correct, but degrade gracefully
