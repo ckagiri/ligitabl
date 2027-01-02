@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.ligitabl.model.domain.prediction.RoundResult;
+import com.ligitabl.model.query.GameweekResult;
 
 public interface RoundResultRepo {
     RoundResult save(RoundResult result);
@@ -16,6 +17,9 @@ public interface RoundResultRepo {
     List<RoundResult> findByUserAndSeasonAndRoundPositionRange(UUID userId, UUID seasonId, int fromRound, int toRound);
 
     Optional<RoundResult> findByUserAndSeasonAndRound(UUID userId, UUID seasonId, int roundPosition);
+
+    /** The user's scored rounds in the season up to {@code toRound}, in round order. */
+    List<GameweekResult> findGameweekResults(UUID userId, UUID seasonId, int toRound);
 
     Optional<RoundResult> findLatestByUserAndSeason(UUID userId, UUID seasonId);
 

@@ -1,0 +1,310 @@
+<!doctype html>
+<html
+  xmlns:th="http://www.thymeleaf.org"
+  xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+  layout:decorate="~{layout/base}"
+>
+  <body>
+    <div layout:fragment="content">
+      <div id="my-season-page" class="max-w-4xl mx-auto">
+        <!--/* Page Header */-->
+        <div class="bg-white rounded-lg shadow-sm mb-6">
+          <div class="px-6 py-4 flex items-center justify-between gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold text-gray-900">My Season</h1>
+            <!--/* A plain link, not htmx: the navbar highlight moves between More and My Table. */-->
+            <a
+              th:href="@{/my-table}"
+              class="shrink-0 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-indigo-600 hover:text-indigo-700 transition-colors px-2.5 py-1 rounded-full border border-indigo-200 hover:border-indigo-300 bg-indigo-50"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="w-4 h-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+              My Table
+            </a>
+          </div>
+          <th:block th:if="${season.range.hasChoice()}">
+            <div th:replace="~{fragments/my-season-range :: picker(${season.range})}"></div>
+          </th:block>
+        </div>
+
+        <div
+          th:if="${season.empty}"
+          data-testid="my-season-empty"
+          class="bg-white rounded-lg shadow-sm px-6 py-10 text-center text-sm text-gray-600"
+        >
+          Your first gameweek shows up here once it's scored.
+        </div>
+
+        <div
+          th:unless="${season.empty}"
+          x-data="Ligitabl.mySeasonPage($el)"
+          th:attr="data-points=${pointsJson}"
+        >
+          <!--/* The selected gameweek, and the points line that selects it */-->
+          <section class="bg-white rounded-lg shadow-sm mb-6">
+            <div
+              data-testid="selected-gameweek"
+              aria-live="polite"
+              class="px-6 py-4 border-b border-gray-200"
+              th:with="latest=${chart.latest()}"
+            >
+              <div class="flex items-baseline justify-between gap-3">
+                <p class="flex flex-wrap items-baseline gap-x-1.5 sm:gap-x-2 text-sm text-gray-600">
+                  <span x-text="'GW' + selected.round" th:text="|GW${latest.round}|">GW18</span>
+                  <span class="text-lg font-bold text-gray-900">
+                    <span x-text="selected.score" th:text="${latest.score}">162</span> pts
+                  </span>
+                  <span
+                    class="whitespace-nowrap"
+                    x-text="selected.emoji + ' ' + selected.grade"
+                    th:text="|${latest.emoji} ${latest.grade}|"
+                    >😌 C+</span
+                  >
+                  <!--/* Filled by Alpine: it is empty for a gameweek with none before it. */-->
+                  <span
+                    class="whitespace-nowrap font-medium"
+                    :class="changeClass()"
+                    x-text="changeText()"
+                  ></span>
+                </p>
+                <a
+                  :href="'/my-table?round=' + selected.round"
+                  th:href="@{/my-table(round=${latest.round})}"
+                  aria-label="View gameweek"
+                  class="shrink-0 text-xs sm:text-sm font-medium text-indigo-600 hover:text-indigo-700 hover:underline"
+                  >View <span class="hidden sm:inline">gameweek</span> →</a
+                >
+              </div>
+              <p class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs sm:text-sm text-gray-600">
+                <span>🎯 <span x-text="selected.perfect" th:text="${latest.perfect}">5</span> perfect</span>
+                <span>🤏 <span x-text="selected.closeCalls" th:text="${latest.closeCalls}">4</span>
+                  <span x-text="selected.closeCalls === 1 ? 'close call' : 'close calls'">close calls</span></span>
+                <span>🤷 <span x-text="selected.nearMisses" th:text="${latest.nearMisses}">5</span>
+                  <span x-text="selected.nearMisses === 1 ? 'near miss' : 'near misses'">near misses</span></span>
+                <span>😅 <span x-text="selected.bigMisses" th:text="${latest.bigMisses}">6</span>
+                  <span x-text="selected.bigMisses === 1 ? 'big miss' : 'big misses'">big misses</span></span>
+              </p>
+            </div>
+
+            <div class="px-6 py-4">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-sm font-semibold text-gray-700">Points by gameweek</h2>
+                <p
+                  th:if="${chart.average != null}"
+                  data-testid="average-points"
+                  class="flex items-center gap-1.5 text-xs text-gray-500"
+                >
+                  <span class="w-5 border-t border-dashed border-gray-400" aria-hidden="true"></span>
+                  <span th:text="|average ${chart.average.value}|">average 152</span>
+                </p>
+              </div>
+              <!--/* Margins leave room for the axis labels, the label over the top dot and the latest score. */-->
+              <div class="relative mt-10 mb-7 ml-8 mr-8 h-44 sm:h-56">
+                <div
+                  th:each="tick : ${chart.scores}"
+                  class="absolute inset-x-0 border-t border-gray-100"
+                  th:style="|top: ${tick.at}%|"
+                >
+                  <span
+                    class="absolute -left-8 -translate-y-1/2 text-[11px] tabular-nums text-gray-500"
+                    th:text="${tick.value}"
+                    >160</span
+                  >
+                </div>
+                <span
+                  th:each="tick : ${chart.rounds}"
+                  class="absolute top-full mt-2 -translate-x-1/2 text-[11px] tabular-nums text-gray-500"
+                  th:style="|left: ${tick.at}%|"
+                  th:text="${tick.value}"
+                  >18</span
+                >
+
+                <div
+                  th:if="${chart.average != null}"
+                  data-testid="average-line"
+                  class="absolute inset-x-0 border-t border-dashed border-gray-400"
+                  th:style="|top: ${chart.average.at}%|"
+                ></div>
+
+                <!--/* Stretched to the plot, so only the line is drawn here: text and dots would distort. */-->
+                <svg
+                  class="absolute inset-0 h-full w-full overflow-visible text-indigo-600"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    th:d="${chart.path}"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    vector-effect="non-scaling-stroke"
+                  />
+                </svg>
+
+                <span
+                  th:each="point, it : ${chart.points}"
+                  data-testid="point"
+                  th:attr="data-round=${point.round},data-index=${it.index}"
+                  class="absolute h-1.5 w-1.5 sm:h-2 sm:w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600 ring-1 ring-white transition-transform"
+                  :class="dotClass(+$el.dataset.index)"
+                  th:style="|left: ${point.x}%; top: ${point.y}%|"
+                ></span>
+
+                <th:block th:with="best=${chart.best()}, latest=${chart.latest()}">
+                  <span
+                    x-show="hoveredIndex === null"
+                    class="absolute -translate-y-full whitespace-nowrap pb-2 text-xs font-medium text-gray-700"
+                    th:classappend="${best.x < 15 ? '' : (best.x > 85 ? '-translate-x-full' : '-translate-x-1/2')}"
+                    th:style="|left: ${best.x}%; top: ${best.y}%|"
+                    th:text="|Best ${best.score}|"
+                    >Best 170</span
+                  >
+                  <span
+                    th:if="${latest.round != best.round}"
+                    x-show="hoveredIndex === null"
+                    class="absolute -translate-y-1/2 pl-3 text-xs font-medium text-gray-700"
+                    th:style="|left: ${latest.x}%; top: ${latest.y}%|"
+                    th:text="${latest.score}"
+                    >162</span
+                  >
+                </th:block>
+
+                <div
+                  x-show="hoveredIndex !== null"
+                  x-cloak
+                  data-testid="point-label"
+                  class="pointer-events-none absolute z-10 -translate-y-full"
+                  :class="hovered.x < 15 ? '-translate-x-2' : (hovered.x > 85 ? '-translate-x-full' : '-translate-x-1/2')"
+                  :style="`left: ${hovered.x}%; top: ${hovered.y}%`"
+                >
+                  <div class="mb-2.5 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1.5 text-xs text-white shadow-lg">
+                    <span class="text-gray-300" x-text="'GW' + hovered.round"></span>
+                    <span class="ml-1 font-semibold" x-text="hovered.score + ' pts'"></span>
+                    <span class="ml-1" x-text="hovered.emoji + ' ' + hovered.grade"></span>
+                  </div>
+                </div>
+
+                <!--/* One target over the whole plot, picking the nearest gameweek: late in the season
+                     the dots sit too close together to hit. */-->
+                <div
+                  x-ref="plot"
+                  data-testid="points-plot"
+                  class="absolute -inset-x-3 -inset-y-6 cursor-pointer touch-pan-y rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  tabindex="0"
+                  role="slider"
+                  aria-label="Points by gameweek"
+                  aria-valuemin="1"
+                  th:attr="aria-valuemax=${#lists.size(chart.points)}"
+                  :aria-valuenow="selectedIndex + 1"
+                  :aria-valuetext="`Gameweek ${selected.round}, ${selected.score} points, grade ${selected.grade}`"
+                  @pointermove="hover($event)"
+                  @pointerleave="if ($event.pointerType === 'mouse') hoveredIndex = null"
+                  @click="select($event)"
+                  @click.outside="hoveredIndex = null"
+                  @blur="hoveredIndex = null"
+                  @keydown.left.prevent="step(-1)"
+                  @keydown.right.prevent="step(1)"
+                ></div>
+              </div>
+            </div>
+          </section>
+
+          <section data-testid="bands" class="bg-white rounded-lg shadow-sm mb-6 px-6 py-4">
+            <div class="flex items-end justify-between gap-3">
+              <h2 class="text-sm font-semibold text-gray-700">How close your picks were</h2>
+              <p class="text-[11px] text-gray-500">average a week</p>
+            </div>
+            <div th:replace="~{fragments/my-season-trends :: column-labels}"></div>
+            <th:block
+              th:with="colours=${ {'bg-green-600', 'bg-sky-500', 'bg-amber-500', 'bg-red-600'} }"
+              th:each="row, it : ${bandRows}"
+            >
+              <div th:replace="~{fragments/my-season-trends :: trend-row(${row}, ${colours[it.index]})}"></div>
+            </th:block>
+          </section>
+
+          <section
+            th:unless="${#lists.isEmpty(season.teams)}"
+            class="bg-white rounded-lg shadow-sm mb-6 px-6 py-4"
+          >
+            <div x-show="!showAll">
+              <div data-testid="costliest-teams">
+                <div th:replace="~{fragments/my-season-trends :: teams-heading('Teams costing you most')}"></div>
+                <th:block th:each="row : ${costliestRows}">
+                  <div th:replace="~{fragments/my-season-trends :: trend-row(${row}, 'bg-indigo-500')}"></div>
+                </th:block>
+              </div>
+              <div data-testid="best-known-teams" class="mt-8">
+                <div th:replace="~{fragments/my-season-trends :: teams-heading('Teams you know best')}"></div>
+                <th:block th:each="row : ${bestKnownRows}">
+                  <div th:replace="~{fragments/my-season-trends :: trend-row(${row}, 'bg-indigo-500')}"></div>
+                </th:block>
+              </div>
+            </div>
+            <div x-show="showAll" x-cloak data-testid="all-teams">
+              <div th:replace="~{fragments/my-season-trends :: teams-heading('All teams')}"></div>
+              <th:block th:each="row : ${allTeamRows}">
+                <div th:replace="~{fragments/my-season-trends :: trend-row(${row}, 'bg-indigo-500')}"></div>
+              </th:block>
+            </div>
+
+            <div class="mt-5 text-center">
+              <button
+                type="button"
+                @click="showAll = !showAll"
+                th:attr="data-teams=${#lists.size(season.teams)}"
+                x-text="showAll ? 'Show fewer' : 'Show all ' + $el.dataset.teams"
+                class="px-4 py-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-700 rounded-full border border-indigo-200 hover:border-indigo-300 bg-indigo-50 transition-colors"
+              >
+                Show all
+              </button>
+            </div>
+          </section>
+
+          <details class="bg-white rounded-lg shadow-sm mb-6 px-6 py-4">
+            <summary class="cursor-pointer text-sm font-medium text-gray-700">See the numbers</summary>
+            <div class="mt-3 overflow-x-auto">
+              <table data-testid="numbers" class="min-w-full text-sm tabular-nums text-gray-700">
+                <thead class="text-xs text-gray-500">
+                  <tr>
+                    <th scope="col" class="py-2 pr-3 text-left font-medium">GW</th>
+                    <th scope="col" class="px-2 py-2 text-right font-medium">Points</th>
+                    <th scope="col" class="px-2 py-2 text-left font-medium">Grade</th>
+                    <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🎯</span><span class="sr-only">Perfect</span></th>
+                    <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🤏</span><span class="sr-only">Close calls</span></th>
+                    <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🤷</span><span class="sr-only">Near misses</span></th>
+                    <th scope="col" class="pl-2 py-2 text-right font-medium"><span aria-hidden="true">😅</span><span class="sr-only">Big misses</span></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                  <tr th:each="point : ${chart.points}">
+                    <td class="py-1.5 pr-3" th:text="${point.round}">18</td>
+                    <td class="px-2 py-1.5 text-right font-semibold" th:text="${point.score}">162</td>
+                    <td class="px-2 py-1.5 whitespace-nowrap" th:text="|${point.emoji} ${point.grade}|">😌 C+</td>
+                    <td class="px-2 py-1.5 text-right" th:text="${point.perfect}">5</td>
+                    <td class="px-2 py-1.5 text-right" th:text="${point.closeCalls}">4</td>
+                    <td class="px-2 py-1.5 text-right" th:text="${point.nearMisses}">5</td>
+                    <td class="pl-2 py-1.5 text-right" th:text="${point.bigMisses}">6</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

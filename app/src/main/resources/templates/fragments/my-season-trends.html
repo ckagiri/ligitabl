@@ -1,0 +1,82 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <div th:fragment="teams-heading(title)">
+      <div class="flex items-end justify-between gap-3">
+        <h2 class="text-sm font-semibold text-gray-700" th:text="${title}">Teams costing you most</h2>
+        <p class="text-[11px] text-gray-500 whitespace-nowrap">average places off</p>
+      </div>
+      <div th:replace="~{fragments/my-season-trends :: column-labels}"></div>
+    </div>
+
+    <!--/* Which gameweeks each average covers. Widths match the averages in trend-row. */-->
+    <div
+      th:fragment="column-labels"
+      class="flex justify-end gap-2 pb-1 border-b border-gray-200 text-[11px] font-medium text-gray-600"
+    >
+      <span th:if="${earlierLabel != null}" class="w-16 text-right whitespace-nowrap" th:text="${earlierLabel}">GW1–13</span>
+      <span class="w-16 text-right whitespace-nowrap" th:text="${recentLabel}">GW14–18</span>
+    </div>
+
+    <!--/* One measure, from a TrendRow: a bar per gameweek, paler for the ones in the earlier
+         average. Hovering or tapping labels the gameweek under the pointer. */-->
+    <div
+      th:fragment="trend-row(row, barClass)"
+      data-testid="trend-row"
+      class="py-2.5"
+      x-data="Ligitabl.trendRow()"
+      @click.outside="hide()"
+    >
+      <p class="truncate text-sm font-medium text-gray-900">
+        <span data-testid="trend-name" th:text="${row.name}">Man Utd</span>
+        <span th:if="${row.note != null}" class="ml-1 text-xs font-normal text-gray-500" th:text="${row.note}">88 pts lost</span>
+      </p>
+      <div x-ref="row" class="relative mt-1 flex items-end gap-2">
+        <div
+          x-ref="bars"
+          data-testid="bars"
+          class="flex h-7 min-w-0 flex-1 cursor-pointer touch-pan-y items-end border-b border-gray-200"
+          aria-hidden="true"
+          @pointermove="show($event)"
+          @click="show($event)"
+          @pointerleave="if ($event.pointerType === 'mouse') hide()"
+        >
+          <span
+            th:each="bar : ${row.bars}"
+            class="flex h-full min-w-0 flex-1 items-end justify-center px-[0.5px]"
+            th:attr="data-label=${bar.label}"
+          >
+            <span
+              class="w-full max-w-[24px] rounded-t-sm"
+              th:classappend="${barClass + (bar.earlier ? ' opacity-50' : '')}"
+              th:style="|height: ${bar.height}%|"
+            ></span>
+          </span>
+        </div>
+        <span
+          th:if="${row.earlier != null}"
+          class="w-16 text-right text-sm tabular-nums text-gray-600"
+          th:text="${row.earlier}"
+          >6.0</span
+        >
+        <span class="w-16 text-right text-sm font-semibold tabular-nums text-gray-900" th:text="${row.recent}">2.0</span>
+
+        <!--/* Shifted left by its own position, so it never leaves the row at either end. */-->
+        <div
+          x-show="label"
+          x-cloak
+          data-testid="bar-label"
+          class="pointer-events-none absolute top-full z-10 mt-1.5 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1.5 text-xs font-medium text-white shadow-lg"
+          :style="`left: ${at}%; transform: translateX(-${at}%)`"
+          x-text="label"
+        ></div>
+        <span
+          x-show="label"
+          x-cloak
+          class="pointer-events-none absolute -bottom-1 h-1 w-1 -translate-x-1/2 rounded-full bg-gray-900"
+          :style="`left: ${at}%`"
+        ></span>
+      </div>
+    </div>
+  </body>
+</html>

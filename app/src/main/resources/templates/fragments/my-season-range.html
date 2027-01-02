@@ -1,0 +1,96 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <body>
+    <!--/* Picks the gameweeks My Season shows. Plain links and a plain form rather than htmx, so each
+         range is an ordinary page and Back works.
+
+         range: a SeasonRange with more than one sprint */-->
+    <div th:fragment="picker(range)" data-testid="range-picker" class="px-6 pb-4 space-y-3">
+      <div
+        class="overflow-x-auto pb-1"
+        style="scrollbar-width: none"
+        x-data
+        x-init="$nextTick(() => {
+          const current = $el.querySelector('[aria-current]');
+          if (current) $el.scrollLeft = current.offsetLeft - ($el.clientWidth - current.offsetWidth) / 2;
+        })"
+      >
+        <nav aria-label="Gameweeks shown" class="relative flex gap-1.5 min-w-max">
+          <a
+            th:href="@{/my-table/season}"
+            th:attr="aria-current=${range.season ? 'true' : null}"
+            class="flex items-center px-3 py-1.5 text-xs font-bold rounded-md border transition"
+            th:classappend="${range.season
+              ? 'border-indigo-500 bg-indigo-600 text-white'
+              : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
+            >Season</a
+          >
+          <a
+            th:each="sprint : ${range.sprints}"
+            th:with="selected=${range.isOnly(sprint)}"
+            th:href="@{/my-table/season(from=${sprint.from},to=${sprint.to})}"
+            th:attr="aria-current=${selected ? 'true' : null}"
+            class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md border transition whitespace-nowrap"
+            th:classappend="${selected
+              ? 'border-indigo-500 bg-indigo-600 text-white'
+              : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
+          >
+            <span class="font-bold" th:text="${sprint.code}">S3</span>
+            <span class="text-[10px] opacity-75" th:text="|GW ${sprint.from}–${sprint.to}|">GW 10–14</span>
+          </a>
+        </nav>
+      </div>
+
+      <!--/* Reset on pageshow: a page restored by Back keeps the options picked on the way out. */-->
+      <form
+        th:action="@{/my-table/season}"
+        method="get"
+        x-data="{
+          submit(changed, other, wrongOrder) {
+            if (wrongOrder) other.selectedIndex = changed.selectedIndex;
+            $el.closest('form').submit();
+          }
+        }"
+        @pageshow.window="$el.reset()"
+        class="flex items-center gap-2 text-sm text-gray-600"
+      >
+        <label for="range-from">From</label>
+        <select
+          id="range-from"
+          name="from"
+          x-ref="from"
+          autocomplete="off"
+          @change="submit($refs.from, $refs.to, $refs.from.selectedIndex > $refs.to.selectedIndex)"
+          class="px-3 py-1.5 text-sm border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option
+            th:each="sprint : ${range.sprints}"
+            th:value="${sprint.from}"
+            th:selected="${sprint == range.first}"
+            th:text="|GW${sprint.from}|"
+          >
+            GW10
+          </option>
+        </select>
+        <label for="range-to">to</label>
+        <select
+          id="range-to"
+          name="to"
+          x-ref="to"
+          autocomplete="off"
+          @change="submit($refs.to, $refs.from, $refs.from.selectedIndex > $refs.to.selectedIndex)"
+          class="px-3 py-1.5 text-sm border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
+        >
+          <option
+            th:each="sprint : ${range.sprints}"
+            th:value="${sprint.to}"
+            th:selected="${sprint == range.last}"
+            th:text="|GW${sprint.to}|"
+          >
+            GW14
+          </option>
+        </select>
+      </form>
+    </div>
+  </body>
+</html>

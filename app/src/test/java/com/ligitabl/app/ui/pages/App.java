@@ -45,6 +45,10 @@ public class App {
         return new MyTablePage(page);
     }
 
+    public MySeasonPage mySeason() {
+        return new MySeasonPage(page);
+    }
+
     public MatchesPage matches() {
         return new MatchesPage(page);
     }

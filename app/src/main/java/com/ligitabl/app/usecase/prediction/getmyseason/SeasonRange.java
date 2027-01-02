@@ -1,0 +1,66 @@
+package com.ligitabl.app.usecase.prediction.getmyseason;
+
+import java.util.List;
+
+import com.ligitabl.model.domain.league.RoundSpan;
+
+/**
+ * The gameweeks a player chose to see, always whole sprints, and how they split into two averages.
+ * Recent is the last sprint in view and earlier is the rest of the range. A single sprint has no
+ * rest, so it is set against every gameweek before it.
+ *
+ * @param sprints the sprints to choose from: those with a scored gameweek, in order
+ * @param first first sprint in view; null when there are no sprints
+ * @param last last sprint in view; null when there are no sprints
+ */
+public record SeasonRange(List<RoundSpan> sprints, RoundSpan first, RoundSpan last) {
+
+    public SeasonRange {
+        sprints = List.copyOf(sprints);
+    }
+
+    /** Widens to whole sprints. Shows the season when nothing was scored between the two gameweeks. */
+    static SeasonRange of(List<RoundSpan> sprints, Integer from, Integer to) {
+        if (sprints.isEmpty()) {
+            return new SeasonRange(sprints, null, null);
+        }
+        RoundSpan first = sprints.stream()
+                .filter(sprint -> from == null || sprint.getTo() >= from)
+                .findFirst()
+                .orElse(null);
+        RoundSpan last = sprints.reversed().stream()
+                .filter(sprint -> to == null || sprint.getFrom() <= to)
+                .findFirst()
+                .orElse(null);
+        if (first == null || last == null || first.getFrom() > last.getFrom()) {
+            return new SeasonRange(sprints, sprints.getFirst(), sprints.getLast());
+        }
+        return new SeasonRange(sprints, first, last);
+    }
+
+    /** With a single sprint, that sprint and the season are the same. */
+    public boolean hasChoice() {
+        return sprints.size() > 1;
+    }
+
+    public boolean isSeason() {
+        return sprints.isEmpty() || (first.equals(sprints.getFirst()) && last.equals(sprints.getLast()));
+    }
+
+    public boolean isOnly(RoundSpan sprint) {
+        return !isSeason() && first.equals(sprint) && last.equals(sprint);
+    }
+
+    boolean shows(int round) {
+        return isSeason() || (first.getFrom() <= round && round <= last.getTo());
+    }
+
+    /** Whether a gameweek counts in either average. */
+    boolean compares(int round) {
+        return shows(round) || (first.equals(last) && round < first.getFrom());
+    }
+
+    boolean isEarlier(int round) {
+        return last != null && round < last.getFrom();
+    }
+}

@@ -3,6 +3,7 @@ package com.ligitabl.model.domain.prediction;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
 
 import com.ligitabl.model.domain.AbstractModel;
 
@@ -41,6 +42,15 @@ public class RoundResult extends AbstractModel<UUID> {
     }
 
     public HitDistribution hitDistribution() {
+        return byBand(hit -> 1);
+    }
+
+    /** The points lost to the picks in each band, rather than how many picks there were. */
+    public HitDistribution pointsLostByBand() {
+        return byBand(hit -> hit);
+    }
+
+    private HitDistribution byBand(IntUnaryOperator amount) {
         int perfect = 0;
         int closeCalls = 0;
         int nearMisses = 0;
@@ -49,13 +59,13 @@ public class RoundResult extends AbstractModel<UUID> {
         for (ResultTeamRank ranking : rankings) {
             int hit = ranking.getHit();
             if (hit == 0) {
-                perfect++;
+                perfect += amount.applyAsInt(hit);
             } else if (hit == 1) {
-                closeCalls++;
+                closeCalls += amount.applyAsInt(hit);
             } else if (hit <= 3) {
-                nearMisses++;
+                nearMisses += amount.applyAsInt(hit);
             } else {
-                bigMisses++;
+                bigMisses += amount.applyAsInt(hit);
             }
         }
 

@@ -39,6 +39,7 @@ class NavbarActiveNavTest {
         "/my-table, mytable",
         "/my-table/guest, mytable",
         "/my-table/what-if, mytable",
+        "/my-table/season, myseason",
         // /my-table forwards to these, and a forward rewrites the request URI, so the advice
         // never sees /my-table on a real request — only the forward target.
         "/predictions/user/me, mytable",

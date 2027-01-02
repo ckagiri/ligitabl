@@ -443,7 +443,7 @@
                   @click.away="moreMenuOpen = false"
                   type="button"
                   class="flex items-center space-x-1 text-gray-700 hover:text-indigo-600 px-3 py-2 rounded-md text-sm font-medium transition"
-                  th:classappend="${activeNav == 'finaltable' or activeNav == 'about' or activeNav == 'faq'} ? 'text-indigo-700 font-semibold' : ''"
+                  th:classappend="${activeNav == 'myseason' or activeNav == 'finaltable' or activeNav == 'about' or activeNav == 'faq'} ? 'text-indigo-700 font-semibold' : ''"
                 >
                   <span>More</span>
                   <svg
@@ -474,6 +474,14 @@
                   class="absolute left-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 z-50"
                 >
                   <div class="py-1">
+                    <a
+                      th:href="@{/my-table/season}"
+                      class="block px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 transition"
+                      th:classappend="${activeNav == 'myseason'} ? 'bg-indigo-50 text-indigo-700 font-semibold' : ''"
+                      th:aria-current="${activeNav == 'myseason'} ? 'page' : null"
+                      @click="moreMenuOpen = false"
+                      >My Season</a
+                    >
                     <a
                       th:href="@{/final-table}"
                       class="block px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 transition"
@@ -901,7 +909,7 @@
                 type="button"
                 @click="mobileMoreOpen = !mobileMoreOpen"
                 class="w-full flex items-center justify-between text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-md text-base font-medium"
-                th:classappend="${activeNav == 'finaltable' or activeNav == 'about' or activeNav == 'faq'} ? 'text-indigo-700 font-semibold' : ''"
+                th:classappend="${activeNav == 'myseason' or activeNav == 'finaltable' or activeNav == 'about' or activeNav == 'faq'} ? 'text-indigo-700 font-semibold' : ''"
               >
                 <span>More</span>
                 <svg
@@ -921,6 +929,13 @@
                 </svg>
               </button>
               <div x-show="mobileMoreOpen" x-cloak class="pl-3">
+                <a
+                  th:href="@{/my-table/season}"
+                  class="block text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-md text-base font-medium"
+                  th:classappend="${activeNav == 'myseason'} ? 'bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-50' : ''"
+                  th:aria-current="${activeNav == 'myseason'} ? 'page' : null"
+                  >My Season</a
+                >
                 <a
                   th:href="@{/final-table}"
                   class="block text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-md text-base font-medium"
