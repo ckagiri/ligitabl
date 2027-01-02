@@ -18,7 +18,7 @@
       >
         <nav aria-label="Gameweeks shown" class="relative flex gap-1.5 min-w-max">
           <a
-            th:href="@{/my-table/season}"
+            th:href="@{/my-table/season(from=${range.sprints[0].from},to=${range.sprints[range.sprints.size() - 1].to})}"
             th:attr="aria-current=${range.season ? 'true' : null},data-shown=${range.season ? 'all' : null}"
             class="flex items-center px-3 py-1.5 text-xs font-bold rounded-md border transition"
             th:classappend="${range.season

@@ -74,11 +74,11 @@ class MySeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("tints the sprints in a range, and tapping one shows it alone")
-    void tintsTheSprintsInARange() {
+    @DisplayName("opens on the last two sprints, and tapping either shows it alone")
+    void opensOnTheLastTwoSprints() {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
 
-        mySeason.from(10).assertRange(10, 19);
+        mySeason.assertRange(10, 19);
         mySeason.assertLit(null);
         mySeason.assertPartOfRange("S3", "S4");
         mySeason.assertGameweeksDrawn(9);
@@ -93,10 +93,10 @@ class MySeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("opens on the season, then shows one sprint or several from one boundary to another")
+    @DisplayName("shows the season, one sprint, or several from one boundary to another")
     void picksARange() {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
-        mySeason.assertRange(1, 19);
+        mySeason.show("Season").assertRange(1, 19);
         mySeason.assertLit("Season");
         mySeason.assertPartOfRange();
         mySeason.assertGameweeksDrawn(18);
@@ -186,6 +186,7 @@ class MySeasonUiIT extends AbstractUiIT {
         MySeasonPage mySeason = app.loginAs(player).onPhone().mySeason().open();
 
         mySeason.assertNoSidewaysScroll();
+        mySeason.show("Season").assertNoSidewaysScroll();
         mySeason.seeTheNumbers().assertNoSidewaysScroll();
         mySeason.assertBarLabel("bands", "Big misses", 1, "GW1 · 2 big misses · 14 pts lost");
         mySeason.assertNoSidewaysScroll();

@@ -462,3 +462,5 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
 - My Season opens on the whole season again, where the two averages set the latest sprint against everything
   before it. The last two sprints are a From / To pick. The grade now shows once, in the summary above the
   points line, and no longer on hover or in the table of numbers.
+- My Season went back to opening on the last two sprints, so the first thing a player sees is the latest
+  sprint against the one before. The season is one tap away.
