@@ -15,17 +15,22 @@ import com.ligitabl.model.domain.league.RoundSpan;
  */
 public record SeasonRange(List<RoundSpan> sprints, RoundSpan first, RoundSpan last) {
 
+    private static final int OPENING_SPRINTS = 2;
+
     public SeasonRange {
         sprints = List.copyOf(sprints);
     }
 
     /**
-     * Widens to whole sprints. Shows the season when asked for nothing, or for gameweeks with nothing
-     * scored.
+     * Widens to whole sprints. Shows the last two sprints when asked for nothing, or for gameweeks
+     * with nothing scored.
      */
     static SeasonRange of(List<RoundSpan> sprints, Integer from, Integer to) {
         if (sprints.isEmpty()) {
             return new SeasonRange(sprints, null, null);
+        }
+        if (from == null && to == null) {
+            return opening(sprints);
         }
         RoundSpan first = sprints.stream()
                 .filter(sprint -> from == null || sprint.getTo() >= from)
@@ -36,9 +41,13 @@ public record SeasonRange(List<RoundSpan> sprints, RoundSpan first, RoundSpan la
                 .findFirst()
                 .orElse(null);
         if (first == null || last == null || first.getFrom() > last.getFrom()) {
-            return new SeasonRange(sprints, sprints.getFirst(), sprints.getLast());
+            return opening(sprints);
         }
         return new SeasonRange(sprints, first, last);
+    }
+
+    private static SeasonRange opening(List<RoundSpan> sprints) {
+        return new SeasonRange(sprints, sprints.get(Math.max(0, sprints.size() - OPENING_SPRINTS)), sprints.getLast());
     }
 
     /** With a single sprint, that sprint and the season are the same. */
