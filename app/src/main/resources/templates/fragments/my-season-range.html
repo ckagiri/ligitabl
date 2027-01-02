@@ -2,7 +2,8 @@
 <html xmlns:th="http://www.thymeleaf.org">
   <body>
     <!--/* Picks the gameweeks My Season shows. Plain links and a plain form rather than htmx, so each
-         range is an ordinary page and Back works.
+         range is an ordinary page and Back works. A solid box is exactly what is showing and a tinted
+         one is part of it; either way, a sprint's box shows just that sprint.
 
          range: a SeasonRange with more than one sprint */-->
     <div th:fragment="picker(range)" data-testid="range-picker" class="px-6 pb-4 space-y-3">
@@ -11,14 +12,14 @@
         style="scrollbar-width: none"
         x-data
         x-init="$nextTick(() => {
-          const current = $el.querySelector('[aria-current]');
+          const current = [...$el.querySelectorAll('[data-shown]')].at(-1);
           if (current) $el.scrollLeft = current.offsetLeft - ($el.clientWidth - current.offsetWidth) / 2;
         })"
       >
         <nav aria-label="Gameweeks shown" class="relative flex gap-1.5 min-w-max">
           <a
-            th:href="@{/my-table/season}"
-            th:attr="aria-current=${range.season ? 'true' : null}"
+            th:href="@{/my-table/season(from=${range.sprints[0].from},to=${range.sprints[range.sprints.size() - 1].to})}"
+            th:attr="aria-current=${range.season ? 'true' : null},data-shown=${range.season ? 'all' : null}"
             class="flex items-center px-3 py-1.5 text-xs font-bold rounded-md border transition"
             th:classappend="${range.season
               ? 'border-indigo-500 bg-indigo-600 text-white'
@@ -27,13 +28,15 @@
           >
           <a
             th:each="sprint : ${range.sprints}"
-            th:with="selected=${range.isOnly(sprint)}"
+            th:with="selected=${range.isOnly(sprint)},oneOfSeveral=${range.isOneOfSeveral(sprint)}"
             th:href="@{/my-table/season(from=${sprint.from},to=${sprint.to})}"
-            th:attr="aria-current=${selected ? 'true' : null}"
+            th:attr="aria-current=${selected ? 'true' : null},data-shown=${selected ? 'all' : (oneOfSeveral ? 'part' : null)}"
             class="flex flex-col items-center px-3 py-1.5 text-xs font-medium rounded-md border transition whitespace-nowrap"
             th:classappend="${selected
               ? 'border-indigo-500 bg-indigo-600 text-white'
-              : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900'}"
+              : (oneOfSeveral
+                ? 'border-indigo-300 bg-indigo-50 text-indigo-700 hover:border-indigo-400'
+                : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-gray-900')}"
           >
             <span class="font-bold" th:text="${sprint.code}">S3</span>
             <span class="text-[10px] opacity-75" th:text="|GW ${sprint.from}–${sprint.to}|">GW 10–14</span>

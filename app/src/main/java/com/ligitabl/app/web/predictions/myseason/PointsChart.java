@@ -1,34 +1,39 @@
 package com.ligitabl.app.web.predictions.myseason;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import com.ligitabl.app.usecase.prediction.getmyseason.Gameweek;
+import com.ligitabl.app.usecase.prediction.getmyseason.MySeason;
 import com.ligitabl.model.domain.prediction.ScoreTier;
 
 /**
  * Where everything on the points line goes, in percent of the plot: x from the left, y from the top.
  * The axis covers the player's own range rather than starting at zero, or the ups and downs would
- * flatten out.
+ * flatten out. An average of gameweeks that aren't in view runs the full width, as does the other one.
  *
  * @param path SVG path data; it breaks where a gameweek is missing
- * @param average null for a single gameweek, where it is just that score
+ * @param earlier null with nothing to set the recent gameweeks against
+ * @param recent null when there is only one gameweek to average, where it is just that score
  */
-public record PointsChart(List<Point> points, List<Tick> scores, List<Tick> rounds, String path, Average average) {
+public record PointsChart(
+        List<Point> points, List<Tick> scores, List<Tick> rounds, String path, Average earlier, Average recent) {
 
     private static final int STEP = 10;
     private static final int MIN_RANGE = 40;
     private static final int MAX_SCORE_TICKS = 6;
     private static final int MAX_ROUND_TICKS = 9;
 
-    /** @param change points against the gameweek before; null without one */
     public record Point(
             int round,
             int score,
-            Integer change,
             String emoji,
             String grade,
             int perfect,
@@ -41,14 +46,16 @@ public record PointsChart(List<Point> points, List<Tick> scores, List<Tick> roun
     public record Tick(int value, double at) {}
 
     /**
-     * @param value to the nearest point
-     * @param at where the unrounded average goes
+     * @param at from the top
+     * @param from where the line starts, from the left
+     * @param to where it ends, from the left
      */
-    public record Average(int value, double at) {}
+    public record Average(BigDecimal value, double at, double from, double to) {}
 
-    /** @param gameweeks at least one, in round order */
-    static PointsChart of(List<Gameweek> gameweeks, int maxScore) {
-        Axis scoreAxis = Axis.covering(gameweeks, maxScore);
+    /** @param season with at least one gameweek */
+    static PointsChart of(MySeason season) {
+        List<Gameweek> gameweeks = season.gameweeks();
+        Axis scoreAxis = Axis.covering(season);
         int firstRound = gameweeks.getFirst().round();
         int lastRound = gameweeks.getLast().round();
 
@@ -63,7 +70,6 @@ public record PointsChart(List<Point> points, List<Tick> scores, List<Tick> roun
             points.add(new Point(
                     gameweek.round(),
                     gameweek.score(),
-                    gameweek.change(),
                     tier.getEmoji(),
                     tier.getLetter(),
                     gameweek.picks().perfect(),
@@ -75,20 +81,24 @@ public record PointsChart(List<Point> points, List<Tick> scores, List<Tick> roun
             path.append(String.format(Locale.ROOT, "%s%.2f %.2f", follows ? "L" : "M", x, y));
             previous = gameweek;
         }
+        int earlierShown = season.split().earlierShown();
+        // Halfway between the two gameweeks, so a sprint with only one still gets a line.
+        double join = earlierShown == 0
+                ? 0
+                : (points.get(earlierShown - 1).x() + points.get(earlierShown).x()) / 2;
+        BigDecimal earlier = season.points().earlier();
+        BigDecimal recent = season.points().recent();
         return new PointsChart(
                 points,
                 scoreAxis.ticks(),
                 roundTicks(firstRound, lastRound),
                 path.toString(),
-                average(gameweeks, scoreAxis));
-    }
-
-    private static Average average(List<Gameweek> gameweeks, Axis scoreAxis) {
-        if (gameweeks.size() == 1) {
-            return null;
-        }
-        double average = gameweeks.stream().mapToInt(Gameweek::score).average().orElseThrow();
-        return new Average((int) Math.round(average), scoreAxis.yOf(average));
+                earlier == null
+                        ? null
+                        : new Average(earlier, scoreAxis.yOf(earlier.doubleValue()), 0, earlierShown == 0 ? 100 : join),
+                season.compared().size() == 1
+                        ? null
+                        : new Average(recent, scoreAxis.yOf(recent.doubleValue()), join, 100));
     }
 
     public Point latest() {
@@ -121,10 +131,17 @@ public record PointsChart(List<Point> points, List<Tick> scores, List<Tick> roun
 
     private record Axis(int from, int to) {
 
-        static Axis covering(List<Gameweek> gameweeks, int maxScore) {
-            int ceiling = roundUp(maxScore);
-            int from = gameweeks.stream().mapToInt(Gameweek::score).min().orElse(0) / STEP * STEP;
-            int to = roundUp(gameweeks.stream().mapToInt(Gameweek::score).max().orElse(0));
+        /** Takes in the averages too: one can be of gameweeks that aren't in view. */
+        static Axis covering(MySeason season) {
+            int ceiling = roundUp(season.maxScore());
+            double[] drawn = DoubleStream.concat(
+                            season.gameweeks().stream().mapToDouble(Gameweek::score),
+                            Stream.of(season.points().earlier(), season.points().recent())
+                                    .filter(Objects::nonNull)
+                                    .mapToDouble(BigDecimal::doubleValue))
+                    .toArray();
+            int from = (int) DoubleStream.of(drawn).min().orElse(0) / STEP * STEP;
+            int to = roundUp((int) Math.ceil(DoubleStream.of(drawn).max().orElse(0)));
             while (to - from < MIN_RANGE && (to < ceiling || from > 0)) {
                 if (to < ceiling) {
                     to += STEP;

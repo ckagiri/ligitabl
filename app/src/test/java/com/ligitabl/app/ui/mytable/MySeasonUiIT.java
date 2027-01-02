@@ -63,25 +63,46 @@ class MySeasonUiIT extends AbstractUiIT {
     }
 
     @Test
+    @DisplayName("opens on the last two sprints, and tapping either shows it alone")
+    void opensOnTheLastTwoSprints() {
+        MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
+
+        mySeason.assertRange(10, 19);
+        mySeason.assertLit(null);
+        mySeason.assertPartOfRange("S3", "S4");
+        mySeason.assertGameweeksDrawn(9);
+        mySeason.assertAverageColumns("GW10–14", "GW15–18");
+        mySeason.assertAveragePoints("S3 172.0", "S4 176.5");
+
+        mySeason.show("S4").assertLit("S4");
+        mySeason.assertPartOfRange();
+        mySeason.assertGameweeksDrawn(4);
+
+        mySeason.goBack().assertPartOfRange("S3", "S4");
+    }
+
+    @Test
     @DisplayName("shows one sprint, or several from one boundary to another")
     void picksARange() {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
-        mySeason.assertLit("Season");
+        mySeason.show("Season").assertLit("Season");
+        mySeason.assertPartOfRange();
         mySeason.assertGameweeksDrawn(18);
-        mySeason.assertAveragePoints(170);
+        mySeason.assertAveragePoints("S1–S3 167.5", "S4 176.5");
         mySeason.assertRangeChoices(
                 new String[] {"GW1", "GW5", "GW10", "GW15"}, new String[] {"GW4", "GW9", "GW14", "GW19"});
 
         mySeason.show("S2").assertLit("S2");
         mySeason.assertRange(5, 9);
         mySeason.assertGameweeksDrawn(5);
-        mySeason.assertAveragePoints(167);
+        mySeason.assertAveragePoints("S1 162.5", "S2 167.0");
         mySeason.assertSelected("GW9", "169");
         mySeason.assertAverageColumns("GW1–4", "GW5–9");
         mySeason.assertRow("costliest-teams", EVE, "35 pts lost");
 
         mySeason.to(19).assertRange(5, 19);
         mySeason.assertLit(null);
+        mySeason.assertPartOfRange("S2", "S3", "S4");
         mySeason.assertGameweeksDrawn(14);
         mySeason.assertAverageColumns("GW5–14", "GW15–18");
 
@@ -92,6 +113,7 @@ class MySeasonUiIT extends AbstractUiIT {
         mySeason.assertAverageColumns("GW5–9", "GW10–14");
 
         mySeason.show("S1").assertAverageColumns("GW1–4");
+        mySeason.assertAveragePoints("S1 162.5");
 
         mySeason.show("Season").assertRange(1, 19);
     }
@@ -112,6 +134,7 @@ class MySeasonUiIT extends AbstractUiIT {
 
         mySeason.assertNoRangePicker();
         mySeason.assertAverageColumns("GW1–3");
+        mySeason.assertAveragePoints("GW1–3 162.0");
     }
 
     @Test
@@ -148,6 +171,7 @@ class MySeasonUiIT extends AbstractUiIT {
         MySeasonPage mySeason = app.loginAs(player).onPhone().mySeason().open();
 
         mySeason.assertNoSidewaysScroll();
+        mySeason.show("Season").assertNoSidewaysScroll();
         mySeason.assertBarLabel("bands", "Big misses", 1, "GW1 · 2 big misses · 14 pts lost");
         mySeason.assertNoSidewaysScroll();
         mySeason.showAllTeams(8).assertNoSidewaysScroll();

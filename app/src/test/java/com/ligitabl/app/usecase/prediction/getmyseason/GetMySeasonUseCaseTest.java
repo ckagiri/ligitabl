@@ -94,18 +94,11 @@ class GetMySeasonUseCaseTest {
 
         assertThat(season.gameweeks())
                 .containsExactly(
-                        new Gameweek(3, 190, null, new HitDistribution(1, 1, 1, 1), new HitDistribution(0, 1, 2, 4)),
-                        new Gameweek(4, 180, -10, new HitDistribution(2, 0, 1, 1), new HitDistribution(0, 0, 3, 9)));
+                        new Gameweek(3, 190, new HitDistribution(1, 1, 1, 1), new HitDistribution(0, 1, 2, 4)),
+                        new Gameweek(4, 180, new HitDistribution(2, 0, 1, 1), new HitDistribution(0, 0, 3, 9)));
         assertThat(season.bands().perfect().values()).containsExactly(1, 2);
         assertThat(season.bands().bigMisses().recent()).isEqualByComparingTo("1.0");
         assertThat(season.bands().highest()).isEqualTo(2);
-    }
-
-    @Test
-    void hasNoChange_afterAMissedGameweek() {
-        givenResults(List.of(result(1, 190, 0), result(3, 180, 0)));
-
-        assertThat(mySeason().gameweeks()).extracting(Gameweek::change).containsOnlyNulls();
     }
 
     @Test
@@ -131,7 +124,7 @@ class GetMySeasonUseCaseTest {
                         : round <= 9 ? result(round, 180, 9, 2) : result(round, 190, 1, 5))
                 .toList());
 
-        assertThat(mySeason().teams().getFirst().teamName()).isEqualTo("T0");
+        assertThat(mySeason(1, 14).teams().getFirst().teamName()).isEqualTo("T0");
 
         MySeason sprint = mySeason(10, 14);
 
@@ -145,7 +138,8 @@ class GetMySeasonUseCaseTest {
         assertThat(sprint.split()).isEqualTo(new GameweekSplit(5, 2, 2));
         assertThat(sprint.gameweeks()).extracting(Gameweek::round).containsExactly(10, 11);
         assertThat(sprint.biggestMiss()).isEqualTo(5);
-        assertThat(sprint.gameweeks().getFirst().change()).isEqualTo(10);
+        assertThat(sprint.points().earlier()).isEqualByComparingTo("180");
+        assertThat(sprint.points().recent()).isEqualByComparingTo("190");
     }
 
     @Test

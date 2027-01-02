@@ -70,12 +70,6 @@
                     th:text="|${latest.emoji} ${latest.grade}|"
                     >😌 C+</span
                   >
-                  <!--/* Filled by Alpine: it is empty for a gameweek with none before it. */-->
-                  <span
-                    class="whitespace-nowrap font-medium"
-                    :class="changeClass()"
-                    x-text="changeText()"
-                  ></span>
                 </p>
                 <a
                   :href="'/my-table?round=' + selected.round"
@@ -97,15 +91,22 @@
             </div>
 
             <div class="px-6 py-4">
-              <div class="flex items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 <h2 class="text-sm font-semibold text-gray-700">Points by gameweek</h2>
                 <p
-                  th:if="${chart.average != null}"
+                  th:if="${chart.recent != null}"
                   data-testid="average-points"
-                  class="flex items-center gap-1.5 text-xs text-gray-500"
+                  class="flex flex-wrap items-center gap-x-2 sm:gap-x-3 text-[11px] sm:text-xs tabular-nums text-gray-600"
                 >
-                  <span class="w-5 border-t border-dashed border-gray-400" aria-hidden="true"></span>
-                  <span th:text="|average ${chart.average.value}|">average 152</span>
+                  <span>average</span>
+                  <span th:if="${chart.earlier != null}" class="flex items-center gap-1 whitespace-nowrap">
+                    <span class="w-3.5 sm:w-5 border-t border-dashed border-gray-400" aria-hidden="true"></span>
+                    <span th:text="|${earlierSprints} ${chart.earlier.value}|">S3 147.2</span>
+                  </span>
+                  <span class="flex items-center gap-1 whitespace-nowrap">
+                    <span class="w-3.5 sm:w-5 border-t border-dashed border-indigo-400" aria-hidden="true"></span>
+                    <span th:text="|${recentSprints} ${chart.recent.value}|">S4 157.5</span>
+                  </span>
                 </p>
               </div>
               <!--/* Margins leave room for the axis labels, the label over the top dot and the latest score. */-->
@@ -130,10 +131,16 @@
                 >
 
                 <div
-                  th:if="${chart.average != null}"
+                  th:if="${chart.earlier != null}"
                   data-testid="average-line"
-                  class="absolute inset-x-0 border-t border-dashed border-gray-400"
-                  th:style="|top: ${chart.average.at}%|"
+                  class="absolute border-t border-dashed border-gray-400"
+                  th:style="|top: ${chart.earlier.at}%; left: ${chart.earlier.from}%; width: ${chart.earlier.to - chart.earlier.from}%|"
+                ></div>
+                <div
+                  th:if="${chart.recent != null}"
+                  data-testid="average-line"
+                  class="absolute border-t border-dashed border-indigo-400"
+                  th:style="|top: ${chart.recent.at}%; left: ${chart.recent.from}%; width: ${chart.recent.to - chart.recent.from}%|"
                 ></div>
 
                 <!--/* Stretched to the plot, so only the line is drawn here: text and dots would distort. */-->

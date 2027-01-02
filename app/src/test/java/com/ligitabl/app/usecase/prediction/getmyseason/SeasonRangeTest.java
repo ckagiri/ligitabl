@@ -23,7 +23,8 @@ class SeasonRangeTest {
     @CsvSource(
             nullValues = "-",
             value = {
-                "-, -, 1-18, 1-14, 15-18",
+                "-, -, 10-18, 10-14, 15-18",
+                "1, 19, 1-18, 1-14, 15-18",
                 "5, 19, 5-18, 5-14, 15-18",
                 "5, 14, 5-14, 5-9, 10-14",
                 "15, 19, 15-18, 10-14, 15-18",
@@ -54,13 +55,21 @@ class SeasonRangeTest {
 
     @ParameterizedTest(name = "{0} to {1}")
     @CsvSource({"12, 3", "20, 24", "-4, 0"})
-    void showsTheSeason_forARangeWithNothingInIt(int from, int to) {
-        assertThat(SeasonRange.of(SPRINTS, from, to).isSeason()).isTrue();
+    void showsTheLastTwoSprints_forARangeWithNothingInIt(int from, int to) {
+        assertThat(SeasonRange.of(SPRINTS, from, to)).isEqualTo(SeasonRange.of(SPRINTS, null, null));
     }
 
     @Test
-    void showsTheSeason_forASprintThePlayerMissed() {
-        assertThat(SeasonRange.of(sprints("S1", "S3"), 5, 9).isSeason()).isTrue();
+    void opensOnTheLastTwoSprintsScored_whenThePlayerMissedOne() {
+        SeasonRange range = SeasonRange.of(sprints("S1", "S2", "S4"), null, null);
+
+        assertThat(range.first().getCode()).isEqualTo("S2");
+        assertThat(range.last().getCode()).isEqualTo("S4");
+    }
+
+    @Test
+    void opensOnTheSeason_withTwoSprints() {
+        assertThat(SeasonRange.of(sprints("S1", "S2"), null, null).isSeason()).isTrue();
     }
 
     @Test
@@ -77,7 +86,17 @@ class SeasonRangeTest {
 
         assertThat(SeasonRange.of(SPRINTS, 5, 9).isOnly(s2)).isTrue();
         assertThat(SeasonRange.of(SPRINTS, 5, 14).isOnly(s2)).isFalse();
-        assertThat(SeasonRange.of(SPRINTS, null, null).isOnly(s2)).isFalse();
+        assertThat(SeasonRange.of(SPRINTS, 1, 19).isOnly(s2)).isFalse();
+    }
+
+    @Test
+    void marksEachSprintInARange_butNotOneOnItsOwnOrTheWholeSeason() {
+        assertThat(SPRINTS.stream()
+                        .filter(SeasonRange.of(SPRINTS, 5, 14)::isOneOfSeveral)
+                        .map(RoundSpan::getCode))
+                .containsExactly("S2", "S3");
+        assertThat(SPRINTS).noneMatch(SeasonRange.of(SPRINTS, 5, 9)::isOneOfSeveral);
+        assertThat(SPRINTS).noneMatch(SeasonRange.of(SPRINTS, 1, 19)::isOneOfSeveral);
     }
 
     @Test

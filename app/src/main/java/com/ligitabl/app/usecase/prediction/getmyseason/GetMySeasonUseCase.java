@@ -1,6 +1,5 @@
 package com.ligitabl.app.usecase.prediction.getmyseason;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,9 +64,8 @@ public class GetMySeasonUseCase {
         SeasonRange range = SeasonRange.of(scoredSprints(results), query.from(), query.to());
         List<GameweekResult> comparedResults =
                 results.stream().filter(r -> range.compares(r.round())).toList();
-        List<Gameweek> compared = gameweeks(results).stream()
-                .filter(gameweek -> range.compares(gameweek.round()))
-                .toList();
+        List<Gameweek> compared =
+                comparedResults.stream().map(GetMySeasonUseCase::gameweek).toList();
         List<Gameweek> shown = compared.stream()
                 .filter(gameweek -> range.shows(gameweek.round()))
                 .toList();
@@ -81,6 +79,7 @@ public class GetMySeasonUseCase {
                 shown,
                 compared,
                 split,
+                split.trend(compared.stream().map(Gameweek::score).toList()),
                 bands(compared, split),
                 teams(comparedResults, split));
     }
@@ -100,22 +99,12 @@ public class GetMySeasonUseCase {
                 .toList();
     }
 
-    /** Works out changes over every scored gameweek, so the first one in a range still has its own. */
-    private static List<Gameweek> gameweeks(List<GameweekResult> results) {
-        List<Gameweek> gameweeks = new ArrayList<>();
-        Gameweek previous = null;
-        for (GameweekResult r : results) {
-            int score = r.result().getTotalScore();
-            boolean follows = previous != null && previous.round() == r.round() - 1;
-            previous = new Gameweek(
-                    r.round(),
-                    score,
-                    follows ? score - previous.score() : null,
-                    r.result().hitDistribution(),
-                    r.result().pointsLostByBand());
-            gameweeks.add(previous);
-        }
-        return gameweeks;
+    private static Gameweek gameweek(GameweekResult r) {
+        return new Gameweek(
+                r.round(),
+                r.result().getTotalScore(),
+                r.result().hitDistribution(),
+                r.result().pointsLostByBand());
     }
 
     private static Bands bands(List<Gameweek> gameweeks, GameweekSplit split) {
