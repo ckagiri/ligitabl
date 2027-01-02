@@ -12,6 +12,7 @@
     <!--/* Which gameweeks each average covers. Widths match the averages in trend-row. */-->
     <div
       th:fragment="column-labels"
+      data-testid="average-columns"
       class="flex justify-end gap-2 pb-1 border-b border-gray-200 text-[11px] font-medium text-gray-600"
     >
       <span th:if="${earlierLabel != null}" class="w-16 text-right whitespace-nowrap" th:text="${earlierLabel}">GW1–13</span>
@@ -29,7 +30,7 @@
     >
       <p class="truncate text-sm font-medium text-gray-900">
         <span data-testid="trend-name" th:text="${row.name}">Man Utd</span>
-        <span th:if="${row.note != null}" class="ml-1 text-xs font-normal text-gray-500" th:text="${row.note}">88 pts lost</span>
+        <span class="ml-1 text-xs font-normal text-gray-500" th:text="${row.note}">88 pts lost</span>
       </p>
       <div x-ref="row" class="relative mt-1 flex items-end gap-2">
         <div

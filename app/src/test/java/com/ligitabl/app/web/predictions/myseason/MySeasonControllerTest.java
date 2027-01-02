@@ -81,7 +81,7 @@ class MySeasonControllerTest {
                 new SeasonRange(List.of(), null, null),
                 List.of(),
                 List.of(),
-                new GameweekSplit(0, 0),
+                new GameweekSplit(0, 0, 0),
                 null,
                 List.of()));
 
@@ -117,13 +117,13 @@ class MySeasonControllerTest {
         List<Gameweek> shown = compared.stream()
                 .filter(gameweek -> gameweek.round() >= shownFrom)
                 .toList();
-        Trend trend = new Trend(compared.stream().map(Gameweek::round).toList(), null, BigDecimal.ONE);
+        Trend trend = new Trend(shown.stream().map(Gameweek::round).toList(), null, BigDecimal.ONE);
         return new MySeason(
                 200,
                 new SeasonRange(List.of(), null, null),
                 shown,
                 compared,
-                new GameweekSplit(shownFrom - firstRound, shown.size()),
+                new GameweekSplit(shownFrom - firstRound, shown.size(), shown.size()),
                 new Bands(trend, trend, trend, trend),
                 List.of());
     }

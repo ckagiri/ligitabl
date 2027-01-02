@@ -6,7 +6,7 @@ import java.util.List;
  * A player's scored gameweeks in the active season, oldest first, and what they add up to.
  *
  * @param gameweeks the ones in the chosen range
- * @param compared the ones behind the averages: those shown, and for a single sprint those before it
+ * @param compared the ones behind the averages: those shown, and for a single sprint the sprint before it
  * @param bands null when nothing is scored yet
  * @param teams every team, the one costing the most points first
  */
@@ -33,7 +33,7 @@ public record MySeason(
                 SeasonRange.of(List.of(), null, null),
                 List.of(),
                 List.of(),
-                new GameweekSplit(0, 0),
+                new GameweekSplit(0, 0, 0),
                 null,
                 List.of());
     }

@@ -15,8 +15,8 @@ import com.ligitabl.model.domain.prediction.HitDistribution;
 /**
  * One row of bars with its averages, ready to draw.
  *
- * @param note small print after the name; null for none
- * @param earlier average over the paler bars; null when there are none
+ * @param note small print after the name
+ * @param earlier average over the paler bars, or over the sprint before when none are paler; null without either
  */
 public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earlier, BigDecimal recent) {
 
@@ -30,11 +30,11 @@ public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earl
     static List<TrendRow> bands(MySeason season) {
         var bands = season.bands();
         return List.of(
-                band(season, "🎯 Perfect", null, bands.perfect(), "perfect", "perfect", null),
+                band(season, "🎯 Perfect", "right place", bands.perfect(), "perfect", "perfect", null),
                 band(
                         season,
                         "🤏 Close calls",
-                        "±1",
+                        "1 place off",
                         bands.closeCalls(),
                         "close call",
                         "close calls",
@@ -42,7 +42,7 @@ public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earl
                 band(
                         season,
                         "🤷 Near misses",
-                        "±2-3",
+                        "2–3 places off",
                         bands.nearMisses(),
                         "near miss",
                         "near misses",
@@ -50,7 +50,7 @@ public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earl
                 band(
                         season,
                         "😅 Big misses",
-                        "±4+",
+                        "4+ places off",
                         bands.bigMisses(),
                         "big miss",
                         "big misses",
@@ -82,7 +82,7 @@ public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earl
         List<String> labels = new ArrayList<>();
         for (int i = 0; i < picks.values().size(); i++) {
             int count = picks.values().get(i);
-            Gameweek gameweek = season.compared().get(i);
+            Gameweek gameweek = season.gameweeks().get(i);
             String label = count + " " + (count == 1 ? one : many);
             labels.add(
                     pointsLost == null || count == 0
@@ -109,8 +109,8 @@ public record TrendRow(String name, String note, List<Bar> bars, BigDecimal earl
         for (int i = 0; i < trend.values().size(); i++) {
             bars.add(new Bar(
                     highest == 0 ? 0 : trend.values().get(i) * 100.0 / highest,
-                    "GW" + season.compared().get(i).round() + " · " + label.apply(i),
-                    i < season.split().earlier()));
+                    "GW" + season.gameweeks().get(i).round() + " · " + label.apply(i),
+                    i < season.split().earlierShown()));
         }
         return new TrendRow(name, note, bars, trend.earlier(), trend.recent());
     }

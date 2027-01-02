@@ -26,8 +26,8 @@ class SeasonRangeTest {
                 "-, -, 1-18, 1-14, 15-18",
                 "5, 19, 5-18, 5-14, 15-18",
                 "5, 14, 5-14, 5-9, 10-14",
-                "15, 19, 15-18, 1-14, 15-18",
-                "10, 14, 10-14, 1-9, 10-14",
+                "15, 19, 15-18, 10-14, 15-18",
+                "10, 14, 10-14, 5-9, 10-14",
                 "5, 9, 5-9, 1-4, 5-9",
                 "1, 4, 1-4, -, 1-4",
             })
@@ -61,6 +61,14 @@ class SeasonRangeTest {
     @Test
     void showsTheSeason_forASprintThePlayerMissed() {
         assertThat(SeasonRange.of(sprints("S1", "S3"), 5, 9).isSeason()).isTrue();
+    }
+
+    @Test
+    void comparesASprintWithTheLastOneScored_whenTheOneBeforeWasMissed() {
+        SeasonRange range = SeasonRange.of(sprints("S1", "S3"), 10, 14);
+
+        assertThat(rounds(round -> range.compares(round) && range.isEarlier(round)))
+                .isEqualTo("1-4");
     }
 
     @Test

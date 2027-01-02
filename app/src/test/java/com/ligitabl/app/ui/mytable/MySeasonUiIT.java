@@ -88,6 +88,11 @@ class MySeasonUiIT extends AbstractUiIT {
         mySeason.goBack().assertRange(5, 9);
         mySeason.assertLit("S2");
 
+        mySeason.show("S3").assertGameweeksDrawn(5);
+        mySeason.assertAverageColumns("GW5–9", "GW10–14");
+
+        mySeason.show("S1").assertAverageColumns("GW1–4");
+
         mySeason.show("Season").assertRange(1, 19);
     }
 
@@ -115,6 +120,10 @@ class MySeasonUiIT extends AbstractUiIT {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(8)).mySeason().open();
 
         mySeason.assertEveryBandColoured();
+        mySeason.assertRow("bands", "Perfect", "right place");
+        mySeason.assertRow("bands", "Close calls", "1 place off");
+        mySeason.assertRow("bands", "Near misses", "2–3 places off");
+        mySeason.assertRow("bands", "Big misses", "4+ places off");
         mySeason.assertBarLabel("bands", "Big misses", 2, "GW2 · 2 big misses · 14 pts lost");
         mySeason.assertBarLabel("bands", "Perfect", 8, "GW8 · 8 perfect");
         mySeason.assertBarLabel("costliest-teams", EVE, 4, "GW4 · 7 pts lost");

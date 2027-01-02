@@ -103,8 +103,12 @@ public class MySeasonPage extends BasePage {
         }
     }
 
+    /** In every chart: the points line and each section of small bars. */
     public void assertGameweeksDrawn(int count) {
         assertThat(page.getByTestId("point")).hasCount(count);
+        for (String list : new String[] {"bands", "costliest-teams", "best-known-teams"}) {
+            assertThat(rows(list).first().getByTestId("bars").locator("> span")).hasCount(count);
+        }
     }
 
     public void assertAveragePoints(int points) {
@@ -134,9 +138,8 @@ public class MySeasonPage extends BasePage {
     }
 
     public void assertAverageColumns(String... labels) {
-        for (String label : labels) {
-            assertThat(page.getByTestId("bands")).containsText(label);
-        }
+        assertThat(page.getByTestId("bands").getByTestId("average-columns").locator("span"))
+                .hasText(labels);
     }
 
     public void assertCostliestTeams(int count) {

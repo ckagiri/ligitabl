@@ -122,26 +122,29 @@ class GetMySeasonUseCaseTest {
         assertThat(season.bestKnownTeams().getFirst().perfects()).isEqualTo(6);
     }
 
-    /** T0 costs more over the season, T1 more in S2. */
+    /** T0 costs more over the season, T1 more in S3. */
     @Test
-    void ranksTeamsOnTheSprintShown_besideEveryGameweekBeforeIt() {
-        givenResults(IntStream.rangeClosed(1, 6)
-                .mapToObj(round -> round <= 4 ? result(round, 180, 9, 0) : result(round, 190, 1, 5))
+    void ranksTeamsOnTheSprintShown_besideTheSprintBeforeIt() {
+        givenResults(IntStream.rangeClosed(1, 11)
+                .mapToObj(round -> round <= 4
+                        ? result(round, 180, 9, 9)
+                        : round <= 9 ? result(round, 180, 9, 2) : result(round, 190, 1, 5))
                 .toList());
 
         assertThat(mySeason().teams().getFirst().teamName()).isEqualTo("T0");
 
-        MySeason sprint = mySeason(5, 9);
+        MySeason sprint = mySeason(10, 14);
 
         TeamMisses costliest = sprint.teams().getFirst();
         assertThat(costliest.teamName()).isEqualTo("T1");
         assertThat(costliest.pointsLost()).isEqualTo(10);
         assertThat(costliest.perfects()).isZero();
-        assertThat(costliest.misses().values()).containsExactly(0, 0, 0, 0, 5, 5);
-        assertThat(costliest.misses().earlier()).isEqualByComparingTo("0");
+        assertThat(costliest.misses().values()).containsExactly(5, 5);
+        assertThat(costliest.misses().earlier()).isEqualByComparingTo("2");
         assertThat(costliest.misses().recent()).isEqualByComparingTo("5");
-        assertThat(sprint.split()).isEqualTo(new GameweekSplit(4, 2));
-        assertThat(sprint.gameweeks()).extracting(Gameweek::round).containsExactly(5, 6);
+        assertThat(sprint.split()).isEqualTo(new GameweekSplit(5, 2, 2));
+        assertThat(sprint.gameweeks()).extracting(Gameweek::round).containsExactly(10, 11);
+        assertThat(sprint.biggestMiss()).isEqualTo(5);
         assertThat(sprint.gameweeks().getFirst().change()).isEqualTo(10);
     }
 
@@ -161,7 +164,7 @@ class GetMySeasonUseCaseTest {
         MySeason season = mySeason(1, 4);
 
         assertThat(season.gameweeks()).hasSize(2);
-        assertThat(season.split()).isEqualTo(new GameweekSplit(0, 2));
+        assertThat(season.split()).isEqualTo(new GameweekSplit(0, 2, 2));
     }
 
     @Test

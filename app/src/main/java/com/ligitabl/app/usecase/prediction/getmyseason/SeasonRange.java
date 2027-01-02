@@ -7,7 +7,7 @@ import com.ligitabl.model.domain.league.RoundSpan;
 /**
  * The gameweeks a player chose to see, always whole sprints, and how they split into two averages.
  * Recent is the last sprint in view and earlier is the rest of the range. A single sprint has no
- * rest, so it is set against every gameweek before it.
+ * rest, so it is set against the sprint before it, which counts in the average but isn't shown.
  *
  * @param sprints the sprints to choose from: those with a scored gameweek, in order
  * @param first first sprint in view; null when there are no sprints
@@ -57,7 +57,13 @@ public record SeasonRange(List<RoundSpan> sprints, RoundSpan first, RoundSpan la
 
     /** Whether a gameweek counts in either average. */
     boolean compares(int round) {
-        return shows(round) || (first.equals(last) && round < first.getFrom());
+        if (shows(round)) {
+            return true;
+        }
+        int before = first.equals(last) ? sprints.indexOf(first) - 1 : -1;
+        return before >= 0
+                && sprints.get(before).getFrom() <= round
+                && round <= sprints.get(before).getTo();
     }
 
     boolean isEarlier(int round) {
