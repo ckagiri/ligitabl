@@ -464,8 +464,9 @@ Also on the page: a results banner loaded via HTMX (`/my-table/latest-result-ban
 
 - **Links:** the "My Season" pill on My Table, shown once the player has a past gameweek, and the More menu, always there when signed in.
 - **Which gameweeks:** scored ones, up to the same cut-off as the leaderboards. A finalized gameweek stays out until the season moves past it.
-- **Range:** Season, one sprint, or From one sprint's start to another's end (`SeasonRange`). It is in the link (`?from=10&to=14`), widened to whole sprints, and a range with nothing scored shows the season. Only sprints with a scored gameweek are offered, and nothing is until there are two.
-- **Points line:** the axis covers the scores in view, not zero to the maximum. A missing gameweek breaks the line. Hovering a dot labels it; clicking, tapping or the arrow keys also change the summary above. The dashed line is the average of the gameweeks in view, left out when there is only one.
+- **Range:** opens on the last two sprints with a scored gameweek, or shows the season, one sprint, or From one sprint's start to another's end (`SeasonRange`). It is in the link (`?from=10&to=14`), widened to whole sprints. A range with nothing scored gets the opening one. Only sprints with a scored gameweek are offered, and nothing is until there are two.
+- **Points line:** the axis covers the scores in view, not zero to the maximum. A missing gameweek breaks the line. Hovering a dot labels it; clicking, tapping or the arrow keys also change the summary above. Two dashed lines are the average scores for the same gameweeks as the two columns below, grey for the left and indigo for the right. Each covers its own gameweeks, or the full width when one sprint is picked. The key names their sprints, or their gameweeks while there is only one sprint.
+- **Sprint boxes:** solid when it is all that is showing, tinted when it is part of a longer range. Tapping one always shows just that sprint.
 - **Bands:** the same four as the results banner, from `RoundResult.hitDistribution()`. Each row says what its band means, such as "2–3 places off".
 - **Teams:** the five with the most points lost in the range and the five with the fewest. With fewer than ten teams the lists shrink, so no team is in both.
 - **Small bars:** one per gameweek in the range, paler for those in the left average. Hovering or tapping one says what that gameweek cost.
@@ -474,12 +475,13 @@ Two averages sit beside each row, headed with the gameweeks they cover. The righ
 
 | Showing | Left | Right |
 | --- | --- | --- |
+| Opening range (S3 and S4) | GW10–14 | GW15–18 |
 | Season | GW1–14 | GW15–18 |
 | GW5 to GW14 | GW5–9 | GW10–14 |
 | S3 | GW5–9 | GW10–14 |
 | S1 | none | GW1–4 |
 
-That left average is the only thing on the page from outside the range.
+That left average is the only thing on the page from outside the range. The points line draws it too, and its axis stretches to fit.
 
 ## Examples by Scenario
 

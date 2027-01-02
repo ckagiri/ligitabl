@@ -18,6 +18,7 @@ import com.ligitabl.app.usecase.prediction.getmyseason.GameweekSplit;
 import com.ligitabl.app.usecase.prediction.getmyseason.GetMySeasonQuery;
 import com.ligitabl.app.usecase.prediction.getmyseason.GetMySeasonUseCase;
 import com.ligitabl.app.usecase.prediction.getmyseason.MySeason;
+import com.ligitabl.app.usecase.prediction.getmyseason.SeasonRange;
 import com.ligitabl.app.web.shared.security.WebSecurity;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -50,7 +51,7 @@ public class MySeasonController {
     private String showSeason(MySeason season, Model model) {
         model.addAttribute("season", season);
         if (!season.isEmpty()) {
-            PointsChart chart = PointsChart.of(season.gameweeks(), season.maxScore());
+            PointsChart chart = PointsChart.of(season);
             model.addAttribute("chart", chart);
             model.addAttribute("pointsJson", toJson(chart.points()));
             model.addAttribute("bandRows", TrendRow.bands(season));
@@ -66,9 +67,32 @@ public class MySeasonController {
         List<Gameweek> gameweeks = season.compared();
         GameweekSplit split = season.split();
         if (split.isComparable()) {
-            model.addAttribute("earlierLabel", rangeLabel(gameweeks.subList(0, split.earlier())));
+            List<Gameweek> earlier = gameweeks.subList(0, split.earlier());
+            model.addAttribute("earlierLabel", rangeLabel(earlier));
+            model.addAttribute("earlierSprints", sprintLabel(season.range(), earlier));
         }
-        model.addAttribute("recentLabel", rangeLabel(gameweeks.subList(split.earlier(), gameweeks.size())));
+        List<Gameweek> recent = gameweeks.subList(split.earlier(), gameweeks.size());
+        model.addAttribute("recentLabel", rangeLabel(recent));
+        model.addAttribute("recentSprints", sprintLabel(season.range(), recent));
+    }
+
+    /** Names the gameweeks' sprints, or the gameweeks themselves when the page has no sprint boxes to match. */
+    private static String sprintLabel(SeasonRange range, List<Gameweek> gameweeks) {
+        if (!range.hasChoice()) {
+            return rangeLabel(gameweeks);
+        }
+        String from = sprintCode(range, gameweeks.getFirst());
+        String to = sprintCode(range, gameweeks.getLast());
+        return from.equals(to) ? from : from + "–" + to;
+    }
+
+    /** The latest sprint to have started, which is how the averages are split if two sprints overlap. */
+    private static String sprintCode(SeasonRange range, Gameweek gameweek) {
+        return range.sprints().reversed().stream()
+                .filter(sprint -> sprint.getFrom() <= gameweek.round())
+                .findFirst()
+                .orElse(range.sprints().getFirst())
+                .getCode();
     }
 
     private static String rangeLabel(List<Gameweek> gameweeks) {

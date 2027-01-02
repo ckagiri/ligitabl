@@ -25,9 +25,9 @@ class TrendRowTest {
     private static final TeamMisses ARSENAL = new TeamMisses("Arsenal", trend(4, 0), 4, 1);
 
     private static final Gameweek GW4 =
-            new Gameweek(4, 150, null, new HitDistribution(4, 1, 0, 2), new HitDistribution(0, 1, 0, 14));
+            new Gameweek(4, 150, new HitDistribution(4, 1, 0, 2), new HitDistribution(0, 1, 0, 14));
     private static final Gameweek GW5 =
-            new Gameweek(5, 190, 40, new HitDistribution(1, 3, 2, 1), new HitDistribution(0, 3, 5, 4));
+            new Gameweek(5, 190, new HitDistribution(1, 3, 2, 1), new HitDistribution(0, 3, 5, 4));
 
     private static final MySeason SEASON = new MySeason(
             200,
@@ -35,6 +35,7 @@ class TrendRowTest {
             List.of(GW4, GW5),
             List.of(GW4, GW5),
             new GameweekSplit(1, 1, 2),
+            trend(150, 190),
             new Bands(trend(4, 1), trend(1, 3), trend(0, 2), trend(2, 1)),
             List.of(UNITED, ARSENAL));
 
@@ -68,6 +69,7 @@ class TrendRowTest {
                 List.of(GW5),
                 List.of(GW4, GW5),
                 new GameweekSplit(1, 1, 1),
+                trend(190),
                 new Bands(trend(1), trend(3), trend(2), trend(1)),
                 List.of());
 

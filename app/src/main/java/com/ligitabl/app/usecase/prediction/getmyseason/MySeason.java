@@ -7,6 +7,7 @@ import java.util.List;
  *
  * @param gameweeks the ones in the chosen range
  * @param compared the ones behind the averages: those shown, and for a single sprint the sprint before it
+ * @param points the scores, with an average for each side of the split; null when nothing is scored yet
  * @param bands null when nothing is scored yet
  * @param teams every team, the one costing the most points first
  */
@@ -16,6 +17,7 @@ public record MySeason(
         List<Gameweek> gameweeks,
         List<Gameweek> compared,
         GameweekSplit split,
+        Trend points,
         Bands bands,
         List<TeamMisses> teams) {
 
@@ -34,6 +36,7 @@ public record MySeason(
                 List.of(),
                 List.of(),
                 new GameweekSplit(0, 0, 0),
+                null,
                 null,
                 List.of());
     }

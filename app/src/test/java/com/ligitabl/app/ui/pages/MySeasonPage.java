@@ -103,6 +103,12 @@ public class MySeasonPage extends BasePage {
         }
     }
 
+    /** The sprints tinted as part of a longer range. */
+    public void assertPartOfRange(String... sprints) {
+        assertThat(picker().locator("[data-shown=part]")).containsText(sprints);
+        assertThat(picker().locator("[data-shown=part]")).hasCount(sprints.length);
+    }
+
     /** In every chart: the points line and each section of small bars. */
     public void assertGameweeksDrawn(int count) {
         assertThat(page.getByTestId("point")).hasCount(count);
@@ -111,9 +117,10 @@ public class MySeasonPage extends BasePage {
         }
     }
 
-    public void assertAveragePoints(int points) {
-        assertThat(page.getByTestId("average-points")).hasText("average " + points);
-        assertThat(page.getByTestId("average-line")).hasCount(1);
+    /** @param averages in the key, such as "S2 142.0", each with a line */
+    public void assertAveragePoints(String... averages) {
+        assertThat(page.getByTestId("average-points")).hasText("average " + String.join(" ", averages));
+        assertThat(page.getByTestId("average-line")).hasCount(averages.length);
     }
 
     public void assertOpen() {

@@ -3291,19 +3291,6 @@ window.Ligitabl.mySeasonPage = function (el) {
             this.selectedIndex = this.hoveredIndex = Math.min(last, Math.max(0, this.selectedIndex + by));
         },
 
-        changeText() {
-            const change = this.selected.change;
-            if (change === null) return '';
-            if (change === 0) return 'no change';
-            return (change > 0 ? '▲ ' : '▼ ') + Math.abs(change);
-        },
-
-        changeClass() {
-            const change = this.selected.change;
-            if (!change) return 'text-gray-500';
-            return change > 0 ? 'text-green-700' : 'text-red-700';
-        },
-
         dotClass(index) {
             if (index === this.selectedIndex) return 'scale-[2]';
             return index === this.hoveredIndex ? 'scale-150' : '';

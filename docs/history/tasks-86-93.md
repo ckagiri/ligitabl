@@ -455,3 +455,7 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
 - Picking a sprint on My Season now changes every chart. The small bars used to keep drawing the gameweeks
   before it, so the latest sprint looked the same as the season. The left average on a single sprint is now
   the sprint before it instead of everything before it, and each band says how many places off it covers.
+- My Season opens on the last two sprints instead of the whole season, and tints their boxes. The points line
+  has two averages, to one decimal, where it had one for everything in view: the same gameweeks as the two
+  columns below it, so the chart shows whether the latest sprint is scoring better than the one before. The
+  points change from the gameweek before is gone from the summary, since the line already shows it.

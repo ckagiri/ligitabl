@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,8 @@ import com.ligitabl.app.usecase.prediction.getmyseason.GetMySeasonUseCase;
 import com.ligitabl.app.usecase.prediction.getmyseason.MySeason;
 import com.ligitabl.app.usecase.prediction.getmyseason.SeasonRange;
 import com.ligitabl.app.usecase.prediction.getmyseason.Trend;
+import com.ligitabl.model.domain.league.CompetitionPhaseFixtures;
+import com.ligitabl.model.domain.league.RoundSpan;
 import com.ligitabl.model.domain.prediction.HitDistribution;
 
 class MySeasonControllerTest {
@@ -65,6 +68,39 @@ class MySeasonControllerTest {
     }
 
     @Test
+    void namesTheSprintsInThePointsKey() {
+        givenSeason(season(1, 18, 15, sprints("S1", "S2", "S3", "S4")));
+
+        openPage();
+
+        assertThat(model.get("earlierSprints")).isEqualTo("S1–S3");
+        assertThat(model.get("recentSprints")).isEqualTo("S4");
+    }
+
+    @Test
+    void namesOneSprint_whereTwoOverlap() {
+        givenSeason(season(
+                10,
+                14,
+                12,
+                List.of(CompetitionPhaseFixtures.sprint("S4", 10, 12), CompetitionPhaseFixtures.sprint("S5", 12, 14))));
+
+        openPage();
+
+        assertThat(model.get("earlierSprints")).isEqualTo("S4");
+        assertThat(model.get("recentSprints")).isEqualTo("S5");
+    }
+
+    @Test
+    void namesTheGameweeksInThePointsKey_whileThereIsOneSprint() {
+        givenSeason(season(1, 3, 1, sprints("S1")));
+
+        openPage();
+
+        assertThat(model.get("recentSprints")).isEqualTo("GW1–3");
+    }
+
+    @Test
     void hasOneAverageEarlyOn() {
         givenSeason(season(1, 1, 1));
 
@@ -82,6 +118,7 @@ class MySeasonControllerTest {
                 List.of(),
                 List.of(),
                 new GameweekSplit(0, 0, 0),
+                null,
                 null,
                 List.of()));
 
@@ -109,10 +146,18 @@ class MySeasonControllerTest {
         when(useCase.execute(new GetMySeasonQuery(USER_ID, 5, 9))).thenReturn(Either.right(season));
     }
 
+    private static List<RoundSpan> sprints(String... codes) {
+        return Stream.of(codes).map(CompetitionPhaseFixtures::s).toList();
+    }
+
     private static MySeason season(int firstRound, int lastRound, int shownFrom) {
+        return season(firstRound, lastRound, shownFrom, List.of());
+    }
+
+    private static MySeason season(int firstRound, int lastRound, int shownFrom, List<RoundSpan> sprints) {
         List<Gameweek> compared = IntStream.rangeClosed(firstRound, lastRound)
-                .mapToObj(round -> new Gameweek(
-                        round, 150, null, new HitDistribution(5, 4, 5, 6), new HitDistribution(0, 4, 12, 34)))
+                .mapToObj(round ->
+                        new Gameweek(round, 150, new HitDistribution(5, 4, 5, 6), new HitDistribution(0, 4, 12, 34)))
                 .toList();
         List<Gameweek> shown = compared.stream()
                 .filter(gameweek -> gameweek.round() >= shownFrom)
@@ -120,10 +165,11 @@ class MySeasonControllerTest {
         Trend trend = new Trend(shown.stream().map(Gameweek::round).toList(), null, BigDecimal.ONE);
         return new MySeason(
                 200,
-                new SeasonRange(List.of(), null, null),
+                new SeasonRange(sprints, null, null),
                 shown,
                 compared,
                 new GameweekSplit(shownFrom - firstRound, shown.size(), shown.size()),
+                new Trend(shown.stream().map(Gameweek::score).toList(), null, BigDecimal.valueOf(150)),
                 new Bands(trend, trend, trend, trend),
                 List.of());
     }
