@@ -33,6 +33,29 @@ class ResultBannerSettingUseCasesTest {
     private final RestoreResultBannerUseCase restore =
             new RestoreResultBannerUseCase(seasonRepo, roundResultRepo, defaults);
 
+    private final DismissResultBannerUseCase dismiss =
+            new DismissResultBannerUseCase(seasonRepo, roundResultRepo, defaults);
+
+    @Test
+    void dismissMarksTheActiveSeasonsResult() {
+        givenActiveSeason();
+        var result = RoundResult.builder().build();
+        when(roundResultRepo.findByUserAndSeasonAndRound(USER_ID, SEASON_ID, 5)).thenReturn(Optional.of(result));
+
+        assertThat(dismiss.execute(USER_ID, 5).isRight()).isTrue();
+
+        assertThat(result.isUserViewed()).isTrue();
+        verify(roundResultRepo).save(result);
+    }
+
+    @Test
+    void dismissWithoutAResultIsNotFound() {
+        givenActiveSeason();
+
+        assertThat(dismiss.execute(USER_ID, 5).isLeft()).isTrue();
+        verify(roundResultRepo, never()).save(any());
+    }
+
     @Test
     void noActiveSeasonMeansNoResult() {
         when(seasonRepo.findActiveSeason(SLUG)).thenReturn(Optional.empty());
@@ -75,9 +98,13 @@ class ResultBannerSettingUseCasesTest {
         verify(roundResultRepo, never()).save(any());
     }
 
-    private RoundResult givenLatestResult(boolean viewed) {
+    private void givenActiveSeason() {
         when(seasonRepo.findActiveSeason(SLUG))
                 .thenReturn(Optional.of(Season.builder().id(SEASON_ID).build()));
+    }
+
+    private RoundResult givenLatestResult(boolean viewed) {
+        givenActiveSeason();
         var result = RoundResult.builder().build();
         result = result.toBuilder().userViewed(viewed).build();
         when(roundResultRepo.findLatestByUserAndSeason(USER_ID, SEASON_ID)).thenReturn(Optional.of(result));

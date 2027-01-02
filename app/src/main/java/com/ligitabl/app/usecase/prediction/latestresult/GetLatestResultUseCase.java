@@ -74,7 +74,8 @@ public class GetLatestResultUseCase {
             return Optional.empty();
         }
 
-        Optional<RoundResult> roundResult = roundResultRepo.findByUserAndRound(userId, resultRound);
+        Optional<RoundResult> roundResult =
+                roundResultRepo.findByUserAndSeasonAndRound(userId, season.getId(), resultRound);
         if (roundResult.isEmpty()) {
             return Optional.empty();
         }

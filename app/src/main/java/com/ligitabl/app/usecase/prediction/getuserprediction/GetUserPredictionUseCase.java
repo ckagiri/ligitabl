@@ -202,7 +202,7 @@ public class GetUserPredictionUseCase {
             SeasonPrediction seasonPrediction,
             Integer joinedAtRound) {
         RoundResult roundResult = roundResultRepo
-                .findByUserAndRound(ctx.userId(), rc.viewingRound())
+                .findByUserAndSeasonAndRound(ctx.userId(), qry.seasonId(), rc.viewingRound())
                 .orElse(null);
         if (roundResult == null) {
             // ?round= can name a round from before the user joined. From after, it's a data gap.

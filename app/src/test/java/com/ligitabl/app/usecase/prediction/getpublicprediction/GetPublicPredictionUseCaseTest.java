@@ -305,7 +305,7 @@ class GetPublicPredictionUseCaseTest {
         stubSeasonAndRound(season, round);
         when(userRepo.findByPublicId(PublicId.create(publicId))).thenReturn(Optional.of(createUser()));
         when(seasonPredictionSupport.findPrediction(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(roundResultRepo.findByUserAndRound(userId, 8)).thenReturn(Optional.of(roundResult));
+        when(roundResultRepo.findByUserAndSeasonAndRound(userId, seasonId, 8)).thenReturn(Optional.of(roundResult));
         stubJoinedAtRound(1);
 
         var query = new GetPublicPredictionQuery(publicId, seasonId, 8);
@@ -353,7 +353,7 @@ class GetPublicPredictionUseCaseTest {
         stubSeasonAndRound(season, round);
         when(userRepo.findByPublicId(PublicId.create(publicId))).thenReturn(Optional.of(createUser()));
         when(seasonPredictionSupport.findPrediction(userId, seasonId)).thenReturn(Optional.of(prediction));
-        when(roundResultRepo.findByUserAndRound(userId, 6)).thenReturn(Optional.of(roundResult));
+        when(roundResultRepo.findByUserAndSeasonAndRound(userId, seasonId, 6)).thenReturn(Optional.of(roundResult));
         stubJoinedAtRound(6);
 
         // Requested round 2 is before this user joined (round 6) — clamp up to 6, not down.

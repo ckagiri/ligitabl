@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -116,7 +117,8 @@ public class EnqueueRoundResultsEmailsUseCase {
         int maxEntries = topN + ignoreList.size();
         Board sprintBoard = fetchBoard(contest, season, sprint.getFrom(), roundPosition, maxEntries);
 
-        List<Recipient> recipients = selectRecipients(sprintBoard.entries(), roundPosition, ignoreList, testMode, topN);
+        List<Recipient> recipients =
+                selectRecipients(sprintBoard.entries(), season.getId(), roundPosition, ignoreList, testMode, topN);
         if (recipients.isEmpty()) {
             log.info("[ROUND_RESULTS_ENQUEUED] round={}, recipients=0, mode={}", roundPosition, properties.getMode());
             return;
@@ -198,6 +200,7 @@ public class EnqueueRoundResultsEmailsUseCase {
 
     private List<Recipient> selectRecipients(
             List<LeaderboardEntry> sprintEntries,
+            UUID seasonId,
             int roundPosition,
             Set<String> ignoreList,
             boolean testMode,
@@ -222,7 +225,7 @@ public class EnqueueRoundResultsEmailsUseCase {
                 continue;
             }
             RoundResult result = roundResultRepo
-                    .findByUserAndRound(user.getId(), roundPosition)
+                    .findByUserAndSeasonAndRound(user.getId(), seasonId, roundPosition)
                     .orElse(null);
             if (result == null) {
                 continue;

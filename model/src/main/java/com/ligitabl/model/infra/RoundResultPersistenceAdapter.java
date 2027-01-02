@@ -105,7 +105,7 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
     }
 
     @Override
-    public Optional<RoundResult> findByUserAndRound(UUID userId, int roundPosition) {
+    public Optional<RoundResult> findByUserAndSeasonAndRound(UUID userId, UUID seasonId, int roundPosition) {
         var record = dsl.select(T_ROUND_RESULT.fields())
                 .from(T_ROUND_RESULT)
                 .join(T_ROUND_SUBMISSION)
@@ -113,6 +113,7 @@ public class RoundResultPersistenceAdapter implements RoundResultRepo {
                 .where(T_ROUND_SUBMISSION
                         .FK_USER_ID
                         .eq(userId)
+                        .and(T_ROUND_SUBMISSION.FK_SEASON_ID.eq(seasonId))
                         .and(T_ROUND_SUBMISSION.C_ROUND_POSITION.eq(roundPosition)))
                 .fetchOneInto(RoundResultRecord.class);
 

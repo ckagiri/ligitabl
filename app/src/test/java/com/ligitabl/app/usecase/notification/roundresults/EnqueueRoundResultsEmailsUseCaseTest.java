@@ -186,7 +186,8 @@ class EnqueueRoundResultsEmailsUseCaseTest {
 
         for (TestUser u : List.of(testAccount, alice, unverified, optedOut, bob, carol)) {
             when(userRepo.findByPublicId(PublicId.create(u.publicId))).thenReturn(Optional.of(u.user));
-            when(roundResultRepo.findByUserAndRound(u.id, ROUND)).thenReturn(Optional.of(u.result));
+            when(roundResultRepo.findByUserAndSeasonAndRound(u.id, seasonId, ROUND))
+                    .thenReturn(Optional.of(u.result));
         }
 
         // Sprint board (fromRound = sprint start): governs recipient selection/order, and its
@@ -557,8 +558,10 @@ class EnqueueRoundResultsEmailsUseCaseTest {
     @Test
     void usersWithoutARoundResultAreSkipped() {
         // Bob has a leaderboard entry but no result for this round
-        when(roundResultRepo.findByUserAndRound(bob.id, ROUND)).thenReturn(Optional.empty());
-        when(roundResultRepo.findByUserAndRound(carol.id, ROUND)).thenReturn(Optional.empty());
+        when(roundResultRepo.findByUserAndSeasonAndRound(bob.id, seasonId, ROUND))
+                .thenReturn(Optional.empty());
+        when(roundResultRepo.findByUserAndSeasonAndRound(carol.id, seasonId, ROUND))
+                .thenReturn(Optional.empty());
 
         enqueue();
 

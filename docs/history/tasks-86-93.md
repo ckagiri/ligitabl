@@ -443,3 +443,6 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   sign-in. The season start still sends the welcome email, to everyone who registered in pre-season, and
   `SEASON_WELCOME_ENABLED` replaces `AUTO_JOIN_ENABLED` as its switch. Join reminders no longer stop the day
   before predictions open, because that pause was there to leave those players to auto-join.
+- A player's result for a gameweek is now looked up by season too. Gameweek numbers repeat every season, so
+  a player scored in the same gameweek of two seasons would have got an error. The public pages use the
+  season in their link, results emails the season of the gameweek, and everything else the current season.

@@ -166,8 +166,11 @@ class FinalizeRoundUseCaseIntegrationTest extends AbstractPostgresIT {
         assertThat(finalizeRoundUseCase.execute(seasonId).get().resultsCalculated())
                 .isEqualTo(2);
 
-        RoundResult aliceResult = roundResultRepo.findByUserAndRound(aliceId, 1).orElseThrow();
-        RoundResult bobResult = roundResultRepo.findByUserAndRound(bobId, 1).orElseThrow();
+        RoundResult aliceResult = roundResultRepo
+                .findByUserAndSeasonAndRound(aliceId, seasonId, 1)
+                .orElseThrow();
+        RoundResult bobResult =
+                roundResultRepo.findByUserAndSeasonAndRound(bobId, seasonId, 1).orElseThrow();
         assertThat(aliceResult.getRankings()).isEqualTo(bobResult.getRankings());
         assertThat(aliceResult.getTotalScore()).isEqualTo(bobResult.getTotalScore());
         assertThat(aliceResult.getLastSwapAt()).isNull();
