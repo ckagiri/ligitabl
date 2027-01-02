@@ -41,11 +41,22 @@ class MySeasonUiIT extends AbstractUiIT {
         MySeasonPage mySeason = app.loginAs(player).mySeason().open();
         mySeason.assertSelected("GW6", "166");
 
-        mySeason.hoverGameweek(2).assertPointLabel("GW2 162 pts 😌 C+");
+        mySeason.hoverGameweek(2).assertPointLabel("GW2 162 pts");
         mySeason.assertSelected("GW6", "166");
 
         mySeason.selectGameweek(2).assertSelected("GW2", "162");
+        mySeason.assertSelectedGrade("😌 C+");
         mySeason.stepBack().assertSelected("GW1", "161");
+    }
+
+    @Test
+    @DisplayName("lists every gameweek's points and picks as numbers")
+    void listsTheNumbers() {
+        MySeasonPage mySeason = app.loginAs(playedGameweeks(6)).mySeason().open();
+
+        mySeason.seeTheNumbers()
+                .assertNumbers("GW", "Points", "🎯Perfect", "🤏Close calls", "🤷Near misses", "😅Big misses");
+        mySeason.assertNumbersRow(2, "2", "162", "6", "0", "0", "2");
     }
 
     @Test
@@ -63,11 +74,11 @@ class MySeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("opens on the last two sprints, and tapping either shows it alone")
-    void opensOnTheLastTwoSprints() {
+    @DisplayName("tints the sprints in a range, and tapping one shows it alone")
+    void tintsTheSprintsInARange() {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
 
-        mySeason.assertRange(10, 19);
+        mySeason.from(10).assertRange(10, 19);
         mySeason.assertLit(null);
         mySeason.assertPartOfRange("S3", "S4");
         mySeason.assertGameweeksDrawn(9);
@@ -82,10 +93,11 @@ class MySeasonUiIT extends AbstractUiIT {
     }
 
     @Test
-    @DisplayName("shows one sprint, or several from one boundary to another")
+    @DisplayName("opens on the season, then shows one sprint or several from one boundary to another")
     void picksARange() {
         MySeasonPage mySeason = app.loginAs(playedGameweeks(18)).mySeason().open();
-        mySeason.show("Season").assertLit("Season");
+        mySeason.assertRange(1, 19);
+        mySeason.assertLit("Season");
         mySeason.assertPartOfRange();
         mySeason.assertGameweeksDrawn(18);
         mySeason.assertAveragePoints("S1–S3 167.5", "S4 176.5");
@@ -99,6 +111,9 @@ class MySeasonUiIT extends AbstractUiIT {
         mySeason.assertSelected("GW9", "169");
         mySeason.assertAverageColumns("GW1–4", "GW5–9");
         mySeason.assertRow("costliest-teams", EVE, "35 pts lost");
+
+        mySeason.goBack().assertLit("Season");
+        mySeason.show("S2");
 
         mySeason.to(19).assertRange(5, 19);
         mySeason.assertLit(null);
@@ -171,7 +186,7 @@ class MySeasonUiIT extends AbstractUiIT {
         MySeasonPage mySeason = app.loginAs(player).onPhone().mySeason().open();
 
         mySeason.assertNoSidewaysScroll();
-        mySeason.show("Season").assertNoSidewaysScroll();
+        mySeason.seeTheNumbers().assertNoSidewaysScroll();
         mySeason.assertBarLabel("bands", "Big misses", 1, "GW1 · 2 big misses · 14 pts lost");
         mySeason.assertNoSidewaysScroll();
         mySeason.showAllTeams(8).assertNoSidewaysScroll();

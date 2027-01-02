@@ -459,3 +459,6 @@ See [Prediction page](../prediction-page-ui.md) and [Leaderboard](../leaderboard
   has two averages, to one decimal, where it had one for everything in view: the same gameweeks as the two
   columns below it, so the chart shows whether the latest sprint is scoring better than the one before. The
   points change from the gameweek before is gone from the summary, since the line already shows it.
+- My Season opens on the whole season again, where the two averages set the latest sprint against everything
+  before it. The last two sprints are a From / To pick. The grade now shows once, in the summary above the
+  points line, and no longer on hover or in the table of numbers.

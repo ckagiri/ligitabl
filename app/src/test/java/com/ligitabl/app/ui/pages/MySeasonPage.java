@@ -139,6 +139,26 @@ public class MySeasonPage extends BasePage {
         assertThat(page.getByTestId("selected-gameweek")).containsText(points + " pts");
     }
 
+    public void assertSelectedGrade(String grade) {
+        assertThat(page.getByTestId("selected-gameweek")).containsText(grade);
+    }
+
+    public MySeasonPage seeTheNumbers() {
+        page.getByText("See the numbers").click();
+        assertThat(page.getByTestId("numbers")).isVisible();
+        return this;
+    }
+
+    public void assertNumbers(String... headings) {
+        assertThat(page.getByTestId("numbers").locator("th")).hasText(headings);
+    }
+
+    /** @param row counts from 1, the oldest gameweek */
+    public void assertNumbersRow(int row, String... cells) {
+        assertThat(page.getByTestId("numbers").locator("tbody tr").nth(row - 1).locator("td"))
+                .hasText(cells);
+    }
+
     public void assertPointLabel(String label) {
         assertThat(page.getByTestId("point-label")).hasText(label);
         assertThat(page.getByTestId("point-label")).isVisible();

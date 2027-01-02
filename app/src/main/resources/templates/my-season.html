@@ -200,7 +200,6 @@
                   <div class="mb-2.5 whitespace-nowrap rounded-md bg-gray-900 px-2.5 py-1.5 text-xs text-white shadow-lg">
                     <span class="text-gray-300" x-text="'GW' + hovered.round"></span>
                     <span class="ml-1 font-semibold" x-text="hovered.score + ' pts'"></span>
-                    <span class="ml-1" x-text="hovered.emoji + ' ' + hovered.grade"></span>
                   </div>
                 </div>
 
@@ -216,7 +215,7 @@
                   aria-valuemin="1"
                   th:attr="aria-valuemax=${#lists.size(chart.points)}"
                   :aria-valuenow="selectedIndex + 1"
-                  :aria-valuetext="`Gameweek ${selected.round}, ${selected.score} points, grade ${selected.grade}`"
+                  :aria-valuetext="`Gameweek ${selected.round}, ${selected.score} points`"
                   @pointermove="hover($event)"
                   @pointerleave="if ($event.pointerType === 'mouse') hoveredIndex = null"
                   @click="select($event)"
@@ -289,7 +288,6 @@
                   <tr>
                     <th scope="col" class="py-2 pr-3 text-left font-medium">GW</th>
                     <th scope="col" class="px-2 py-2 text-right font-medium">Points</th>
-                    <th scope="col" class="px-2 py-2 text-left font-medium">Grade</th>
                     <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🎯</span><span class="sr-only">Perfect</span></th>
                     <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🤏</span><span class="sr-only">Close calls</span></th>
                     <th scope="col" class="px-2 py-2 text-right font-medium"><span aria-hidden="true">🤷</span><span class="sr-only">Near misses</span></th>
@@ -300,7 +298,6 @@
                   <tr th:each="point : ${chart.points}">
                     <td class="py-1.5 pr-3" th:text="${point.round}">18</td>
                     <td class="px-2 py-1.5 text-right font-semibold" th:text="${point.score}">162</td>
-                    <td class="px-2 py-1.5 whitespace-nowrap" th:text="|${point.emoji} ${point.grade}|">😌 C+</td>
                     <td class="px-2 py-1.5 text-right" th:text="${point.perfect}">5</td>
                     <td class="px-2 py-1.5 text-right" th:text="${point.closeCalls}">4</td>
                     <td class="px-2 py-1.5 text-right" th:text="${point.nearMisses}">5</td>
